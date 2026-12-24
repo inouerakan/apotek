@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* Offline-ready bundled fonts via @fontsource */
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+:root {
+  /* Surfaces & Canvas */
+  --bg-canvas: #F0F0F0;          /* Latar utama aplikasi (warm light gray) */
+  --bg-surface: #FFFFFF;         /* Kartu, modal, popover, tombol sekunder */
+  --bg-surface-soft: #F9F9F9;    /* Header tabel, kartu sekunder */
+  --bg-control: #F1F1F1;         /* Input fill, stepper button, segmented track */
+  --bg-control-hover: #E8E8E8;   /* Hover pada input/tombol abu */
+
+  /* Borders & Dividers */
+  --border-subtle: #E3E3E3;      /* Garis pemisah tipis, border tombol sekunder */
+  --border-hairline: #EFEFEF;    /* Garis antar baris tabel / list item */
+  --border-focus: #A3A3A3;       /* Focus ring halus pada input aktif */
+
+  /* Ink / Typography */
+  --ink-primary: #141416;        /* Judul utama, angka KPI, nilai utama */
+  --ink-secondary: #5C5C60;      /* Subjudul, teks pendukung */
+  --ink-muted: #8E8E93;          /* Placeholder, helper text, label minor */
+  --ink-inverse: #FFFFFF;        /* Teks di atas tombol/pill hitam */
+
+  /* Primary Action (Monochrome High-Contrast) */
+  --action-primary: #18181A;     /* Tombol utama, active top-nav pill */
+  --action-primary-hover: #000000;
+
+  /* Brand & Data Visualization Accent (Warm Terracotta Scale — dari Gambar 1) */
+  --accent-deep: #A85010;        /* Terracotta gelap (porsi utama / CASH) */
+  --accent-primary: #E07028;     /* Oranye hangat utama (highlight bar / TRF) */
+  --accent-soft: #F8A870;        /* Apricot lembut (porsi sekunder / QRIS) */
+  --accent-tint: #FFF3EB;        /* Latar badge aksen sangat lembut */
+
+  /* Semantic Status (Muted & Refined — tidak norak) */
+  --status-success-text: #166534;
+  --status-success-bg: #EAF7EE;
+  --status-warning-text: #A85010;
+  --status-warning-bg: #FFF3EB;
+  --status-danger-text: #B91C1C;
+  --status-danger-bg: #FEECEC;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-soft: var(--bg-surface-soft);
+  --color-control: var(--bg-control);
+  --color-control-hover: var(--bg-control-hover);
+
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+
+  --color-action-primary: var(--action-primary);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-tint: var(--accent-tint);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    overflow-x: clip;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Signature diagonal hatch textures from docs/DESIGN.md & 01-layout-fullpage.png */
+.bg-hatch-muted {
+  background-color: #E8E8E8;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    rgba(255, 255, 255, 0.55) 5px,
+    rgba(255, 255, 255, 0.55) 7px
+  );
+}
+
+.bg-hatch-accent {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    rgba(255, 255, 255, 0.14) 5px,
+    rgba(255, 255, 255, 0.14) 7px
+  );
+}
+
+/* Clean scrollbar hiding helper for nav pill row on compact windows */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
