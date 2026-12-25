@@ -1,39 +1,49 @@
 import React, { useState } from "react";
-import { CalendarDays, AlertTriangle, Users, Receipt } from "lucide-react";
-import { KpiBadge, SegmentedControl } from "../components/ui";
-import { FilterDropdown } from "../components/dashboard/FilterDropdown";
-import { RevenueTrendChart } from "../components/dashboard/RevenueTrendChart";
-import { PaymentStatusCard } from "../components/dashboard/PaymentStatusCard";
-import { WeeklyVolumeCard } from "../components/dashboard/WeeklyVolumeCard";
-import { RecentActivityCard } from "../components/dashboard/RecentActivityCard";
-import { LowStockCard } from "../components/dashboard/LowStockCard";
-import { formatDateShort, formatRupiah } from "../utils/format";
+import { motion, useReducedMotion } from "motion/react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  Pill,
+  RotateCcw,
+} from "lucide-react";
+import { KpiBadge, Popover } from "../components/ui";
+import { DispensingTrendCard } from "../components/dashboard/DispensingTrendCard";
+import { PrescriptionStatusCard } from "../components/dashboard/PrescriptionStatusCard";
+import { RecentDispensingCard } from "../components/dashboard/RecentDispensingCard";
+import { AttentionPrescriptionsCard } from "../components/dashboard/AttentionPrescriptionsCard";
+import { formatDateShortWIB } from "../utils/platform";
+import { TACTILE_SPRING } from "../utils/motion";
+import { cn } from "../utils/format";
 
-const PERIOD_OPTIONS = [
-  { value: "TODAY", label: "Hari Ini" },
-  { value: "7D", label: "7 Hari Terakhir" },
-  { value: "30D", label: "30 Hari Terakhir" },
-  { value: "MONTH", label: "Bulan Ini" },
-  { value: "ALL", label: "Semua Periode" },
+const RANGE_OPTIONS = [
+  { value: "7d", label: "7 Hari Terakhir", short: "7 Hari" },
+  { value: "30d", label: "30 Hari Terakhir", short: "30 Hari" },
 ];
 
-const CHART_FILTER_OPTIONS = [
-  { value: "TODAY", label: "Hari Ini" },
-  { value: "7D", label: "Mingguan (7H)" },
-  { value: "30D", label: "30 Hari" },
-  { value: "MONTH", label: "Bulan Ini" },
-];
-
-export function Dashboard({ summary, period, onPeriodChange, onNavigate }) {
-  const [kpiMode, setKpiMode] = useState("TODAY"); // Optional quick switch inside date pill feel
+/**
+ * Overview v2 — Focused purely on prescriptions, remaining limits, dispensing trend, and audit logs.
+ * Layout proportions match 01-layout-fullpage.png.
+ */
+export function Dashboard({
+  summary,
+  range = "7d",
+  onRangeChange,
+  onNavigate,
+  onOpenPrescription,
+}) {
+  const prefersReduced = useReducedMotion();
+  const [rangeMenuOpen, setRangeMenuOpen] = useState(false);
 
   if (!summary) {
     return (
       <div className="space-y-6 animate-pulse">
         <div className="h-10 w-48 rounded-full bg-white/70" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-16 rounded-2xl bg-white/50" />
+            <div key={i} className="h-16 rounded-2xl bg-white/55" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -46,30 +56,25 @@ export function Dashboard({ summary, period, onPeriodChange, onNavigate }) {
 
   const {
     kpis,
-    paymentBreakdown,
+    statusBreakdown,
     trendSeries,
-    last7Days,
-    lowStockMedicines,
-    recentRedemptions,
-    anchorDate,
+    recentLogs,
+    attentionPrescriptions,
     startDate,
     endDate,
   } = summary;
 
-  const isPeriodToday = period === "TODAY";
-  const displayedRevenue = isPeriodToday ? kpis.todayRevenue : kpis.periodRevenue;
-  const displayedTxCount = isPeriodToday ? kpis.todayTxCount : kpis.periodTxCount;
   const dateRangeText =
     startDate === endDate
-      ? `${formatDateShort(anchorDate)} 2026`
-      : `${formatDateShort(startDate)} – ${formatDateShort(endDate)}`;
+      ? formatDateShortWIB(endDate)
+      : `${formatDateShortWIB(startDate)} – ${formatDateShortWIB(endDate)}`;
 
   return (
     <div className="space-y-6">
-      {/* Page Header Row matching 01-layout-fullpage.png */}
+      {/* Header Row matching 01-layout-fullpage.png */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-[28px] md:text-[30px] font-medium tracking-[-0.025em] text-[#141416] leading-tight">
+        <div className="flex items-baseline gap-3 flex-wrap">
+          <h1 className="text-[26px] md:text-[30px] font-medium tracking-[-0.025em] text-[#141416] leading-tight">
             Overview
           </h1>
           <span className="text-[12.5px] font-mono text-[#8E8E93] tabular-nums">
@@ -77,159 +82,183 @@ export function Dashboard({ summary, period, onPeriodChange, onNavigate }) {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <SegmentedControl
-            size="sm"
-            value={kpiMode}
-            onChange={(val) => {
-              setKpiMode(val);
-              if (val === "TODAY") onPeriodChange("TODAY");
-              else if (val === "7D") onPeriodChange("7D");
-              else if (val === "30D") onPeriodChange("30D");
-            }}
-            options={[
-              { value: "TODAY", label: "Hari Ini" },
-              { value: "7D", label: "7H" },
-              { value: "30D", label: "30H" },
-            ]}
-            className="bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-          />
-
-          <FilterDropdown
-            icon={CalendarDays}
-            value={period}
-            onChange={(val) => {
-              onPeriodChange(val);
-              if (val === "TODAY" || val === "7D" || val === "30D") {
-                setKpiMode(val);
-              }
-            }}
-            options={PERIOD_OPTIONS}
-            variant="white"
-          />
-        </div>
+        <Popover
+          open={rangeMenuOpen}
+          onOpenChange={setRangeMenuOpen}
+          surface="white"
+          align="right"
+          panelWidth={210}
+          gap={8}
+          trigger={
+            <motion.button
+              type="button"
+              whileTap={prefersReduced ? undefined : { scale: 0.95 }}
+              transition={TACTILE_SPRING}
+              onClick={() => setRangeMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={rangeMenuOpen}
+              className="tap-clean h-11 md:h-10 px-4 rounded-full bg-white hover:bg-[#F9F9F9] shadow-[0_1px_2px_rgba(0,0,0,0.03)] inline-flex items-center gap-2 text-[13px] font-medium text-[#141416] cursor-pointer transition-colors"
+            >
+              <CalendarDays className="w-4 h-4 text-[#5C5C60]" strokeWidth={1.75} />
+              <span>
+                {RANGE_OPTIONS.find((o) => o.value === range)?.short || "7 Hari"}
+              </span>
+              <motion.span
+                animate={{ rotate: rangeMenuOpen ? 180 : 0 }}
+                transition={prefersReduced ? { duration: 0 } : TACTILE_SPRING}
+                className="inline-flex"
+              >
+                <ChevronDown className="w-4 h-4 text-[#8E8E93]" strokeWidth={2} />
+              </motion.span>
+            </motion.button>
+          }
+        >
+          <div className="p-1 space-y-1">
+            {RANGE_OPTIONS.map((opt) => {
+              const active = range === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onRangeChange?.(opt.value);
+                    setRangeMenuOpen(false);
+                  }}
+                  className={cn(
+                    "tap-clean w-full min-h-[44px] md:min-h-0 rounded-[14px] px-3 py-2 text-left text-[13px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                    active
+                      ? "bg-[#F1F1F1] text-[#141416]"
+                      : "text-[#5C5C60] hover:bg-[#F9F9F9] hover:text-[#141416]"
+                  )}
+                >
+                  <span>{opt.label}</span>
+                  {active && (
+                    <Check className="w-4 h-4 text-[#E07028]" strokeWidth={2.2} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </Popover>
       </div>
 
       {/* KPI Strip directly on warm canvas (#F0F0F0) — no heavy boxes */}
       <section
         aria-label="Ringkasan Metrik Utama"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5 xl:gap-6 px-0.5"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 px-0.5"
       >
-        {/* 1. Pendapatan */}
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <span className="text-[13px] text-[#5C5C60] flex items-center gap-1.5">
-            {isPeriodToday ? "Pendapatan Hari Ini" : "Pendapatan Periode"}
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[22px] xl:text-[26px] 2xl:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none whitespace-nowrap">
-              {formatRupiah(displayedRevenue)}
-            </span>
-            <KpiBadge icon={Receipt}>{displayedTxCount} Tx</KpiBadge>
-          </div>
-        </div>
-
-        {/* 2. Total Pasien Aktif */}
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <span className="text-[13px] text-[#5C5C60]">Total Pasien Aktif</span>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[22px] xl:text-[26px] 2xl:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none">
-              {kpis.totalPatients}
-            </span>
-            <KpiBadge icon={Users}>
-              {kpis.activePatientsWithQuota} Sisa Kuota
-            </KpiBadge>
-          </div>
-        </div>
-
-        {/* 3. Penebusan Hari Ini */}
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <span className="text-[13px] text-[#5C5C60]">Penebusan Hari Ini</span>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[22px] xl:text-[26px] 2xl:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none">
-              {kpis.todayTxCount}
-            </span>
-            <KpiBadge>
-              {kpis.todayConsultCount} Konsul · {kpis.todayCopyCount} C1+
-            </KpiBadge>
-          </div>
-        </div>
-
-        {/* 4. Stok Menipis (clickable -> Obat) */}
         <button
           type="button"
-          onClick={() => onNavigate?.("obat")}
-          className="flex flex-col gap-1.5 text-left group cursor-pointer focus:outline-none min-w-0"
+          onClick={() => onNavigate?.("resep")}
+          className="tap-clean flex flex-col gap-1.5 text-left group cursor-pointer focus:outline-none min-w-0"
         >
-          <span className="text-[13px] text-[#5C5C60] group-hover:text-[#141416] transition-colors flex items-center gap-1.5">
-            Stok Menipis
+          <span className="text-[13px] text-[#5C5C60] group-hover:text-[#141416] transition-colors">
+            Resep Aktif
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[22px] xl:text-[26px] 2xl:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none">
-              {kpis.lowStockCount}
+            <span className="text-[24px] md:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none">
+              {kpis.activePrescriptions}
+            </span>
+            <KpiBadge icon={ClipboardList}>{kpis.totalPrescriptions} Total</KpiBadge>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate?.("histori")}
+          className="tap-clean flex flex-col gap-1.5 text-left group cursor-pointer focus:outline-none min-w-0"
+        >
+          <span className="text-[13px] text-[#5C5C60] group-hover:text-[#141416] transition-colors">
+            Pengambilan Hari Ini
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[24px] md:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none">
+              {kpis.todayDispensingCount}
+            </span>
+            <KpiBadge icon={Pill}>{kpis.todayUnitsDispensed} Unit</KpiBadge>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate?.("resep")}
+          className="tap-clean flex flex-col gap-1.5 text-left group cursor-pointer focus:outline-none min-w-0"
+        >
+          <span className="text-[13px] text-[#5C5C60] group-hover:text-[#141416] transition-colors">
+            Hampir Habis / Habis
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[24px] md:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none">
+              {kpis.lowOrExhaustedCount}
             </span>
             <KpiBadge
-              icon={kpis.lowStockCount > 0 ? AlertTriangle : undefined}
-              tone={
-                kpis.outOfStockCount > 0
-                  ? "danger"
-                  : kpis.lowStockCount > 0
-                  ? "warning"
-                  : "success"
-              }
+              icon={kpis.lowOrExhaustedCount > 0 ? AlertTriangle : undefined}
+              tone={kpis.lowOrExhaustedCount > 0 ? "warning" : "success"}
             >
-              {kpis.outOfStockCount > 0
-                ? `${kpis.outOfStockCount} Habis`
-                : kpis.lowStockCount > 0
-                ? "Perlu Restock"
-                : "Aman"}
+              {kpis.exhaustedCount} Habis · {kpis.expiredCount} Exp
+            </KpiBadge>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate?.("histori")}
+          className="tap-clean flex flex-col gap-1.5 text-left group cursor-pointer focus:outline-none min-w-0"
+        >
+          <span className="text-[13px] text-[#5C5C60] group-hover:text-[#141416] transition-colors">
+            Koreksi (Void)
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[24px] md:text-[28px] font-medium font-mono text-[#141416] tabular-nums tracking-[-0.02em] leading-none">
+              {kpis.voidedCount}
+            </span>
+            <KpiBadge
+              icon={kpis.totalVoidedCount > 0 ? RotateCcw : undefined}
+              tone={kpis.totalVoidedCount > 0 ? "danger" : "white"}
+            >
+              {kpis.totalVoidedCount} Total
             </KpiBadge>
           </div>
         </button>
       </section>
 
-      {/* Main Middle Row: Trend Chart + Payment Segmented Bar */}
+      {/* Main Row: Hatched Trend Bars + Hatched Status Segmented Bar */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 xl:col-span-8 min-w-0">
-          <RevenueTrendChart
+          <DispensingTrendCard
             series={trendSeries}
-            totalMedicineRevenue={kpis.periodMedicineRevenue}
-            totalConsultFee={kpis.periodConsultFee}
-            period={period === "ALL" ? "MONTH" : period}
-            onPeriodChange={(val) => {
-              onPeriodChange(val);
-              if (val === "TODAY" || val === "7D" || val === "30D") setKpiMode(val);
-            }}
-            periodOptions={CHART_FILTER_OPTIONS}
+            range={range}
+            onRangeChange={onRangeChange}
+            totalTransactions={kpis.periodDispensingCount}
+            totalUnits={kpis.periodUnitsDispensed}
           />
         </div>
 
         <div className="lg:col-span-5 xl:col-span-4 min-w-0">
-          <PaymentStatusCard
-            breakdown={paymentBreakdown}
-            txCount={kpis.periodTxCount}
-            splitCount={kpis.splitTxCount}
-            onNavigateHistory={() => onNavigate?.("histori")}
+          <PrescriptionStatusCard
+            breakdown={statusBreakdown}
+            totalPrescriptions={kpis.totalPrescriptions}
+            onNavigatePrescriptions={() => onNavigate?.("resep")}
           />
         </div>
       </section>
 
-      {/* Bottom 3-Column Row matching 01-layout-fullpage.png proportions */}
-      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
-        <div className="min-w-0">
-          <WeeklyVolumeCard days={last7Days} />
-        </div>
-
-        <div className="min-w-0">
-          <RecentActivityCard
-            items={recentRedemptions}
+      {/* Bottom Row: Recent Dispensing Logs + Prescriptions Needing Attention */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 min-w-0">
+          <RecentDispensingCard
+            logs={recentLogs}
+            onOpenPrescription={onOpenPrescription}
             onNavigateHistory={() => onNavigate?.("histori")}
           />
         </div>
 
-        <div className="md:col-span-2 xl:col-span-1 min-w-0">
-          <LowStockCard
-            items={lowStockMedicines}
-            onNavigateMedicines={() => onNavigate?.("obat")}
+        <div className="lg:col-span-5 min-w-0">
+          <AttentionPrescriptionsCard
+            prescriptions={attentionPrescriptions}
+            onOpenPrescription={onOpenPrescription}
+            onNavigatePrescriptions={() => onNavigate?.("resep")}
           />
         </div>
       </section>

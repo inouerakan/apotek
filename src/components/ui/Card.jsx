@@ -30,7 +30,7 @@ export function CardActionCircle({
       title={title}
       aria-label={title}
       className={cn(
-        "w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer",
+        "tap-clean w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer",
         variant === "soft"
           ? "bg-[#F1F1F1] text-[#141416] hover:bg-[#E8E8E8]"
           : "bg-white border border-[#EFEFEF] text-[#141416] hover:bg-[#F5F5F5]",

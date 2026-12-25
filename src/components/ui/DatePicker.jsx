@@ -72,7 +72,7 @@ export function MinimalCalendar({ value, onChange, onClose, className = "" }) {
   return (
     <div
       className={cn(
-        "w-[292px] bg-white rounded-[22px] p-5 shadow-[0_12px_32px_rgba(0,0,0,0.08)] border border-[#EFEFEF] select-none",
+        "w-[min(304px,calc(100vw-48px))] md:w-[292px] bg-white rounded-[22px] p-4 md:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.08)] border border-[#EFEFEF] select-none",
         className
       )}
     >
@@ -82,7 +82,7 @@ export function MinimalCalendar({ value, onChange, onClose, className = "" }) {
           <button
             type="button"
             onClick={prevMonth}
-            className="w-8 h-8 rounded-full hover:bg-[#F1F1F1] text-[#141416] flex items-center justify-center transition-colors cursor-pointer"
+            className="tap-clean w-10 h-10 md:w-8 md:h-8 rounded-full hover:bg-[#F1F1F1] text-[#141416] flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Bulan sebelumnya"
           >
             <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
@@ -90,7 +90,7 @@ export function MinimalCalendar({ value, onChange, onClose, className = "" }) {
           <button
             type="button"
             onClick={nextMonth}
-            className="w-8 h-8 rounded-full hover:bg-[#F1F1F1] text-[#141416] flex items-center justify-center transition-colors cursor-pointer"
+            className="tap-clean w-10 h-10 md:w-8 md:h-8 rounded-full hover:bg-[#F1F1F1] text-[#141416] flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Bulan berikutnya"
           >
             <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
@@ -126,7 +126,7 @@ export function MinimalCalendar({ value, onChange, onClose, className = "" }) {
               type="button"
               onClick={() => selectDay(day)}
               className={cn(
-                "w-8 h-8 mx-auto rounded-full font-mono text-[12.5px] tabular-nums flex items-center justify-center transition-colors cursor-pointer",
+                "tap-clean w-9 h-9 md:w-8 md:h-8 mx-auto rounded-full font-mono text-[12.5px] tabular-nums flex items-center justify-center transition-colors cursor-pointer",
                 isSelected
                   ? "bg-black text-white font-semibold"
                   : isToday
@@ -148,7 +148,7 @@ export function MinimalCalendar({ value, onChange, onClose, className = "" }) {
         <button
           type="button"
           onClick={selectToday}
-          className="h-8 px-4 rounded-full bg-black text-white text-[12px] font-medium hover:bg-[#262629] transition-colors cursor-pointer"
+          className="tap-clean h-11 md:h-8 px-4 rounded-full bg-black text-white text-[12px] font-medium hover:bg-[#262629] transition-colors cursor-pointer"
         >
           Hari Ini
         </button>
@@ -165,6 +165,7 @@ export function DatePickerField({
   value,
   onChange,
   helper,
+  align = "left",
   className = "",
 }) {
   const [open, setOpen] = useState(false);
@@ -205,7 +206,12 @@ export function DatePickerField({
       {helper && <p className="text-[12px] text-[#8E8E93] px-1">{helper}</p>}
 
       {open && (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-50">
+        <div
+          className={cn(
+            "absolute top-[calc(100%+8px)] z-50",
+            align === "right" ? "left-0 lg:left-auto lg:right-0" : "left-0"
+          )}
+        >
           <MinimalCalendar
             value={value}
             onChange={onChange}

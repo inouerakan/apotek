@@ -1,10 +1,40 @@
 /**
- * Service layer configuration.
- * Flip USE_MOCK to false when Rust/Tauri backend commands are ready.
+ * Service layer configuration (v2 — Cross-Platform Desktop + Mobile).
+ * Sesuai docs/DATA_CONTRACT.md.
+ *
+ * Ubah DATA_DRIVER (atau env VITE_DATA_DRIVER) untuk beralih backend tanpa
+ * mengubah kode komponen React:
+ * - 'MOCK'  : localStorage lokal (default selama pengembangan frontend)
+ * - 'HTTP'  : backend REST terpusat (sync bersamaan Desktop + Mobile)
+ * - 'TAURI' : perintah lokal Rust via Tauri invoke()
  */
-export const USE_MOCK = true;
 
-export const STORAGE_KEY = "apotek_desktop_store_v1";
+const env =
+  typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : {};
+
+export const APP_CONFIG = {
+  DATA_DRIVER: String(env.VITE_DATA_DRIVER || "MOCK").toUpperCase(),
+  API_BASE_URL: String(
+    env.VITE_API_BASE_URL || "http://localhost:8080/api/v1"
+  ).replace(/\/+$/, ""),
+  TIMEZONE: "Asia/Jakarta", // WIB
+};
+
+export const DATA_DRIVER = APP_CONFIG.DATA_DRIVER;
+
+export const STORAGE_KEY = "apotek_v2_store";
+export const OPERATOR_STORAGE_KEY = "apotek_v2_operator";
+
+export const ERROR_CODES = {
+  VALIDATION_ERROR: "VALIDATION_ERROR",
+  LIMIT_EXCEEDED: "LIMIT_EXCEEDED",
+  PRESCRIPTION_LOCKED: "PRESCRIPTION_LOCKED",
+  ALREADY_VOIDED: "ALREADY_VOIDED",
+  VERSION_CONFLICT: "VERSION_CONFLICT",
+  NOT_FOUND: "NOT_FOUND",
+  NETWORK_ERROR: "NETWORK_ERROR",
+  UNKNOWN_ERROR: "UNKNOWN_ERROR",
+};
 
 /**
  * Standard response wrappers matching docs/DATA_CONTRACT.md.
@@ -13,12 +43,36 @@ export function ok(data) {
   return { ok: true, data };
 }
 
-export function fail(error) {
-  return { ok: false, error: typeof error === "string" ? error : error?.message || "Terjadi kesalahan" };
+/**
+ * Structured error wrapper.
+ * Supports fail(code, message) or fail(errorOrMessage).
+ */
+export function fail(codeOrError, message) {
+  if (typeof codeOrError === "string" && typeof message === "string") {
+    return {
+      ok: false,
+      code: codeOrError,
+      error: message,
+    };
+  }
+
+  if (typeof codeOrError === "string") {
+    return {
+      ok: false,
+      code: ERROR_CODES.UNKNOWN_ERROR,
+      error: codeOrError,
+    };
+  }
+
+  return {
+    ok: false,
+    code: codeOrError?.code || ERROR_CODES.UNKNOWN_ERROR,
+    error: codeOrError?.error || codeOrError?.message || "Terjadi kesalahan.",
+  };
 }
 
 /**
- * Tiny async delay helper to mimic IPC latency lightly without feeling sluggish.
+ * Tiny async delay helper to mimic IPC/network latency when needed.
  */
 export function simulateDelay(ms = 0) {
   if (ms <= 0) return Promise.resolve();

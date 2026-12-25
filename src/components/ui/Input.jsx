@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Info, X, ChevronsUpDown } from "lucide-react";
+import React, { forwardRef, useState } from "react";
+import { Info, Search, X, ChevronsUpDown } from "lucide-react";
 import { cn } from "../../utils/format";
 
 function FieldWrapper({ label, info, helper, error, className, children }) {
@@ -37,17 +37,20 @@ function FieldWrapper({ label, info, helper, error, className, children }) {
   );
 }
 
-export function PillInput({
-  label,
-  info,
-  helper,
-  error,
-  leftIcon: LeftIcon,
-  rightSlot,
-  className = "",
-  inputClassName = "",
-  ...props
-}) {
+export const PillInput = forwardRef(function PillInput(
+  {
+    label,
+    info,
+    helper,
+    error,
+    leftIcon: LeftIcon,
+    rightSlot,
+    className = "",
+    inputClassName = "",
+    ...props
+  },
+  ref
+) {
   return (
     <FieldWrapper label={label} info={info} helper={helper} error={error} className={className}>
       <div className="relative flex items-center">
@@ -58,26 +61,96 @@ export function PillInput({
           />
         )}
         <input
+          ref={ref}
           className={cn(
-            "w-full h-11 rounded-full bg-[#F1F1F1] text-sm text-[#141416] placeholder:text-[#8E8E93]",
+            "w-full h-11 rounded-full bg-[#F1F1F1] text-base md:text-sm text-[#141416] placeholder:text-[#8E8E93]",
             "transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#18181A]/15 focus:bg-[#EFEFEF]",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             LeftIcon ? "pl-10" : "pl-4",
-            rightSlot ? "pr-11" : "pr-4",
-            error && "ring-2 ring-[#B91C1C]/25",
+            rightSlot ? "pr-12" : "pr-4",
+            error && "ring-2 ring-[#B91C1C]/30 bg-[#FEECEC]/60",
             inputClassName
           )}
           {...props}
         />
         {rightSlot && (
-          <div className="absolute right-3 flex items-center text-[#5C5C60]">
+          <div className="absolute right-2 flex items-center text-[#5C5C60]">
             {rightSlot}
           </div>
         )}
       </div>
     </FieldWrapper>
   );
-}
+});
+
+/**
+ * Dedicated search pill input with leading magnifier, clear button, and desktop shortcut hint.
+ * Mobile uses 16px text to prevent iOS/WebView auto-zoom.
+ */
+export const SearchInput = forwardRef(function SearchInput(
+  {
+    value = "",
+    onChange,
+    onClear,
+    placeholder = "Cari nama pasien, identitas, atau obat...",
+    shortcutHint = "/",
+    className = "",
+    inputClassName = "",
+    ...props
+  },
+  ref
+) {
+  const hasValue = String(value || "").length > 0;
+
+  function handleClear() {
+    if (onClear) {
+      onClear();
+    } else if (onChange) {
+      onChange({ target: { value: "" } });
+    }
+  }
+
+  return (
+    <div className={cn("relative flex items-center", className)}>
+      <Search
+        className="w-4 h-4 text-[#8E8E93] absolute left-4 pointer-events-none"
+        strokeWidth={1.75}
+      />
+      <input
+        ref={ref}
+        type="search"
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        className={cn(
+          "w-full h-11 rounded-full bg-[#F1F1F1] text-base md:text-sm text-[#141416] placeholder:text-[#8E8E93]",
+          "pl-10 pr-12 transition-colors duration-150",
+          "focus:outline-none focus:ring-2 focus:ring-[#18181A]/15 focus:bg-[#EFEFEF]",
+          "disabled:opacity-50 disabled:cursor-not-allowed",
+          "[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
+          inputClassName
+        )}
+        {...props}
+      />
+      {hasValue ? (
+        <button
+          type="button"
+          onClick={handleClear}
+          aria-label="Hapus pencarian"
+          className="tap-clean absolute right-1 w-10 h-10 md:w-8 md:h-8 md:right-1.5 rounded-full flex items-center justify-center text-[#5C5C60] hover:text-[#141416] hover:bg-black/5 transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4" strokeWidth={2} />
+        </button>
+      ) : (
+        shortcutHint && (
+          <kbd className="hidden lg:inline-flex items-center justify-center absolute right-3 min-w-[24px] h-6 px-1.5 rounded-md bg-white/90 border border-[#E3E3E3] font-mono text-[11px] font-medium text-[#8E8E93] pointer-events-none select-none">
+            {shortcutHint}
+          </kbd>
+        )
+      )}
+    </div>
+  );
+});
 
 export function SelectInput({
   label,
@@ -103,12 +176,12 @@ export function SelectInput({
         )}
         <select
           className={cn(
-            "w-full h-11 rounded-full bg-[#F1F1F1] text-sm text-[#141416] appearance-none cursor-pointer",
+            "w-full h-11 rounded-full bg-[#F1F1F1] text-base md:text-sm text-[#141416] appearance-none cursor-pointer",
             "transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#18181A]/15 focus:bg-[#EFEFEF]",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             LeftIcon ? "pl-10" : "pl-4",
             "pr-10",
-            error && "ring-2 ring-[#B91C1C]/25",
+            error && "ring-2 ring-[#B91C1C]/30 bg-[#FEECEC]/60",
             selectClassName
           )}
           {...props}
@@ -148,10 +221,10 @@ export function Textarea({
     <FieldWrapper label={label} info={info} helper={helper} error={error} className={className}>
       <textarea
         className={cn(
-          "w-full min-h-[96px] rounded-[16px] bg-[#F1F1F1] p-4 text-sm text-[#141416] placeholder:text-[#8E8E93] resize-y",
+          "w-full min-h-[96px] rounded-[16px] bg-[#F1F1F1] p-4 text-base md:text-sm text-[#141416] placeholder:text-[#8E8E93] resize-y",
           "transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#18181A]/15 focus:bg-[#EFEFEF]",
           "disabled:opacity-50 disabled:cursor-not-allowed",
-          error && "ring-2 ring-[#B91C1C]/25",
+          error && "ring-2 ring-[#B91C1C]/30 bg-[#FEECEC]/60",
           textareaClassName
         )}
         {...props}
@@ -207,7 +280,7 @@ export function ChipInput({
                 <button
                   type="button"
                   onClick={() => onRemove(chip)}
-                  className="text-[#8E8E93] hover:text-[#141416] transition-colors cursor-pointer"
+                  className="tap-clean text-[#8E8E93] hover:text-[#141416] transition-colors cursor-pointer"
                   aria-label={`Hapus ${text}`}
                 >
                   <X className="w-3 h-3" strokeWidth={2} />
@@ -223,7 +296,7 @@ export function ChipInput({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
-            className="flex-1 min-w-[110px] bg-transparent text-sm text-[#141416] placeholder:text-[#8E8E93] px-2 py-0.5 focus:outline-none"
+            className="flex-1 min-w-[110px] bg-transparent text-base md:text-sm text-[#141416] placeholder:text-[#8E8E93] px-2 py-0.5 focus:outline-none"
           />
         )}
       </div>

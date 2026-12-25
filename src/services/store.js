@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from "./config";
 import { createInitialStore } from "../mocks/seedData";
+import { getWibTodayISO } from "../utils/platform";
 
 let memoryStore = null;
 
@@ -11,6 +12,22 @@ function canUseLocalStorage() {
   }
 }
 
+export function clone(val) {
+  if (typeof structuredClone === "function") {
+    return structuredClone(val);
+  }
+  return JSON.parse(JSON.stringify(val));
+}
+
+function isValidV2Store(parsed) {
+  return (
+    parsed &&
+    typeof parsed === "object" &&
+    Array.isArray(parsed.prescriptions) &&
+    Array.isArray(parsed.dispensing_logs)
+  );
+}
+
 export function getStore() {
   if (memoryStore) return memoryStore;
 
@@ -19,19 +36,13 @@ export function getStore() {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (
-          parsed &&
-          Array.isArray(parsed.medicines) &&
-          Array.isArray(parsed.patients) &&
-          Array.isArray(parsed.prescriptions) &&
-          Array.isArray(parsed.redemptions)
-        ) {
+        if (isValidV2Store(parsed)) {
           memoryStore = parsed;
           return memoryStore;
         }
       }
     } catch {
-      // Fallback to fresh seed data if storage is corrupted
+      // Fallback to fresh v2 seed data if localStorage is corrupted
     }
   }
 
@@ -55,14 +66,35 @@ export function saveStore(nextStore) {
 export function resetStore() {
   const fresh = createInitialStore();
   saveStore(fresh);
-  return fresh;
+  return clone(fresh);
 }
 
 export function generateId(prefix) {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
   const rand = Math.random().toString(36).slice(2, 7);
   return `${prefix}-${Date.now().toString(36)}-${rand}`;
 }
 
-export function clone(val) {
-  return structuredClone(val);
+/**
+ * Evaluates automatic expiry for ACTIVE prescriptions whose expires_at < today (WIB).
+ * Mutates the supplied store in-place and returns true if any prescription changed.
+ */
+export function applyExpiryEvaluation(store, todayISO = getWibTodayISO()) {
+  let changed = false;
+  for (const rx of store.prescriptions || []) {
+    if (rx.status === "ACTIVE" && rx.expires_at && rx.expires_at < todayISO) {
+      rx.status = "EXPIRED";
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+export function isExpiredDate(expiresAt, todayISO = getWibTodayISO()) {
+  return Boolean(expiresAt && /^\d{4}-\d{2}-\d{2}$/.test(expiresAt) && expiresAt < todayISO);
 }

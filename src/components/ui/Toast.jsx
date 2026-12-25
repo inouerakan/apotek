@@ -1,5 +1,7 @@
 import React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
+import { EXIT_EASE, FAST_EASE, TACTILE_SPRING } from "../../utils/motion";
 import { cn } from "../../utils/format";
 
 const TONE_STYLES = {
@@ -21,33 +23,58 @@ const TONE_STYLES = {
 };
 
 /**
- * Unified Toast notification component supporting success, error, and info tones.
+ * Unified Toast notification with AnimatePresence spring entrance/exit,
+ * positioned safely above Mobile Bottom Pill Nav.
  */
 export function Toast({ message, tone = "success", onClose }) {
-  if (!message) return null;
+  const prefersReduced = useReducedMotion();
   const style = TONE_STYLES[tone] || TONE_STYLES.success;
   const Icon = style.icon;
 
   return (
-    <div
-      role={tone === "error" ? "alert" : "status"}
-      className={cn(
-        "fixed bottom-6 right-6 z-50 max-w-md flex items-center gap-2.5 pl-4 pr-3 py-2.5 rounded-full shadow-[0_12px_32px_rgba(0,0,0,0.16)] text-[13px] font-medium transition-all",
-        style.wrap
-      )}
-    >
-      <Icon className={cn("w-4 h-4 shrink-0", style.iconColor)} strokeWidth={2} />
-      <span className="leading-snug">{message}</span>
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-1 opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
-          aria-label="Tutup notifikasi"
+    <AnimatePresence>
+      {message && (
+        <motion.div
+          key="app-toast"
+          role={tone === "error" ? "alert" : "status"}
+          initial={
+            prefersReduced
+              ? { opacity: 0 }
+              : { opacity: 0, y: 18, scale: 0.94 }
+          }
+          animate={
+            prefersReduced
+              ? { opacity: 1 }
+              : { opacity: 1, y: 0, scale: 1 }
+          }
+          exit={
+            prefersReduced
+              ? { opacity: 0, transition: EXIT_EASE }
+              : { opacity: 0, y: 12, scale: 0.96, transition: EXIT_EASE }
+          }
+          transition={prefersReduced ? FAST_EASE : TACTILE_SPRING}
+          style={{ willChange: "transform, opacity" }}
+          className={cn(
+            "fixed left-4 right-4 md:left-auto md:right-6 md:max-w-md mx-auto md:mx-0 z-[60]",
+            "bottom-[calc(88px+env(safe-area-inset-bottom,0px))] md:bottom-6",
+            "flex items-center gap-2.5 pl-4 pr-3 py-2.5 rounded-full shadow-[0_12px_32px_rgba(0,0,0,0.16)] text-[13px] font-medium",
+            style.wrap
+          )}
         >
-          <X className="w-3.5 h-3.5" strokeWidth={2} />
-        </button>
+          <Icon className={cn("w-4 h-4 shrink-0", style.iconColor)} strokeWidth={2} />
+          <span className="leading-snug flex-1 min-w-0">{message}</span>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="tap-clean ml-1 w-10 h-10 md:w-7 md:h-7 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 transition-opacity cursor-pointer shrink-0"
+              aria-label="Tutup notifikasi"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={2} />
+            </button>
+          )}
+        </motion.div>
       )}
-    </div>
+    </AnimatePresence>
   );
 }

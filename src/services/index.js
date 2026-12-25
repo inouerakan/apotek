@@ -1,7 +1,6 @@
 export * from "./config";
-export * from "./dashboardService";
-export * from "./medicineService";
-export * from "./patientService";
+export * from "./apiClient";
 export * from "./prescriptionService";
-export * from "./redemptionService";
+export * from "./dispensingService";
+export * from "./dashboardService";
 export { resetStore } from "./store";

@@ -1,99 +1,467 @@
-import { USE_MOCK, ok, fail, simulateDelay } from "./config";
-import { getStore, saveStore, generateId, clone } from "./store";
-import { toISODate } from "../utils/format";
+import { ERROR_CODES, ok, fail, simulateDelay } from "./config";
+import { apiRequest } from "./apiClient";
+import {
+  getStore,
+  saveStore,
+  generateId,
+  clone,
+  applyExpiryEvaluation,
+  isExpiredDate,
+} from "./store";
+import { getWibTodayISO, nowWibISO } from "../utils/platform";
 
 /**
- * Target Tauri commands:
- * get_prescriptions, get_prescription_by_id, create_prescription
+ * Prescription service (v2 — sesuai docs/DATA_CONTRACT.md).
+ * REST:
+ * - GET    /prescriptions?search=&status=
+ * - GET    /prescriptions/:id
+ * - POST   /prescriptions
+ * - PATCH  /prescriptions/:id
+ * - POST   /prescriptions/:id/archive
+ *
+ * Tauri commands:
+ * - get_prescriptions, get_prescription_by_id, create_prescription,
+ *   update_prescription, archive_prescription
  */
 
-export async function getPrescriptions({ status = "ALL", search = "" } = {}) {
-  if (!USE_MOCK) {
-    return fail("Backend Rust belum terhubung");
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function generatePrescriptionNo(prescriptions, todayISO) {
+  const ym = `${todayISO.slice(2, 4)}${todayISO.slice(5, 7)}`;
+  const prefix = `RX-${ym}-`;
+  let maxSeq = 0;
+
+  for (const rx of prescriptions) {
+    const no = String(rx.prescription_no || "");
+    if (no.startsWith(prefix)) {
+      const seq = parseInt(no.slice(prefix.length), 10);
+      if (Number.isFinite(seq)) maxSeq = Math.max(maxSeq, seq);
+    }
   }
-  await simulateDelay();
 
-  const store = getStore();
-  const q = search.trim().toLowerCase();
+  return `${prefix}${String(maxSeq + 1).padStart(3, "0")}`;
+}
 
-  const list = store.prescriptions
-    .filter((rx) => {
-      if (status !== "ALL" && rx.status !== status) return false;
-      if (q) {
-        const itemsText = rx.items.map((i) => `${i.prescribed_name} ${i.generic_group}`).join(" ");
-        const hay = `${rx.patient_code} ${rx.patient_name} ${itemsText}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+function parsePositiveInt(val) {
+  if (typeof val === "boolean" || val === null || val === undefined || val === "") {
+    return null;
+  }
+  const num = Number(val);
+  if (!Number.isInteger(num) || num <= 0) return null;
+  return num;
+}
+
+function validateExpiresAt(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return { valid: true, value: null };
+  }
+  const cleaned = String(raw).trim();
+  if (!ISO_DATE_RE.test(cleaned)) {
+    return {
+      valid: false,
+      error: "Format tanggal kedaluwarsa harus YYYY-MM-DD.",
+    };
+  }
+  return { valid: true, value: cleaned };
+}
+
+function normalizeNullableText(value) {
+  if (value === undefined || value === null) return null;
+  const trimmed = String(value).trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export async function getPrescriptions({ search = "", status = "ALL" } = {}) {
+  const normalizedStatus = String(status || "ALL").toUpperCase();
+  const normalizedSearch = String(search || "").trim();
+
+  return apiRequest({
+    method: "GET",
+    path: "/prescriptions",
+    query: {
+      search: normalizedSearch,
+      status: normalizedStatus !== "ALL" ? normalizedStatus : "",
+    },
+    tauriCommand: "get_prescriptions",
+    tauriArgs: { search: normalizedSearch, status: normalizedStatus },
+    mockHandler: async () => {
+      await simulateDelay();
+      const store = getStore();
+      if (applyExpiryEvaluation(store)) {
+        saveStore(store);
       }
-      return true;
-    })
-    .sort((a, b) => b.consultation_date.localeCompare(a.consultation_date));
 
-  return ok(clone(list));
+      const q = normalizedSearch.toLowerCase();
+      const list = store.prescriptions
+        .filter((rx) => {
+          if (normalizedStatus !== "ALL" && rx.status !== normalizedStatus) {
+            return false;
+          }
+          if (q) {
+            const itemsText = (rx.items || [])
+              .map((i) => `${i.medicine_name} ${i.dosage_notes || ""}`)
+              .join(" ");
+            const hay = [
+              rx.patient_name,
+              rx.patient_identifier || "",
+              rx.prescription_no || "",
+              rx.notes || "",
+              itemsText,
+            ]
+              .join(" ")
+              .toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) =>
+          String(b.updated_at || b.created_at).localeCompare(
+            String(a.updated_at || a.created_at)
+          )
+        );
+
+      return ok(clone(list));
+    },
+  });
 }
 
 export async function getPrescriptionById(id) {
-  if (!USE_MOCK) {
-    return fail("Backend Rust belum terhubung");
+  const targetId = String(id || "").trim();
+  if (!targetId) {
+    return fail(ERROR_CODES.VALIDATION_ERROR, "ID resep tidak valid.");
   }
-  await simulateDelay();
 
-  const store = getStore();
-  const rx = store.prescriptions.find((p) => p.id === id);
-  if (!rx) return fail("Resep tidak ditemukan");
+  return apiRequest({
+    method: "GET",
+    path: `/prescriptions/${encodeURIComponent(targetId)}`,
+    tauriCommand: "get_prescription_by_id",
+    tauriArgs: { id: targetId },
+    mockHandler: async () => {
+      await simulateDelay();
+      const store = getStore();
+      if (applyExpiryEvaluation(store)) {
+        saveStore(store);
+      }
 
-  const redemptions = store.redemptions
-    .filter((r) => r.prescription_id === id)
-    .sort((a, b) => new Date(b.redeemed_at) - new Date(a.redeemed_at));
+      const rx = store.prescriptions.find((p) => p.id === targetId);
+      if (!rx) {
+        return fail(ERROR_CODES.NOT_FOUND, "Resep tidak ditemukan.");
+      }
 
-  return ok({
-    ...clone(rx),
-    redemptions: clone(redemptions),
+      return ok(clone(rx));
+    },
   });
 }
 
-export async function createPrescription(payload) {
-  if (!USE_MOCK) {
-    return fail("Backend Rust belum terhubung");
-  }
-  await simulateDelay();
+export async function createPrescription(payload = {}) {
+  return apiRequest({
+    method: "POST",
+    path: "/prescriptions",
+    body: payload,
+    tauriCommand: "create_prescription",
+    tauriArgs: { payload },
+    mockHandler: async () => {
+      await simulateDelay();
 
-  const store = getStore();
-  const patient = store.patients.find((p) => p.id === payload?.patient_id);
-  if (!patient) return fail("Pasien tidak ditemukan");
+      const patientName = String(payload?.patient_name || "").trim();
+      if (!patientName) {
+        return fail(ERROR_CODES.VALIDATION_ERROR, "Nama pasien wajib diisi.");
+      }
 
-  const rawItems = Array.isArray(payload.items) ? payload.items : [];
-  if (rawItems.length === 0 && !payload.is_consult_only) {
-    return fail("Tambahkan minimal 1 item obat resep");
-  }
+      const expiryCheck = validateExpiresAt(payload?.expires_at);
+      if (!expiryCheck.valid) {
+        return fail(ERROR_CODES.VALIDATION_ERROR, expiryCheck.error);
+      }
 
-  const items = rawItems.map((item) => {
-    const qty = Math.max(1, Number(item.prescribed_qty) || 1);
-    return {
-      id: generateId("rxi"),
-      medicine_id: item.medicine_id || null,
-      prescribed_name: item.prescribed_name?.trim() || "Obat",
-      generic_group: item.generic_group?.trim() || "",
-      unit: item.unit?.trim() || "Tab",
-      prescribed_qty: qty,
-      redeemed_qty: 0,
-      remaining_qty: qty,
-    };
+      const rawItems = Array.isArray(payload?.items) ? payload.items : [];
+      if (rawItems.length === 0) {
+        return fail(
+          ERROR_CODES.VALIDATION_ERROR,
+          "Tambahkan minimal 1 item obat beserta limit awalnya."
+        );
+      }
+
+      const validatedItems = [];
+      for (let i = 0; i < rawItems.length; i++) {
+        const raw = rawItems[i];
+        const medName = String(raw?.medicine_name || "").trim();
+        if (!medName) {
+          return fail(
+            ERROR_CODES.VALIDATION_ERROR,
+            `Nama obat pada baris #${i + 1} wajib diisi.`
+          );
+        }
+        const initialLimit = parsePositiveInt(raw?.initial_limit);
+        if (initialLimit === null) {
+          return fail(
+            ERROR_CODES.VALIDATION_ERROR,
+            `Limit awal untuk ${medName} harus berupa bilangan bulat lebih dari 0.`
+          );
+        }
+        validatedItems.push({
+          medicine_name: medName,
+          unit: String(raw?.unit || "").trim() || "Tab",
+          dosage_notes: normalizeNullableText(raw?.dosage_notes),
+          initial_limit: initialLimit,
+        });
+      }
+
+      const draft = clone(getStore());
+      const todayISO = getWibTodayISO();
+      const timestamp = nowWibISO();
+      const rxId = generateId("rx");
+      const prescriptionNo =
+        normalizeNullableText(payload?.prescription_no) ||
+        generatePrescriptionNo(draft.prescriptions, todayISO);
+
+      const items = validatedItems.map((it) => ({
+        id: generateId("rxi"),
+        prescription_id: rxId,
+        medicine_name: it.medicine_name,
+        unit: it.unit,
+        dosage_notes: it.dosage_notes,
+        initial_limit: it.initial_limit,
+        remaining_limit: it.initial_limit,
+      }));
+
+      const rx = {
+        id: rxId,
+        prescription_no: prescriptionNo,
+        patient_name: patientName,
+        patient_identifier: normalizeNullableText(payload?.patient_identifier),
+        notes: normalizeNullableText(payload?.notes),
+        expires_at: expiryCheck.value,
+        status: isExpiredDate(expiryCheck.value, todayISO) ? "EXPIRED" : "ACTIVE",
+        version: 1,
+        created_at: timestamp,
+        updated_at: timestamp,
+        items,
+      };
+
+      draft.prescriptions.push(rx);
+      saveStore(draft);
+      return ok(clone(rx));
+    },
   });
+}
 
-  const rx = {
-    id: generateId("rx"),
-    patient_id: patient.id,
-    patient_code: patient.patient_code,
-    patient_name: patient.name,
-    consultation_date: payload.consultation_date || toISODate(new Date()),
-    consultation_fee: Number(payload.consultation_fee) || 0,
-    doctor_notes: payload.doctor_notes?.trim() || "",
-    status: items.some((i) => i.remaining_qty > 0) ? "ACTIVE" : "COMPLETED",
-    redemption_count: 0,
-    items,
-  };
+export async function updatePrescription(id, payload = {}) {
+  const targetId = String(id || "").trim();
+  if (!targetId) {
+    return fail(ERROR_CODES.VALIDATION_ERROR, "ID resep tidak valid.");
+  }
 
-  store.prescriptions.push(rx);
-  saveStore(store);
-  return ok(clone(rx));
+  return apiRequest({
+    method: "PATCH",
+    path: `/prescriptions/${encodeURIComponent(targetId)}`,
+    body: payload,
+    tauriCommand: "update_prescription",
+    tauriArgs: { id: targetId, payload },
+    mockHandler: async () => {
+      await simulateDelay();
+      const draft = clone(getStore());
+      const todayISO = getWibTodayISO();
+      applyExpiryEvaluation(draft, todayISO);
+
+      const rx = draft.prescriptions.find((p) => p.id === targetId);
+      if (!rx) {
+        return fail(ERROR_CODES.NOT_FOUND, "Resep tidak ditemukan.");
+      }
+
+      if (rx.status === "ARCHIVED") {
+        return fail(
+          ERROR_CODES.PRESCRIPTION_LOCKED,
+          "Resep yang sudah diarsipkan tidak dapat diedit."
+        );
+      }
+
+      if (
+        payload?.expected_version !== undefined &&
+        payload?.expected_version !== null &&
+        Number(payload.expected_version) !== rx.version
+      ) {
+        return fail(
+          ERROR_CODES.VERSION_CONFLICT,
+          "Data resep baru saja diperbarui dari perangkat lain. Memuat ulang data terbaru..."
+        );
+      }
+
+      if (payload?.patient_name !== undefined) {
+        const nextName = String(payload.patient_name || "").trim();
+        if (!nextName) {
+          return fail(ERROR_CODES.VALIDATION_ERROR, "Nama pasien wajib diisi.");
+        }
+        rx.patient_name = nextName;
+      }
+
+      if (payload?.patient_identifier !== undefined) {
+        rx.patient_identifier = normalizeNullableText(payload.patient_identifier);
+      }
+
+      if (payload?.prescription_no !== undefined) {
+        rx.prescription_no = normalizeNullableText(payload.prescription_no);
+      }
+
+      if (payload?.notes !== undefined) {
+        rx.notes = normalizeNullableText(payload.notes);
+      }
+
+      if (payload?.expires_at !== undefined) {
+        const expiryCheck = validateExpiresAt(payload.expires_at);
+        if (!expiryCheck.valid) {
+          return fail(ERROR_CODES.VALIDATION_ERROR, expiryCheck.error);
+        }
+        rx.expires_at = expiryCheck.value;
+      }
+
+      if (payload?.items !== undefined) {
+        if (!Array.isArray(payload.items) || payload.items.length === 0) {
+          return fail(
+            ERROR_CODES.VALIDATION_ERROR,
+            "Resep wajib memiliki minimal 1 item obat."
+          );
+        }
+
+        const existingById = new Map(rx.items.map((item) => [item.id, item]));
+        const retainedIds = new Set();
+        const nextItems = [];
+
+        for (let i = 0; i < payload.items.length; i++) {
+          const raw = payload.items[i];
+          const medName = String(raw?.medicine_name || "").trim();
+          if (!medName) {
+            return fail(
+              ERROR_CODES.VALIDATION_ERROR,
+              `Nama obat pada baris #${i + 1} wajib diisi.`
+            );
+          }
+          const initialLimit = parsePositiveInt(raw?.initial_limit);
+          if (initialLimit === null) {
+            return fail(
+              ERROR_CODES.VALIDATION_ERROR,
+              `Limit awal untuk ${medName} harus berupa bilangan bulat lebih dari 0.`
+            );
+          }
+
+          if (raw?.id && existingById.has(raw.id)) {
+            const existing = existingById.get(raw.id);
+            const alreadyTaken = Math.max(
+              0,
+              existing.initial_limit - existing.remaining_limit
+            );
+            if (initialLimit < alreadyTaken) {
+              return fail(
+                ERROR_CODES.VALIDATION_ERROR,
+                `Limit awal ${medName} (${initialLimit}) tidak boleh kurang dari jumlah yang sudah diambil (${alreadyTaken}).`
+              );
+            }
+            retainedIds.add(existing.id);
+            nextItems.push({
+              ...existing,
+              medicine_name: medName,
+              unit: String(raw?.unit || "").trim() || existing.unit || "Tab",
+              dosage_notes:
+                raw?.dosage_notes !== undefined
+                  ? normalizeNullableText(raw.dosage_notes)
+                  : existing.dosage_notes,
+              initial_limit: initialLimit,
+              remaining_limit: initialLimit - alreadyTaken,
+            });
+          } else {
+            nextItems.push({
+              id: generateId("rxi"),
+              prescription_id: rx.id,
+              medicine_name: medName,
+              unit: String(raw?.unit || "").trim() || "Tab",
+              dosage_notes: normalizeNullableText(raw?.dosage_notes),
+              initial_limit: initialLimit,
+              remaining_limit: initialLimit,
+            });
+          }
+        }
+
+        // Prevent deleting existing items that already have dispensing history
+        for (const existing of rx.items) {
+          const alreadyTaken = Math.max(
+            0,
+            existing.initial_limit - existing.remaining_limit
+          );
+          if (!retainedIds.has(existing.id) && alreadyTaken > 0) {
+            return fail(
+              ERROR_CODES.PRESCRIPTION_LOCKED,
+              `Item ${existing.medicine_name} tidak dapat dihapus karena sudah pernah diambil (${alreadyTaken} ${existing.unit}).`
+            );
+          }
+        }
+
+        rx.items = nextItems;
+      }
+
+      // Re-evaluate status cleanly
+      if (isExpiredDate(rx.expires_at, todayISO)) {
+        rx.status = "EXPIRED";
+      } else if (rx.items.every((item) => item.remaining_limit === 0)) {
+        rx.status = "EXHAUSTED";
+      } else {
+        rx.status = "ACTIVE";
+      }
+
+      rx.version += 1;
+      rx.updated_at = nowWibISO();
+
+      saveStore(draft);
+      return ok(clone(rx));
+    },
+  });
+}
+
+/**
+ * Soft delete / Archive prescription so dispensing history stays auditable.
+ */
+export async function archivePrescription(id, payload = {}) {
+  const targetId = String(id || "").trim();
+  if (!targetId) {
+    return fail(ERROR_CODES.VALIDATION_ERROR, "ID resep tidak valid.");
+  }
+
+  return apiRequest({
+    method: "POST",
+    path: `/prescriptions/${encodeURIComponent(targetId)}/archive`,
+    body: payload,
+    tauriCommand: "archive_prescription",
+    tauriArgs: { id: targetId, payload },
+    mockHandler: async () => {
+      await simulateDelay();
+      const draft = clone(getStore());
+      const rx = draft.prescriptions.find((p) => p.id === targetId);
+      if (!rx) {
+        return fail(ERROR_CODES.NOT_FOUND, "Resep tidak ditemukan.");
+      }
+
+      if (
+        payload?.expected_version !== undefined &&
+        payload?.expected_version !== null &&
+        Number(payload.expected_version) !== rx.version
+      ) {
+        return fail(
+          ERROR_CODES.VERSION_CONFLICT,
+          "Data resep baru saja diperbarui dari perangkat lain. Memuat ulang data terbaru..."
+        );
+      }
+
+      if (rx.status === "ARCHIVED") {
+        return fail(
+          ERROR_CODES.PRESCRIPTION_LOCKED,
+          "Resep sudah berstatus Arsip."
+        );
+      }
+
+      rx.status = "ARCHIVED";
+      rx.version += 1;
+      rx.updated_at = nowWibISO();
+
+      saveStore(draft);
+      return ok(clone(rx));
+    },
+  });
 }

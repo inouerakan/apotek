@@ -45,6 +45,8 @@
   --status-warning-bg: #FFF3EB;
   --status-danger-text: #B91C1C;
   --status-danger-bg: #FEECEC;
+  --status-muted-text: #5C5C60;
+  --status-muted-bg: #EFEFEF;
 
   /* Typography */
   --font-sans: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
@@ -119,4 +121,19 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Cross-platform safe-area utilities (iOS notch / Android gesture bar) */
+.pt-safe {
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+}
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+.pb-safe-nav {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+.tap-clean {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
