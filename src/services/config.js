@@ -1,5 +1,5 @@
 /**
- * Service layer configuration (v2 — Cross-Platform Desktop + Mobile).
+ * Service layer configuration (v2.1 — Cross-Platform Desktop + Mobile).
  * Sesuai docs/DATA_CONTRACT.md.
  *
  * Ubah DATA_DRIVER (atau env VITE_DATA_DRIVER) untuk beralih backend tanpa
@@ -22,12 +22,24 @@ export const APP_CONFIG = {
 
 export const DATA_DRIVER = APP_CONFIG.DATA_DRIVER;
 
-export const STORAGE_KEY = "apotek_v2_store";
+export const STORAGE_KEY = "apotek_v2_1_store";
 export const OPERATOR_STORAGE_KEY = "apotek_v2_operator";
+export const PHARMACY_PROFILE_KEY = "apotek_v2_pharmacy_profile";
+
+export const DEFAULT_PHARMACY_PROFILE = {
+  pharmacy_name: "Apotek Sehat Sentosa",
+  address: "Jl. Diponegoro No. 48, Bandung 40115",
+  phone: "(022) 555-0194",
+  sia_no: "SIA 442/0182/DINKES/2026",
+  pharmacist_name: "Apt. Rina Kusuma, S.Farm.",
+  sipa_no: "SIPA 19910514/2026/0419",
+};
 
 export const ERROR_CODES = {
   VALIDATION_ERROR: "VALIDATION_ERROR",
   LIMIT_EXCEEDED: "LIMIT_EXCEEDED",
+  INSUFFICIENT_STOCK: "INSUFFICIENT_STOCK",
+  DUPLICATE_NIK: "DUPLICATE_NIK",
   PRESCRIPTION_LOCKED: "PRESCRIPTION_LOCKED",
   ALREADY_VOIDED: "ALREADY_VOIDED",
   VERSION_CONFLICT: "VERSION_CONFLICT",

@@ -7,13 +7,14 @@ import {
   CalendarDays,
   ChevronRight,
   Clock,
+  Eye,
   FileSpreadsheet,
   FileText,
   History,
   Lock,
   Pencil,
   Plus,
-  RotateCcw,
+  Stethoscope,
   User,
 } from "lucide-react";
 import {
@@ -31,6 +32,7 @@ import { PrescriptionIndexList } from "../components/prescriptions/PrescriptionI
 import { QuotaItemCard } from "../components/prescriptions/QuotaItemCard";
 import { PrescriptionFormModal } from "../components/prescriptions/PrescriptionFormModal";
 import { DispensingReceiptModal } from "../components/dispensing/DispensingReceiptModal";
+import { DispensingPreviewModal } from "../components/dispensing/DispensingPreviewModal";
 import { VoidTransactionModal } from "../components/dispensing/VoidTransactionModal";
 import {
   ERROR_CODES,
@@ -130,6 +132,8 @@ export function Prescriptions({
   searchInputRef,
   openCreateSignal = 0,
   onConsumeCreateSignal,
+  preselectedPatient = null,
+  onConsumePreselectedPatient,
   refreshSignal = 0,
   initialSelectedId = null,
   onClearInitialSelected,
@@ -179,9 +183,11 @@ export function Prescriptions({
   // Modals state
   const [formOpen, setFormOpen] = useState(false);
   const [editingRx, setEditingRx] = useState(null);
+  const [activePreselectedPatient, setActivePreselectedPatient] = useState(null);
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [archiving, setArchiving] = useState(false);
   const [receiptData, setReceiptData] = useState(null);
+  const [previewTarget, setPreviewTarget] = useState(null);
   const [voidTarget, setVoidTarget] = useState(null);
   const [exportingExcel, setExportingExcel] = useState(false);
 
@@ -280,14 +286,23 @@ export function Prescriptions({
     }
   }, [loadingList, prescriptions, selectedId, fetchDetail, search, statusFilter]);
 
-  // Open "+ Resep Baru" modal when triggered externally (Left Quick Rail / Mobile Header +)
+  // Open "+ Resep Baru" modal when triggered externally (Left Quick Rail / Mobile Header + / Pasien page)
   useEffect(() => {
     if (openCreateSignal > 0) {
       setEditingRx(null);
+      setActivePreselectedPatient(preselectedPatient || null);
       setFormOpen(true);
       onConsumeCreateSignal?.();
+      if (preselectedPatient) {
+        onConsumePreselectedPatient?.();
+      }
     }
-  }, [openCreateSignal, onConsumeCreateSignal]);
+  }, [
+    openCreateSignal,
+    preselectedPatient,
+    onConsumeCreateSignal,
+    onConsumePreselectedPatient,
+  ]);
 
   // Update Mobile Compact Top Header when inside mobile detail view
   useEffect(() => {
@@ -600,6 +615,7 @@ export function Prescriptions({
             variant="primary"
             onClick={() => {
               setEditingRx(null);
+              setActivePreselectedPatient(null);
               setFormOpen(true);
             }}
           >
@@ -658,6 +674,7 @@ export function Prescriptions({
               }}
               onCreateNew={() => {
                 setEditingRx(null);
+                setActivePreselectedPatient(null);
                 setFormOpen(true);
               }}
             />
@@ -713,8 +730,20 @@ export function Prescriptions({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono tabular-nums">
-                      {selectedRx.patient_identifier && (
+                      {selectedRx.patient_nik && (
                         <span className="px-2.5 py-0.5 rounded-full bg-[#18181A] text-white font-medium">
+                          NIK {selectedRx.patient_nik}
+                        </span>
+                      )}
+                      {selectedRx.patient_identifier && (
+                        <span
+                          className={cn(
+                            "px-2.5 py-0.5 rounded-full font-medium",
+                            selectedRx.patient_nik
+                              ? "bg-[#F1F1F1] text-[#141416]"
+                              : "bg-[#18181A] text-white"
+                          )}
+                        >
                           {selectedRx.patient_identifier}
                         </span>
                       )}
@@ -729,6 +758,12 @@ export function Prescriptions({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#5C5C60] font-mono tabular-nums">
+                      {selectedRx.doctor_name && (
+                        <span className="inline-flex items-center gap-1.5 font-sans text-[#141416]">
+                          <Stethoscope className="w-3.5 h-3.5 text-[#8E8E93]" />
+                          {selectedRx.doctor_name}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-[#8E8E93]" />
                         Dibuat {formatDateWIB(selectedRx.created_at)}
@@ -977,7 +1012,19 @@ export function Prescriptions({
                     {rxLogs.map((log) => {
                       const isVoided = log.status === "VOIDED";
                       return (
-                        <div key={log.id} className="p-4 space-y-2.5">
+                        <div
+                          key={log.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setPreviewTarget(log)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setPreviewTarget(log);
+                            }
+                          }}
+                          className="tap-clean p-4 space-y-2.5 cursor-pointer hover:bg-[#FAFAFA] transition-colors"
+                        >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="space-y-0.5 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
@@ -1002,16 +1049,17 @@ export function Prescriptions({
                               </div>
                             </div>
 
-                            {!isVoided && (
-                              <Button
-                                variant="danger"
-                                size="sm"
-                                onClick={() => setVoidTarget(log)}
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.85} />
-                                Void / Koreksi
-                              </Button>
-                            )}
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewTarget(log);
+                              }}
+                            >
+                              <Eye className="w-3.5 h-3.5" strokeWidth={1.85} />
+                              Preview
+                            </Button>
                           </div>
 
                           <div className="flex flex-wrap gap-1.5">
@@ -1063,17 +1111,31 @@ export function Prescriptions({
       {/* Create / Edit Prescription Modal */}
       <PrescriptionFormModal
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false);
+          setActivePreselectedPatient(null);
+        }}
         prescription={editingRx}
+        preselectedPatient={activePreselectedPatient}
         onSuccess={handleFormSuccess}
         onVersionConflict={handleVersionConflict}
       />
 
-      {/* Dispensing Compact Receipt Modal */}
+      {/* Dispensing Compact Receipt Modal (with full Apograph preview) */}
       <DispensingReceiptModal
         open={Boolean(receiptData)}
         onClose={() => setReceiptData(null)}
         receipt={receiptData}
+        onNotify={onNotify}
+      />
+
+      {/* Preview Copy Prescription (Apograph) Modal */}
+      <DispensingPreviewModal
+        open={Boolean(previewTarget)}
+        onClose={() => setPreviewTarget(null)}
+        log={previewTarget}
+        prescription={selectedRx}
+        onRequestVoid={(log) => setVoidTarget(log)}
         onNotify={onNotify}
       />
 

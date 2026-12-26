@@ -23,6 +23,9 @@ function isValidV2Store(parsed) {
   return (
     parsed &&
     typeof parsed === "object" &&
+    Array.isArray(parsed.patients) &&
+    Array.isArray(parsed.medicines) &&
+    Array.isArray(parsed.medicine_purchases) &&
     Array.isArray(parsed.prescriptions) &&
     Array.isArray(parsed.dispensing_logs)
   );
@@ -42,7 +45,7 @@ export function getStore() {
         }
       }
     } catch {
-      // Fallback to fresh v2 seed data if localStorage is corrupted
+      // Fallback to fresh v2.1 seed data if localStorage is corrupted
     }
   }
 
@@ -97,4 +100,24 @@ export function applyExpiryEvaluation(store, todayISO = getWibTodayISO()) {
 
 export function isExpiredDate(expiresAt, todayISO = getWibTodayISO()) {
   return Boolean(expiresAt && /^\d{4}-\d{2}-\d{2}$/.test(expiresAt) && expiresAt < todayISO);
+}
+
+/**
+ * Finds matching master medicine by exact `medicine_id` first, then case-insensitive name.
+ */
+export function findMedicineForItem(medicines = [], { medicine_id, medicine_name } = {}) {
+  if (medicine_id) {
+    const byId = medicines.find((m) => m.id === medicine_id);
+    if (byId) return byId;
+  }
+  const targetName = String(medicine_name || "").trim().toLowerCase();
+  if (!targetName) return null;
+  return (
+    medicines.find((m) => String(m.name || "").trim().toLowerCase() === targetName) ||
+    null
+  );
+}
+
+export function normalizeNik(nik) {
+  return String(nik || "").replace(/\s+/g, "").trim();
 }

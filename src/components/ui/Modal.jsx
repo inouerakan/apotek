@@ -78,6 +78,7 @@ export function Modal({
   children,
   footer,
   maxWidth = "max-w-lg",
+  overlayClassName = "z-50",
   className = "",
 }) {
   useOverlayBehavior(open, onClose);
@@ -107,7 +108,10 @@ export function Modal({
       {open && (
         <div
           key="modal-root"
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4"
+          className={cn(
+            "fixed inset-0 flex items-end md:items-center justify-center p-0 md:p-4",
+            overlayClassName
+          )}
         >
           {/* Sibling Backdrop (flat dim scrim — zero backdrop-blur resampling lag!) */}
           <motion.div

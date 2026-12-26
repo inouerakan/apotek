@@ -22,6 +22,7 @@ import {
   SegmentedControl,
 } from "../components/ui";
 import { HistoryResponsiveList } from "../components/dispensing/HistoryResponsiveList";
+import { DispensingPreviewModal } from "../components/dispensing/DispensingPreviewModal";
 import { VoidTransactionModal } from "../components/dispensing/VoidTransactionModal";
 import { getDispensingLogs } from "../services";
 import {
@@ -91,6 +92,7 @@ export function History({
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [previewTarget, setPreviewTarget] = useState(null);
   const [voidTarget, setVoidTarget] = useState(null);
   const [exporting, setExporting] = useState(false);
 
@@ -506,7 +508,7 @@ export function History({
         loading={loading}
         hasActiveFilter={hasActiveFilter}
         onResetFilter={resetFilters}
-        onVoid={(log) => setVoidTarget(log)}
+        onPreview={(log) => setPreviewTarget(log)}
         onOpenPrescription={onOpenPrescription}
       />
 
@@ -556,6 +558,15 @@ export function History({
           </button>
         </div>
       </Modal>
+
+      {/* Preview Copy Prescription (Apograph) Modal */}
+      <DispensingPreviewModal
+        open={Boolean(previewTarget)}
+        onClose={() => setPreviewTarget(null)}
+        log={previewTarget}
+        onRequestVoid={(log) => setVoidTarget(log)}
+        onNotify={onNotify}
+      />
 
       {/* Global Void / Correction Modal */}
       <VoidTransactionModal

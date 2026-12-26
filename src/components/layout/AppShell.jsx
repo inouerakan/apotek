@@ -2,6 +2,8 @@ import React, { useEffect, useId, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ClipboardList,
+  Users,
+  Pill,
   ReceiptText,
   LayoutGrid,
   Search,
@@ -19,6 +21,8 @@ import { cn, formatHeaderClock } from "../../utils/format";
 
 export const NAV_ITEMS = [
   { id: "resep", label: "Resep", icon: ClipboardList },
+  { id: "pasien", label: "Pasien", icon: Users },
+  { id: "obat", label: "Obat", icon: Pill },
   { id: "histori", label: "Histori", icon: ReceiptText },
   { id: "overview", label: "Overview", icon: LayoutGrid },
 ];
@@ -374,11 +378,11 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile Liquid Floating Bottom Pill Navigation Bar (< 768px) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none flex justify-center px-4 pb-safe">
+      {/* Mobile Liquid Floating Bottom Pill Navigation Bar (< 768px) — 5 tabs safe on 360px–430px */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none flex justify-center px-2.5 pb-safe">
         <nav
           aria-label="Navigasi Utama Mobile"
-          className="pointer-events-auto bg-white/98 border border-[#EFEFEF] rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.09)] p-1.5 inline-flex items-center gap-1 max-w-full"
+          className="pointer-events-auto w-full max-w-[410px] bg-white/98 border border-[#EFEFEF] rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.09)] p-1 grid grid-cols-5 items-center gap-0.5"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -390,7 +394,7 @@ export function AppShell({
                 onClick={() => onNavigate?.(item.id)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "tap-clean relative min-h-[44px] px-3.5 sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors duration-150 cursor-pointer whitespace-nowrap",
+                  "tap-clean relative min-h-[48px] px-1 rounded-full flex flex-col items-center justify-center transition-colors duration-150 cursor-pointer min-w-0",
                   isActive
                     ? "text-white"
                     : "text-[#5C5C60] hover:text-[#141416]"
@@ -407,9 +411,11 @@ export function AppShell({
                       className="absolute inset-0 rounded-full bg-[#18181A] shadow-[0_2px_6px_rgba(0,0,0,0.12)]"
                     />
                   ))}
-                <span className="relative z-10 inline-flex items-center gap-1.5 sm:gap-2">
-                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.85} />
-                  <span className="text-[13px] font-medium">{item.label}</span>
+                <span className="relative z-10 flex flex-col items-center justify-center gap-1 min-w-0 max-w-full">
+                  <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.85} />
+                  <span className="text-[10.5px] font-medium leading-none truncate max-w-full">
+                    {item.label}
+                  </span>
                 </span>
               </button>
             );

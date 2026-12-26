@@ -207,3 +207,90 @@ Buat data fiktif yang langsung menguji seluruh kriteria penerimaan PRD v2:
   - **1 Resep Berstatus `EXPIRED` (Kedaluwarsa)** untuk menguji penguncian dispensing.
   - **1 Resep Berstatus `ARCHIVED` (Arsip/Nonaktif)** yang masih memiliki histori pengambilan lama.
 - **10–12 Entri `dispensing_logs`** lintas beberapa hari lengkap dengan timestamp WIB, termasuk **1 entri berstatus `VOIDED`** lengkap dengan alasan koreksi.
+
+---
+
+## 6. Pembaruan Revisi v2.1 — Entitas Baru, Relasi Stok Atomik, Kopi Resep & Tren Per Obat
+
+Storage key mock lokal diperbarui ke `apotek_v2_1_store` (dengan `apotek_v2_pharmacy_profile` terpisah untuk profil kop surat apotek).
+
+### Kode Error Tambahan (`ERROR_CODES`)
+- `DUPLICATE_NIK` — NIK / identitas pasien sudah terdaftar pada pasien lain (`createPatient` / `updatePatient`).
+- `INSUFFICIENT_STOCK` — Stok obat master (`medicines.stock_qty`) tidak mencukupi untuk memenuhi jumlah pengambilan (`dispensePrescription`).
+
+### A. Indeks Pasien (`patients`)
+| Field | Tipe | Keterangan |
+| :--- | :--- | :--- |
+| `id` | `string` (UUID) | ID unik pasien |
+| `nik` | `string` (unik) | 16 digit NIK atau string identitas unik |
+| `name` | `string` | Nama lengkap pasien |
+| `birth_date` | `string \| null` | Tanggal lahir opsional (`YYYY-MM-DD`) |
+| `phone` | `string \| null` | Nomor telepon opsional |
+| `address` | `string \| null` | Alamat opsional |
+| `created_at` | `string` (ISO-8601) | Waktu dibuat (WIB) |
+| `updated_at` | `string` (ISO-8601) | Waktu pembaruan terakhir (WIB) |
+
+### B. Indeks Obat (`medicines`) & Faktur Pembelian (`medicine_purchases`)
+| Entitas | Field | Tipe | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `medicines` | `id`, `name`, `unit`, `stock_qty` (`>= 0`), `updated_at` | object | Katalog master obat & saldo stok terkini |
+| `medicine_purchases` | `id`, `medicine_id`, `medicine_name`, `invoice_no`, `qty` (`> 0`), `purchase_date` (`YYYY-MM-DD`), `created_at` | object | Histori faktur pembelian masuk; otomatis menambah `stock_qty` atau membuat obat baru bila belum ada |
+
+### C. Profil Apotek (`pharmacy_profile`)
+Dipakai sebagai kop resmi **Kopi Resep**:
+```json
+{
+  "pharmacy_name": "Apotek Sehat Sentosa",
+  "address": "Jl. Diponegoro No. 48, Bandung 40115",
+  "phone": "(022) 555-0194",
+  "sia_no": "SIA 442/0182/DINKES/2026",
+  "pharmacist_name": "Apt. Rina Kusuma, S.Farm.",
+  "sipa_no": "SIPA 19910514/2026/0419"
+}
+```
+
+### D. Relasi Tambahan & Aturan Atomik v2.1
+- `prescriptions` menambahkan `patient_id` (`string | null`) dan `patient_nik` (`string | null`). Pencarian resep ikut mencocokkan `patient_nik`.
+- `prescription_items` dan `dispensing_log_items` menambahkan `medicine_id` (`string | null`, opsional).
+- `dispensing_logs` menambahkan `patient_id` (`string | null`) dan `patient_nik` (`string | null`).
+- **`dispensePrescription`:** selain memvalidasi dan mengurangi `remaining_limit` resep, wajib memvalidasi `stock_qty >= qty_taken` (jika obat terhubung di `medicines`) dan mengurangi `stock_qty` secara atomik agar tidak pernah negatif. Bila gagal karena `INSUFFICIENT_STOCK`, seluruh transaksi dibatalkan tanpa mutasi sebagian.
+- **`voidDispensingLog`:** mengembalikan `remaining_limit` resep **sekaligus** mengembalikan `stock_qty` pada obat terkait di `medicines`.
+- **`updatePatient`:** menjaga sinkronisasi `patient_name` dan `patient_nik` di header `prescriptions` terkait tanpa mengubah snapshot historis `dispensing_logs`.
+
+### E. Endpoint REST & Padanan Tauri Command Tambahan (v2.1)
+| Operasi Service Frontend | REST API | Padanan Tauri Command |
+| :--- | :--- | :--- |
+| `getPatients({ search })` | `GET /patients?search=` | `get_patients` |
+| `getPatientById(id)` | `GET /patients/:id` | `get_patient_by_id` |
+| `createPatient(payload)` | `POST /patients` | `create_patient` |
+| `updatePatient(id, payload)` | `PATCH /patients/:id` | `update_patient` |
+| `getMedicines({ search })` | `GET /medicines?search=` | `get_medicines` |
+| `addMedicinePurchase(payload)` | `POST /medicine-purchases` | `add_medicine_purchase` |
+| `getMedicinePurchases({ medicineId, search })` | `GET /medicine-purchases?medicineId=&search=` | `get_medicine_purchases` |
+| `getPharmacyProfile()` | `GET /settings/pharmacy-profile` | `get_pharmacy_profile` |
+| `updatePharmacyProfile(payload)` | `PATCH /settings/pharmacy-profile` | `update_pharmacy_profile` |
+| `getMedicineTrend({ range, medicineId, limit })` | `GET /dashboard/medicine-trend?range=7d&medicineId=` | `get_medicine_trend` |
+
+### F. Response `GET /dashboard/medicine-trend`
+```json
+{
+  "ok": true,
+  "data": {
+    "range": "7d",
+    "startDate": "2026-12-21",
+    "endDate": "2026-12-27",
+    "dates": [{ "date": "2026-12-21", "label": "21 Des", "weekday": "Sen" }],
+    "availableMedicines": [{ "id": "med-003", "name": "Paracetamol 500mg", "unit": "Tab", "total_units": 3 }],
+    "series": [
+      {
+        "medicine_id": "med-003",
+        "medicine_name": "Paracetamol 500mg",
+        "unit": "Tab",
+        "total_units": 3,
+        "data": [0, 0, 0, 0, 0, 0, 3]
+      }
+    ]
+  }
+}
+```
+Hanya menghitung transaksi berstatus `COMPLETED` (`VOIDED` dikecualikan).

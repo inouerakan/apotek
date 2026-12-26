@@ -7,6 +7,8 @@ import {
   clone,
   applyExpiryEvaluation,
   isExpiredDate,
+  findMedicineForItem,
+  normalizeNik,
 } from "./store";
 import { getWibTodayISO, nowWibISO } from "../utils/platform";
 
@@ -103,6 +105,7 @@ export async function getPrescriptions({ search = "", status = "ALL" } = {}) {
               .join(" ");
             const hay = [
               rx.patient_name,
+              rx.patient_nik || "",
               rx.patient_identifier || "",
               rx.prescription_no || "",
               rx.notes || "",
@@ -199,6 +202,7 @@ export async function createPrescription(payload = {}) {
           );
         }
         validatedItems.push({
+          medicine_id: normalizeNullableText(raw?.medicine_id),
           medicine_name: medName,
           unit: String(raw?.unit || "").trim() || "Tab",
           dosage_notes: normalizeNullableText(raw?.dosage_notes),
@@ -214,21 +218,40 @@ export async function createPrescription(payload = {}) {
         normalizeNullableText(payload?.prescription_no) ||
         generatePrescriptionNo(draft.prescriptions, todayISO);
 
-      const items = validatedItems.map((it) => ({
-        id: generateId("rxi"),
-        prescription_id: rxId,
-        medicine_name: it.medicine_name,
-        unit: it.unit,
-        dosage_notes: it.dosage_notes,
-        initial_limit: it.initial_limit,
-        remaining_limit: it.initial_limit,
-      }));
+      const requestedPatientId = normalizeNullableText(payload?.patient_id);
+      const linkedPatient = requestedPatientId
+        ? (draft.patients || []).find((p) => p.id === requestedPatientId)
+        : null;
+      const patientNik =
+        normalizeNullableText(normalizeNik(payload?.patient_nik)) ||
+        linkedPatient?.nik ||
+        null;
+
+      const items = validatedItems.map((it) => {
+        const linkedMed = findMedicineForItem(draft.medicines, {
+          medicine_id: it.medicine_id,
+          medicine_name: it.medicine_name,
+        });
+        return {
+          id: generateId("rxi"),
+          prescription_id: rxId,
+          medicine_id: linkedMed ? linkedMed.id : it.medicine_id,
+          medicine_name: it.medicine_name,
+          unit: it.unit,
+          dosage_notes: it.dosage_notes,
+          initial_limit: it.initial_limit,
+          remaining_limit: it.initial_limit,
+        };
+      });
 
       const rx = {
         id: rxId,
         prescription_no: prescriptionNo,
+        patient_id: linkedPatient ? linkedPatient.id : requestedPatientId,
+        patient_nik: patientNik,
         patient_name: patientName,
         patient_identifier: normalizeNullableText(payload?.patient_identifier),
+        doctor_name: normalizeNullableText(payload?.doctor_name),
         notes: normalizeNullableText(payload?.notes),
         expires_at: expiryCheck.value,
         status: isExpiredDate(expiryCheck.value, todayISO) ? "EXPIRED" : "ACTIVE",
@@ -294,12 +317,31 @@ export async function updatePrescription(id, payload = {}) {
         rx.patient_name = nextName;
       }
 
+      if (payload?.patient_id !== undefined) {
+        const nextPatientId = normalizeNullableText(payload.patient_id);
+        const linkedPatient = nextPatientId
+          ? (draft.patients || []).find((p) => p.id === nextPatientId)
+          : null;
+        rx.patient_id = linkedPatient ? linkedPatient.id : nextPatientId;
+        if (linkedPatient && payload?.patient_nik === undefined) {
+          rx.patient_nik = linkedPatient.nik;
+        }
+      }
+
+      if (payload?.patient_nik !== undefined) {
+        rx.patient_nik = normalizeNullableText(normalizeNik(payload.patient_nik));
+      }
+
       if (payload?.patient_identifier !== undefined) {
         rx.patient_identifier = normalizeNullableText(payload.patient_identifier);
       }
 
       if (payload?.prescription_no !== undefined) {
         rx.prescription_no = normalizeNullableText(payload.prescription_no);
+      }
+
+      if (payload?.doctor_name !== undefined) {
+        rx.doctor_name = normalizeNullableText(payload.doctor_name);
       }
 
       if (payload?.notes !== undefined) {
@@ -355,9 +397,19 @@ export async function updatePrescription(id, payload = {}) {
                 `Limit awal ${medName} (${initialLimit}) tidak boleh kurang dari jumlah yang sudah diambil (${alreadyTaken}).`
               );
             }
+            const linkedMed = findMedicineForItem(draft.medicines, {
+              medicine_id:
+                raw?.medicine_id !== undefined ? raw.medicine_id : existing.medicine_id,
+              medicine_name: medName,
+            });
             retainedIds.add(existing.id);
             nextItems.push({
               ...existing,
+              medicine_id: linkedMed
+                ? linkedMed.id
+                : raw?.medicine_id !== undefined
+                ? normalizeNullableText(raw.medicine_id)
+                : existing.medicine_id || null,
               medicine_name: medName,
               unit: String(raw?.unit || "").trim() || existing.unit || "Tab",
               dosage_notes:
@@ -368,9 +420,16 @@ export async function updatePrescription(id, payload = {}) {
               remaining_limit: initialLimit - alreadyTaken,
             });
           } else {
+            const linkedMed = findMedicineForItem(draft.medicines, {
+              medicine_id: raw?.medicine_id,
+              medicine_name: medName,
+            });
             nextItems.push({
               id: generateId("rxi"),
               prescription_id: rx.id,
+              medicine_id: linkedMed
+                ? linkedMed.id
+                : normalizeNullableText(raw?.medicine_id),
               medicine_name: medName,
               unit: String(raw?.unit || "").trim() || "Tab",
               dosage_notes: normalizeNullableText(raw?.dosage_notes),

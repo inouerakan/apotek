@@ -1,20 +1,15 @@
 import { getWibTodayISO, shiftISODate } from "../utils/platform";
 
 /**
- * Seed mock data v2 untuk Apotek — sesuai docs/DATA_CONTRACT.md & docs/PRD.md.
- * Seluruh nama pasien dan identitas pembeda bersifat FIKTIF (dummy).
+ * Seed mock data v2.1 untuk Apotek — sesuai docs/DATA_CONTRACT.md & docs/PRD.md.
+ * Seluruh nama pasien, NIK, nomor faktur, dan identitas pembeda bersifat FIKTIF (dummy).
  *
- * Skenario uji yang langsung tersedia:
- * - 10 resep pasien fiktif dengan 4 entitas: prescriptions, prescription_items,
- *   dispensing_logs, dispensing_log_items
- * - 2 pasien bernama sama ("Andi Pratama") dengan patient_identifier berbeda
- *   ("Lahir 12/03/1990" vs "HP •••• 8841")
- * - Resep siap uji kriteria penerimaan (Paracetamol 500mg sisa 7 dari 10)
- * - Resep ACTIVE dengan salah satu item remaining_limit = 0 (rx-003 & rx-005)
- * - 1 resep EXHAUSTED (rx-008 — semua item remaining_limit = 0)
- * - 1 resep EXPIRED (rx-009 — expires_at sudah lewat)
- * - 1 resep ARCHIVED (rx-010 — soft delete, histori lama tetap utuh)
- * - 12 entri dispensing_logs lintas beberapa hari WIB, termasuk 1 log VOIDED (log-008)
+ * Entitas v2.1:
+ * - patients (10 pasien fiktif, termasuk 2 "Andi Pratama" dengan NIK berbeda)
+ * - medicines (18 obat unik terhubung ke prescription_items)
+ * - medicine_purchases (8 faktur pembelian masuk)
+ * - prescriptions + prescription_items (10 resep, terhubung patient_id/nik & medicine_id)
+ * - dispensing_logs + dispensing_log_items (12 log WIB, termasuk 1 VOIDED)
  */
 
 const WIB_OFFSET = "+07:00";
@@ -28,11 +23,211 @@ export function buildSeedEntities(baseDate = new Date()) {
   const ts = (daysAgo, time) => buildWibTimestamp(todayISO, daysAgo, time);
   const dateOffset = (daysDelta) => shiftISODate(todayISO, daysDelta);
 
+  const patients = [
+    {
+      id: "pat-001",
+      nik: "3273011504850001",
+      name: "Budi Santoso",
+      birth_date: "1985-04-15",
+      phone: "0812-0000-0101",
+      address: "Jl. Sukajadi No. 12, Bandung",
+      created_at: ts(45, "09:00:00"),
+      updated_at: ts(5, "09:15:00"),
+    },
+    {
+      id: "pat-002",
+      nik: "3273021203900002",
+      name: "Andi Pratama",
+      birth_date: "1990-03-12",
+      phone: "0812-0000-0102",
+      address: "Jl. Dipatiukur No. 28, Bandung",
+      created_at: ts(30, "08:30:00"),
+      updated_at: ts(2, "08:40:00"),
+    },
+    {
+      id: "pat-003",
+      nik: "3273032808948841",
+      name: "Andi Pratama",
+      birth_date: "1994-08-28",
+      phone: "0813-0000-8841",
+      address: "Jl. Setiabudi No. 88, Bandung",
+      created_at: ts(28, "10:15:00"),
+      updated_at: ts(6, "11:10:00"),
+    },
+    {
+      id: "pat-004",
+      nik: "3273045407882460",
+      name: "Siti Rahmawati",
+      birth_date: "1988-07-14",
+      phone: "0815-0000-2460",
+      address: "Jl. Buah Batu No. 27, Bandung",
+      created_at: ts(35, "09:40:00"),
+      updated_at: ts(7, "10:00:00"),
+    },
+    {
+      id: "pat-005",
+      nik: "3273054811860005",
+      name: "Dewi Lestari",
+      birth_date: "1986-11-08",
+      phone: "0817-0000-0105",
+      address: "Jl. Dago Pakar No. 9, Bandung",
+      created_at: ts(22, "09:10:00"),
+      updated_at: ts(3, "09:20:00"),
+    },
+    {
+      id: "pat-006",
+      nik: "3273061002815519",
+      name: "Hendra Gunawan",
+      birth_date: "1981-02-10",
+      phone: "0818-0000-5519",
+      address: "Jl. Antapani Lama No. 19, Bandung",
+      created_at: ts(15, "08:20:00"),
+      updated_at: ts(1, "08:30:00"),
+    },
+    {
+      id: "pat-007",
+      nik: "3273076107950007",
+      name: "Maya Puspita",
+      birth_date: "1995-07-21",
+      phone: "0819-0000-0107",
+      address: "Jl. Cihampelas No. 63, Bandung",
+      created_at: ts(20, "12:50:00"),
+      updated_at: ts(9, "13:05:00"),
+    },
+    {
+      id: "pat-008",
+      nik: "3273084212937732",
+      name: "Rina Wulandari",
+      birth_date: "1993-12-02",
+      phone: "0821-0000-7732",
+      address: "Jl. Pasteur No. 31, Bandung",
+      created_at: ts(25, "08:45:00"),
+      updated_at: ts(10, "09:00:00"),
+    },
+    {
+      id: "pat-009",
+      nik: "3273091909820009",
+      name: "Fajar Nugroho",
+      birth_date: "1982-09-19",
+      phone: "0822-0000-0109",
+      address: "Jl. Riau No. 104, Bandung",
+      created_at: ts(60, "10:00:00"),
+      updated_at: ts(45, "10:20:00"),
+    },
+    {
+      id: "pat-010",
+      nik: "3273106501973904",
+      name: "Nadia Permata",
+      birth_date: "1997-01-25",
+      phone: "0823-0000-3904",
+      address: "Jl. Braga No. 55, Bandung",
+      created_at: ts(50, "08:40:00"),
+      updated_at: ts(30, "08:50:00"),
+    },
+  ];
+
+  const medicines = [
+    { id: "med-001", name: "Amlodipine 5mg", unit: "Tab", stock_qty: 90, updated_at: ts(4, "09:50:00") },
+    { id: "med-002", name: "Metformin 500mg", unit: "Tab", stock_qty: 120, updated_at: ts(1, "14:30:12") },
+    { id: "med-003", name: "Paracetamol 500mg", unit: "Tab", stock_qty: 85, updated_at: ts(0, "07:55:00") },
+    { id: "med-004", name: "Cetirizine 10mg", unit: "Tab", stock_qty: 45, updated_at: ts(10, "10:00:00") },
+    { id: "med-005", name: "Omeprazole 20mg", unit: "Kapsul", stock_qty: 50, updated_at: ts(2, "13:20:00") },
+    { id: "med-006", name: "Antasida Doen", unit: "Tab", stock_qty: 60, updated_at: ts(2, "13:20:00") },
+    { id: "med-007", name: "Candesartan 8mg", unit: "Tab", stock_qty: 40, updated_at: ts(5, "15:40:00") },
+    { id: "med-008", name: "Simvastatin 10mg", unit: "Tab", stock_qty: 35, updated_at: ts(2, "11:02:00") },
+    { id: "med-009", name: "Ambroxol Sirup 15mg/5ml", unit: "Botol", stock_qty: 12, updated_at: ts(1, "16:05:00") },
+    { id: "med-010", name: "Vitamin C 500mg", unit: "Tab", stock_qty: 100, updated_at: ts(1, "16:05:00") },
+    { id: "med-011", name: "Lansoprazole 30mg", unit: "Kapsul", stock_qty: 28, updated_at: ts(14, "11:00:00") },
+    { id: "med-012", name: "Domperidone 10mg", unit: "Tab", stock_qty: 42, updated_at: ts(14, "11:00:00") },
+    { id: "med-013", name: "Salbutamol 2mg", unit: "Tab", stock_qty: 18, updated_at: ts(3, "16:15:00") },
+    { id: "med-014", name: "Ibuprofen 400mg", unit: "Tab", stock_qty: 55, updated_at: ts(6, "11:20:00") },
+    { id: "med-015", name: "Vitamin B Complex", unit: "Tab", stock_qty: 70, updated_at: ts(6, "11:20:00") },
+    { id: "med-016", name: "Captopril 12.5mg", unit: "Tab", stock_qty: 30, updated_at: ts(12, "09:30:00") },
+    { id: "med-017", name: "Asam Folat 1mg", unit: "Tab", stock_qty: 60, updated_at: ts(12, "09:30:00") },
+    { id: "med-018", name: "Loratadine 10mg", unit: "Tab", stock_qty: 24, updated_at: ts(18, "10:15:00") },
+  ];
+
+  const medicine_purchases = [
+    {
+      id: "pur-001",
+      medicine_id: "med-001",
+      medicine_name: "Amlodipine 5mg",
+      invoice_no: "FKT-2612-001",
+      qty: 100,
+      purchase_date: dateOffset(-20),
+      created_at: ts(20, "09:00:00"),
+    },
+    {
+      id: "pur-002",
+      medicine_id: "med-002",
+      medicine_name: "Metformin 500mg",
+      invoice_no: "FKT-2612-001",
+      qty: 140,
+      purchase_date: dateOffset(-20),
+      created_at: ts(20, "09:05:00"),
+    },
+    {
+      id: "pur-003",
+      medicine_id: "med-003",
+      medicine_name: "Paracetamol 500mg",
+      invoice_no: "FKT-2612-002",
+      qty: 100,
+      purchase_date: dateOffset(-14),
+      created_at: ts(14, "10:20:00"),
+    },
+    {
+      id: "pur-004",
+      medicine_id: "med-011",
+      medicine_name: "Lansoprazole 30mg",
+      invoice_no: "FKT-2612-002",
+      qty: 30,
+      purchase_date: dateOffset(-14),
+      created_at: ts(14, "10:25:00"),
+    },
+    {
+      id: "pur-005",
+      medicine_id: "med-005",
+      medicine_name: "Omeprazole 20mg",
+      invoice_no: "FKT-2612-003",
+      qty: 60,
+      purchase_date: dateOffset(-10),
+      created_at: ts(10, "13:15:00"),
+    },
+    {
+      id: "pur-006",
+      medicine_id: "med-009",
+      medicine_name: "Ambroxol Sirup 15mg/5ml",
+      invoice_no: "FKT-2612-004",
+      qty: 14,
+      purchase_date: dateOffset(-7),
+      created_at: ts(7, "11:40:00"),
+    },
+    {
+      id: "pur-007",
+      medicine_id: "med-013",
+      medicine_name: "Salbutamol 2mg",
+      invoice_no: "FKT-2612-005",
+      qty: 44,
+      purchase_date: dateOffset(-5),
+      created_at: ts(5, "08:55:00"),
+    },
+    {
+      id: "pur-008",
+      medicine_id: "med-010",
+      medicine_name: "Vitamin C 500mg",
+      invoice_no: "FKT-2612-006",
+      qty: 108,
+      purchase_date: dateOffset(-3),
+      created_at: ts(3, "14:10:00"),
+    },
+  ];
+
   const prescription_items = [
     // rx-001: Budi Santoso (ACTIVE)
     {
       id: "rxi-001",
       prescription_id: "rx-001",
+      medicine_id: "med-001",
       medicine_name: "Amlodipine 5mg",
       unit: "Tab",
       dosage_notes: "1x1 pagi hari",
@@ -42,6 +237,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-002",
       prescription_id: "rx-001",
+      medicine_id: "med-002",
       medicine_name: "Metformin 500mg",
       unit: "Tab",
       dosage_notes: "2x1 sesudah makan",
@@ -52,6 +248,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-003",
       prescription_id: "rx-002",
+      medicine_id: "med-003",
       medicine_name: "Paracetamol 500mg",
       unit: "Tab",
       dosage_notes: "3x1 bila demam",
@@ -61,6 +258,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-004",
       prescription_id: "rx-002",
+      medicine_id: "med-004",
       medicine_name: "Cetirizine 10mg",
       unit: "Tab",
       dosage_notes: "1x1 malam hari",
@@ -71,6 +269,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-005",
       prescription_id: "rx-003",
+      medicine_id: "med-005",
       medicine_name: "Omeprazole 20mg",
       unit: "Kapsul",
       dosage_notes: "1x1 sebelum sarapan",
@@ -80,6 +279,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-006",
       prescription_id: "rx-003",
+      medicine_id: "med-006",
       medicine_name: "Antasida Doen",
       unit: "Tab",
       dosage_notes: "3x1 kunyah bila nyeri",
@@ -90,6 +290,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-007",
       prescription_id: "rx-004",
+      medicine_id: "med-007",
       medicine_name: "Candesartan 8mg",
       unit: "Tab",
       dosage_notes: "1x1 pagi hari",
@@ -99,6 +300,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-008",
       prescription_id: "rx-004",
+      medicine_id: "med-008",
       medicine_name: "Simvastatin 10mg",
       unit: "Tab",
       dosage_notes: "1x1 malam hari",
@@ -109,6 +311,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-009",
       prescription_id: "rx-005",
+      medicine_id: "med-009",
       medicine_name: "Ambroxol Sirup 15mg/5ml",
       unit: "Botol",
       dosage_notes: "3x1 sendok takar",
@@ -118,6 +321,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-010",
       prescription_id: "rx-005",
+      medicine_id: "med-010",
       medicine_name: "Vitamin C 500mg",
       unit: "Tab",
       dosage_notes: "1x1 sesudah makan",
@@ -128,6 +332,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-011",
       prescription_id: "rx-006",
+      medicine_id: "med-011",
       medicine_name: "Lansoprazole 30mg",
       unit: "Kapsul",
       dosage_notes: "1x1 pagi sebelum makan",
@@ -137,6 +342,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-012",
       prescription_id: "rx-006",
+      medicine_id: "med-012",
       medicine_name: "Domperidone 10mg",
       unit: "Tab",
       dosage_notes: "3x1 sebelum makan",
@@ -147,6 +353,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-013",
       prescription_id: "rx-007",
+      medicine_id: "med-013",
       medicine_name: "Salbutamol 2mg",
       unit: "Tab",
       dosage_notes: "3x1 bila sesak",
@@ -157,6 +364,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-014",
       prescription_id: "rx-008",
+      medicine_id: "med-014",
       medicine_name: "Ibuprofen 400mg",
       unit: "Tab",
       dosage_notes: "3x1 sesudah makan",
@@ -166,6 +374,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-015",
       prescription_id: "rx-008",
+      medicine_id: "med-015",
       medicine_name: "Vitamin B Complex",
       unit: "Tab",
       dosage_notes: "1x1 pagi hari",
@@ -176,6 +385,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-016",
       prescription_id: "rx-009",
+      medicine_id: "med-016",
       medicine_name: "Captopril 12.5mg",
       unit: "Tab",
       dosage_notes: "2x1 sebelum makan",
@@ -185,6 +395,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-017",
       prescription_id: "rx-009",
+      medicine_id: "med-017",
       medicine_name: "Asam Folat 1mg",
       unit: "Tab",
       dosage_notes: "1x1 sesudah makan",
@@ -195,6 +406,7 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rxi-018",
       prescription_id: "rx-010",
+      medicine_id: "med-018",
       medicine_name: "Loratadine 10mg",
       unit: "Tab",
       dosage_notes: "1x1 malam bila perlu",
@@ -207,6 +419,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-001",
       prescription_no: "RX-2612-001",
+      patient_id: "pat-001",
+      patient_nik: "3273011504850001",
       patient_name: "Budi Santoso",
       patient_identifier: "HP •••• 0101",
       notes: "Ambil bertahap sesuai jadwal kontrol bulanan",
@@ -219,9 +433,11 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-002",
       prescription_no: "RX-2612-002",
+      patient_id: "pat-002",
+      patient_nik: "3273021203900002",
       patient_name: "Andi Pratama",
       patient_identifier: "Lahir 12/03/1990",
-      notes: "Nama ganda #1 — verifikasi tanggal lahir sebelum penyerahan",
+      notes: "Nama ganda #1 — verifikasi tanggal lahir / NIK sebelum penyerahan",
       expires_at: dateOffset(45),
       status: "ACTIVE",
       version: 2,
@@ -231,9 +447,11 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-003",
       prescription_no: "RX-2612-003",
+      patient_id: "pat-003",
+      patient_nik: "3273032808948841",
       patient_name: "Andi Pratama",
       patient_identifier: "HP •••• 8841",
-      notes: "Nama ganda #2 — verifikasi 4 digit terakhir no. HP",
+      notes: "Nama ganda #2 — verifikasi 4 digit terakhir no. HP / NIK",
       expires_at: dateOffset(50),
       status: "ACTIVE",
       version: 2,
@@ -243,6 +461,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-004",
       prescription_no: "RX-2612-004",
+      patient_id: "pat-004",
+      patient_nik: "3273045407882460",
       patient_name: "Siti Rahmawati",
       patient_identifier: "HP •••• 2460",
       notes: "Minum sesudah makan, pantau tekanan darah mingguan",
@@ -255,6 +475,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-005",
       prescription_no: "RX-2612-005",
+      patient_id: "pat-005",
+      patient_nik: "3273054811860005",
       patient_name: "Dewi Lestari",
       patient_identifier: "Lahir 08/11/1986",
       notes: "Resep kombinasi sirup dan tablet; simpan sirup di tempat sejuk",
@@ -267,6 +489,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-006",
       prescription_no: "RX-2612-006",
+      patient_id: "pat-006",
+      patient_nik: "3273061002815519",
       patient_name: "Hendra Gunawan",
       patient_identifier: "HP •••• 5519",
       notes: "Boleh diambil bertahap selama masa perawatan lambung",
@@ -279,6 +503,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-007",
       prescription_no: "RX-2612-007",
+      patient_id: "pat-007",
+      patient_nik: "3273076107950007",
       patient_name: "Maya Puspita",
       patient_identifier: "Lahir 21/07/1995",
       notes: "Sisa kuota tinggal sedikit — sarankan kontrol ulang dokter",
@@ -291,6 +517,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-008",
       prescription_no: "RX-2612-008",
+      patient_id: "pat-008",
+      patient_nik: "3273084212937732",
       patient_name: "Rina Wulandari",
       patient_identifier: "HP •••• 7732",
       notes: "Seluruh kuota obat telah selesai diambil",
@@ -303,6 +531,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-009",
       prescription_no: "RX-2611-014",
+      patient_id: "pat-009",
+      patient_nik: "3273091909820009",
       patient_name: "Fajar Nugroho",
       patient_identifier: "Lahir 19/09/1982",
       notes: "Resep melewati batas kedaluwarsa, diperlukan resep dokter baru",
@@ -315,6 +545,8 @@ export function buildSeedEntities(baseDate = new Date()) {
     {
       id: "rx-010",
       prescription_no: "RX-2611-009",
+      patient_id: "pat-010",
+      patient_nik: "3273106501973904",
       patient_name: "Nadia Permata",
       patient_identifier: "HP •••• 3904",
       notes: "Diarsipkan karena pasien berganti rejimen terapi baru",
@@ -327,180 +559,24 @@ export function buildSeedEntities(baseDate = new Date()) {
   ];
 
   const dispensing_log_items = [
-    // log-001 (rx-010 ARCHIVED)
-    {
-      id: "logi-001",
-      dispensing_log_id: "log-001",
-      prescription_item_id: "rxi-018",
-      medicine_name: "Loratadine 10mg",
-      unit: "Tab",
-      qty_taken: 6,
-      remaining_after: 4,
-    },
-    // log-002 (rx-009 EXPIRED)
-    {
-      id: "logi-002",
-      dispensing_log_id: "log-002",
-      prescription_item_id: "rxi-016",
-      medicine_name: "Captopril 12.5mg",
-      unit: "Tab",
-      qty_taken: 15,
-      remaining_after: 15,
-    },
-    {
-      id: "logi-003",
-      dispensing_log_id: "log-002",
-      prescription_item_id: "rxi-017",
-      medicine_name: "Asam Folat 1mg",
-      unit: "Tab",
-      qty_taken: 10,
-      remaining_after: 20,
-    },
-    // log-003 (rx-008 partial)
-    {
-      id: "logi-004",
-      dispensing_log_id: "log-003",
-      prescription_item_id: "rxi-014",
-      medicine_name: "Ibuprofen 400mg",
-      unit: "Tab",
-      qty_taken: 10,
-      remaining_after: 5,
-    },
-    {
-      id: "logi-005",
-      dispensing_log_id: "log-003",
-      prescription_item_id: "rxi-015",
-      medicine_name: "Vitamin B Complex",
-      unit: "Tab",
-      qty_taken: 10,
-      remaining_after: 5,
-    },
-    // log-004 (rx-008 exhausted)
-    {
-      id: "logi-006",
-      dispensing_log_id: "log-004",
-      prescription_item_id: "rxi-014",
-      medicine_name: "Ibuprofen 400mg",
-      unit: "Tab",
-      qty_taken: 5,
-      remaining_after: 0,
-    },
-    {
-      id: "logi-007",
-      dispensing_log_id: "log-004",
-      prescription_item_id: "rxi-015",
-      medicine_name: "Vitamin B Complex",
-      unit: "Tab",
-      qty_taken: 5,
-      remaining_after: 0,
-    },
-    // log-005 (rx-004 Siti Rahmawati)
-    {
-      id: "logi-008",
-      dispensing_log_id: "log-005",
-      prescription_item_id: "rxi-007",
-      medicine_name: "Candesartan 8mg",
-      unit: "Tab",
-      qty_taken: 10,
-      remaining_after: 20,
-    },
-    {
-      id: "logi-009",
-      dispensing_log_id: "log-005",
-      prescription_item_id: "rxi-008",
-      medicine_name: "Simvastatin 10mg",
-      unit: "Tab",
-      qty_taken: 10,
-      remaining_after: 10,
-    },
-    // log-006 (rx-001 Budi Santoso)
-    {
-      id: "logi-010",
-      dispensing_log_id: "log-006",
-      prescription_item_id: "rxi-001",
-      medicine_name: "Amlodipine 5mg",
-      unit: "Tab",
-      qty_taken: 10,
-      remaining_after: 20,
-    },
-    // log-007 (rx-007 Maya Puspita)
-    {
-      id: "logi-011",
-      dispensing_log_id: "log-007",
-      prescription_item_id: "rxi-013",
-      medicine_name: "Salbutamol 2mg",
-      unit: "Tab",
-      qty_taken: 26,
-      remaining_after: 4,
-    },
-    // log-008 (rx-004 Siti Rahmawati — VOIDED)
-    {
-      id: "logi-012",
-      dispensing_log_id: "log-008",
-      prescription_item_id: "rxi-008",
-      medicine_name: "Simvastatin 10mg",
-      unit: "Tab",
-      qty_taken: 5,
-      remaining_after: 5,
-    },
-    // log-009 (rx-003 Andi Pratama #2 — Antasida habis!)
-    {
-      id: "logi-013",
-      dispensing_log_id: "log-009",
-      prescription_item_id: "rxi-005",
-      medicine_name: "Omeprazole 20mg",
-      unit: "Kapsul",
-      qty_taken: 10,
-      remaining_after: 10,
-    },
-    {
-      id: "logi-014",
-      dispensing_log_id: "log-009",
-      prescription_item_id: "rxi-006",
-      medicine_name: "Antasida Doen",
-      unit: "Tab",
-      qty_taken: 30,
-      remaining_after: 0,
-    },
-    // log-010 (rx-001 Budi Santoso)
-    {
-      id: "logi-015",
-      dispensing_log_id: "log-010",
-      prescription_item_id: "rxi-002",
-      medicine_name: "Metformin 500mg",
-      unit: "Tab",
-      qty_taken: 20,
-      remaining_after: 40,
-    },
-    // log-011 (rx-005 Dewi Lestari — Ambroxol habis!)
-    {
-      id: "logi-016",
-      dispensing_log_id: "log-011",
-      prescription_item_id: "rxi-009",
-      medicine_name: "Ambroxol Sirup 15mg/5ml",
-      unit: "Botol",
-      qty_taken: 2,
-      remaining_after: 0,
-    },
-    {
-      id: "logi-017",
-      dispensing_log_id: "log-011",
-      prescription_item_id: "rxi-010",
-      medicine_name: "Vitamin C 500mg",
-      unit: "Tab",
-      qty_taken: 8,
-      remaining_after: 12,
-    },
-    // log-012 (rx-002 Andi Pratama #1 — HARI INI, sisa Paracetamol menjadi 7 dari 10)
-    {
-      id: "logi-018",
-      dispensing_log_id: "log-012",
-      prescription_item_id: "rxi-003",
-      medicine_name: "Paracetamol 500mg",
-      unit: "Tab",
-      qty_taken: 3,
-      remaining_after: 7,
-    },
+    { id: "logi-001", dispensing_log_id: "log-001", prescription_item_id: "rxi-018", medicine_id: "med-018", medicine_name: "Loratadine 10mg", unit: "Tab", qty_taken: 6, remaining_after: 4 },
+    { id: "logi-002", dispensing_log_id: "log-002", prescription_item_id: "rxi-016", medicine_id: "med-016", medicine_name: "Captopril 12.5mg", unit: "Tab", qty_taken: 15, remaining_after: 15 },
+    { id: "logi-003", dispensing_log_id: "log-002", prescription_item_id: "rxi-017", medicine_id: "med-017", medicine_name: "Asam Folat 1mg", unit: "Tab", qty_taken: 10, remaining_after: 20 },
+    { id: "logi-004", dispensing_log_id: "log-003", prescription_item_id: "rxi-014", medicine_id: "med-014", medicine_name: "Ibuprofen 400mg", unit: "Tab", qty_taken: 10, remaining_after: 5 },
+    { id: "logi-005", dispensing_log_id: "log-003", prescription_item_id: "rxi-015", medicine_id: "med-015", medicine_name: "Vitamin B Complex", unit: "Tab", qty_taken: 10, remaining_after: 5 },
+    { id: "logi-006", dispensing_log_id: "log-004", prescription_item_id: "rxi-014", medicine_id: "med-014", medicine_name: "Ibuprofen 400mg", unit: "Tab", qty_taken: 5, remaining_after: 0 },
+    { id: "logi-007", dispensing_log_id: "log-004", prescription_item_id: "rxi-015", medicine_id: "med-015", medicine_name: "Vitamin B Complex", unit: "Tab", qty_taken: 5, remaining_after: 0 },
+    { id: "logi-008", dispensing_log_id: "log-005", prescription_item_id: "rxi-007", medicine_id: "med-007", medicine_name: "Candesartan 8mg", unit: "Tab", qty_taken: 10, remaining_after: 20 },
+    { id: "logi-009", dispensing_log_id: "log-005", prescription_item_id: "rxi-008", medicine_id: "med-008", medicine_name: "Simvastatin 10mg", unit: "Tab", qty_taken: 10, remaining_after: 10 },
+    { id: "logi-010", dispensing_log_id: "log-006", prescription_item_id: "rxi-001", medicine_id: "med-001", medicine_name: "Amlodipine 5mg", unit: "Tab", qty_taken: 10, remaining_after: 20 },
+    { id: "logi-011", dispensing_log_id: "log-007", prescription_item_id: "rxi-013", medicine_id: "med-013", medicine_name: "Salbutamol 2mg", unit: "Tab", qty_taken: 26, remaining_after: 4 },
+    { id: "logi-012", dispensing_log_id: "log-008", prescription_item_id: "rxi-008", medicine_id: "med-008", medicine_name: "Simvastatin 10mg", unit: "Tab", qty_taken: 5, remaining_after: 5 },
+    { id: "logi-013", dispensing_log_id: "log-009", prescription_item_id: "rxi-005", medicine_id: "med-005", medicine_name: "Omeprazole 20mg", unit: "Kapsul", qty_taken: 10, remaining_after: 10 },
+    { id: "logi-014", dispensing_log_id: "log-009", prescription_item_id: "rxi-006", medicine_id: "med-006", medicine_name: "Antasida Doen", unit: "Tab", qty_taken: 30, remaining_after: 0 },
+    { id: "logi-015", dispensing_log_id: "log-010", prescription_item_id: "rxi-002", medicine_id: "med-002", medicine_name: "Metformin 500mg", unit: "Tab", qty_taken: 20, remaining_after: 40 },
+    { id: "logi-016", dispensing_log_id: "log-011", prescription_item_id: "rxi-009", medicine_id: "med-009", medicine_name: "Ambroxol Sirup 15mg/5ml", unit: "Botol", qty_taken: 2, remaining_after: 0 },
+    { id: "logi-017", dispensing_log_id: "log-011", prescription_item_id: "rxi-010", medicine_id: "med-010", medicine_name: "Vitamin C 500mg", unit: "Tab", qty_taken: 8, remaining_after: 12 },
+    { id: "logi-018", dispensing_log_id: "log-012", prescription_item_id: "rxi-003", medicine_id: "med-003", medicine_name: "Paracetamol 500mg", unit: "Tab", qty_taken: 3, remaining_after: 7 },
   ];
 
   const dispensing_logs = [
@@ -508,6 +584,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-001",
       prescription_id: "rx-010",
       prescription_no: "RX-2611-009",
+      patient_id: "pat-010",
+      patient_nik: "3273106501973904",
       patient_name: "Nadia Permata",
       patient_identifier: "HP •••• 3904",
       dispensed_at: ts(18, "10:15:00"),
@@ -522,6 +600,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-002",
       prescription_id: "rx-009",
       prescription_no: "RX-2611-014",
+      patient_id: "pat-009",
+      patient_nik: "3273091909820009",
       patient_name: "Fajar Nugroho",
       patient_identifier: "Lahir 19/09/1982",
       dispensed_at: ts(12, "09:30:00"),
@@ -536,6 +616,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-003",
       prescription_id: "rx-008",
       prescription_no: "RX-2612-008",
+      patient_id: "pat-008",
+      patient_nik: "3273084212937732",
       patient_name: "Rina Wulandari",
       patient_identifier: "HP •••• 7732",
       dispensed_at: ts(8, "14:05:00"),
@@ -550,6 +632,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-004",
       prescription_id: "rx-008",
       prescription_no: "RX-2612-008",
+      patient_id: "pat-008",
+      patient_nik: "3273084212937732",
       patient_name: "Rina Wulandari",
       patient_identifier: "HP •••• 7732",
       dispensed_at: ts(6, "11:20:00"),
@@ -564,6 +648,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-005",
       prescription_id: "rx-004",
       prescription_no: "RX-2612-004",
+      patient_id: "pat-004",
+      patient_nik: "3273045407882460",
       patient_name: "Siti Rahmawati",
       patient_identifier: "HP •••• 2460",
       dispensed_at: ts(5, "15:40:00"),
@@ -578,6 +664,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-006",
       prescription_id: "rx-001",
       prescription_no: "RX-2612-001",
+      patient_id: "pat-001",
+      patient_nik: "3273011504850001",
       patient_name: "Budi Santoso",
       patient_identifier: "HP •••• 0101",
       dispensed_at: ts(4, "09:50:00"),
@@ -592,6 +680,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-007",
       prescription_id: "rx-007",
       prescription_no: "RX-2612-007",
+      patient_id: "pat-007",
+      patient_nik: "3273076107950007",
       patient_name: "Maya Puspita",
       patient_identifier: "Lahir 21/07/1995",
       dispensed_at: ts(3, "16:15:00"),
@@ -606,6 +696,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-008",
       prescription_id: "rx-004",
       prescription_no: "RX-2612-004",
+      patient_id: "pat-004",
+      patient_nik: "3273045407882460",
       patient_name: "Siti Rahmawati",
       patient_identifier: "HP •••• 2460",
       dispensed_at: ts(2, "10:45:00"),
@@ -621,6 +713,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-009",
       prescription_id: "rx-003",
       prescription_no: "RX-2612-003",
+      patient_id: "pat-003",
+      patient_nik: "3273032808948841",
       patient_name: "Andi Pratama",
       patient_identifier: "HP •••• 8841",
       dispensed_at: ts(2, "13:20:00"),
@@ -635,6 +729,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-010",
       prescription_id: "rx-001",
       prescription_no: "RX-2612-001",
+      patient_id: "pat-001",
+      patient_nik: "3273011504850001",
       patient_name: "Budi Santoso",
       patient_identifier: "HP •••• 0101",
       dispensed_at: ts(1, "14:30:12"),
@@ -649,6 +745,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-011",
       prescription_id: "rx-005",
       prescription_no: "RX-2612-005",
+      patient_id: "pat-005",
+      patient_nik: "3273054811860005",
       patient_name: "Dewi Lestari",
       patient_identifier: "Lahir 08/11/1986",
       dispensed_at: ts(1, "16:05:00"),
@@ -663,6 +761,8 @@ export function buildSeedEntities(baseDate = new Date()) {
       id: "log-012",
       prescription_id: "rx-002",
       prescription_no: "RX-2612-002",
+      patient_id: "pat-002",
+      patient_nik: "3273021203900002",
       patient_name: "Andi Pratama",
       patient_identifier: "Lahir 12/03/1990",
       dispensed_at: ts(0, "07:55:00"),
@@ -676,6 +776,9 @@ export function buildSeedEntities(baseDate = new Date()) {
   ];
 
   return {
+    patients,
+    medicines,
+    medicine_purchases,
     prescriptions,
     prescription_items,
     dispensing_logs,
@@ -685,16 +788,22 @@ export function buildSeedEntities(baseDate = new Date()) {
 
 const INITIAL_FLAT = buildSeedEntities();
 
+export const SEED_PATIENTS = INITIAL_FLAT.patients;
+export const SEED_MEDICINES = INITIAL_FLAT.medicines;
+export const SEED_MEDICINE_PURCHASES = INITIAL_FLAT.medicine_purchases;
 export const SEED_PRESCRIPTIONS = INITIAL_FLAT.prescriptions;
 export const SEED_PRESCRIPTION_ITEMS = INITIAL_FLAT.prescription_items;
 export const SEED_DISPENSING_LOGS = INITIAL_FLAT.dispensing_logs;
 export const SEED_DISPENSING_LOG_ITEMS = INITIAL_FLAT.dispensing_log_items;
 
 /**
- * Assemble nested store matching docs/DATA_CONTRACT.md payload shapes.
+ * Assemble nested store matching docs/DATA_CONTRACT.md payload shapes (v2.1).
  */
 export function createInitialStore(baseDate = new Date()) {
   const {
+    patients,
+    medicines,
+    medicine_purchases,
     prescriptions,
     prescription_items,
     dispensing_logs,
@@ -702,6 +811,9 @@ export function createInitialStore(baseDate = new Date()) {
   } = buildSeedEntities(baseDate);
 
   return {
+    patients,
+    medicines,
+    medicine_purchases,
     prescriptions: prescriptions.map((rx) => ({
       ...rx,
       items: prescription_items.filter((item) => item.prescription_id === rx.id),

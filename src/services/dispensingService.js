@@ -7,6 +7,7 @@ import {
   clone,
   applyExpiryEvaluation,
   isExpiredDate,
+  findMedicineForItem,
 } from "./store";
 import { getWibTodayISO, nowWibISO } from "../utils/platform";
 
@@ -151,19 +152,43 @@ export async function dispensePrescription(prescriptionId, payload = {}) {
           );
         }
 
-        prepared.push({ rxItem, qtyTaken });
+        const linkedMed = findMedicineForItem(draft.medicines, {
+          medicine_id: rxItem.medicine_id,
+          medicine_name: rxItem.medicine_name,
+        });
+
+        if (linkedMed && (Number(linkedMed.stock_qty) || 0) < qtyTaken) {
+          return fail(
+            ERROR_CODES.INSUFFICIENT_STOCK,
+            `Stok ${linkedMed.name} tidak mencukupi (tersedia ${linkedMed.stock_qty} ${linkedMed.unit}, diminta ${qtyTaken} ${rxItem.unit}).`
+          );
+        }
+
+        prepared.push({ rxItem, qtyTaken, linkedMed });
       }
 
-      // Atomic commit phase
+      // Atomic commit phase: deduct prescription limit & master medicine stock together
       const timestamp = nowWibISO();
       const logId = generateId("log");
+      const updatedMedicinesMap = new Map();
 
-      const logItems = prepared.map(({ rxItem, qtyTaken }) => {
+      const logItems = prepared.map(({ rxItem, qtyTaken, linkedMed }) => {
         rxItem.remaining_limit -= qtyTaken;
+
+        if (linkedMed) {
+          linkedMed.stock_qty = Math.max(
+            0,
+            (Number(linkedMed.stock_qty) || 0) - qtyTaken
+          );
+          linkedMed.updated_at = timestamp;
+          updatedMedicinesMap.set(linkedMed.id, linkedMed);
+        }
+
         return {
           id: generateId("logi"),
           dispensing_log_id: logId,
           prescription_item_id: rxItem.id,
+          medicine_id: linkedMed ? linkedMed.id : rxItem.medicine_id || null,
           medicine_name: rxItem.medicine_name,
           unit: rxItem.unit,
           qty_taken: qtyTaken,
@@ -182,6 +207,8 @@ export async function dispensePrescription(prescriptionId, payload = {}) {
         id: logId,
         prescription_id: rx.id,
         prescription_no: rx.prescription_no,
+        patient_id: rx.patient_id || null,
+        patient_nik: rx.patient_nik || null,
         patient_name: rx.patient_name,
         patient_identifier: rx.patient_identifier,
         dispensed_at: timestamp,
@@ -200,6 +227,7 @@ export async function dispensePrescription(prescriptionId, payload = {}) {
       return ok({
         log: clone(log),
         prescription: clone(rx),
+        updated_medicines: clone([...updatedMedicinesMap.values()]),
       });
     },
   });
@@ -268,6 +296,7 @@ export async function getDispensingLogs({
               .join(" ");
             const hay = [
               log.patient_name,
+              log.patient_nik || "",
               log.patient_identifier || "",
               log.prescription_no || "",
               log.operator_name || "",
@@ -352,16 +381,31 @@ export async function voidDispensingLog(
       log.voided_at = voidedAt;
       log.voided_by = body.operator_name;
 
-      // Restore remaining_limit on matching prescription items (capped at initial_limit)
+      // Restore remaining_limit on prescription items AND stock_qty on master medicines atomically
+      const restoredMedicinesMap = new Map();
       for (const logItem of log.items || []) {
+        const qtyToRestore = Number(logItem.qty_taken) || 0;
         const rxItem = (rx.items || []).find(
           (it) => it.id === logItem.prescription_item_id
         );
         if (rxItem) {
           rxItem.remaining_limit = Math.min(
             rxItem.initial_limit,
-            rxItem.remaining_limit + (Number(logItem.qty_taken) || 0)
+            rxItem.remaining_limit + qtyToRestore
           );
+        }
+
+        const linkedMed = findMedicineForItem(draft.medicines, {
+          medicine_id: logItem.medicine_id || rxItem?.medicine_id,
+          medicine_name: logItem.medicine_name,
+        });
+        if (linkedMed) {
+          linkedMed.stock_qty = Math.max(
+            0,
+            (Number(linkedMed.stock_qty) || 0) + qtyToRestore
+          );
+          linkedMed.updated_at = voidedAt;
+          restoredMedicinesMap.set(linkedMed.id, linkedMed);
         }
       }
 
@@ -382,6 +426,7 @@ export async function voidDispensingLog(
       return ok({
         log: clone(log),
         prescription: clone(rx),
+        updated_medicines: clone([...restoredMedicinesMap.values()]),
       });
     },
   });

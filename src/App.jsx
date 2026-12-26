@@ -15,10 +15,17 @@ import {
   APP_CONFIG,
   OPERATOR_STORAGE_KEY,
   getDashboardSummary,
+  getMedicineTrend,
   resetStore,
 } from "./services";
 
 // Lazy-load secondary routes to keep initial memory & bundle size slim on Resep
+const Patients = lazy(() =>
+  import("./pages/Patients").then((m) => ({ default: m.Patients }))
+);
+const Medicines = lazy(() =>
+  import("./pages/Medicines").then((m) => ({ default: m.Medicines }))
+);
 const History = lazy(() =>
   import("./pages/History").then((m) => ({ default: m.History }))
 );
@@ -58,10 +65,12 @@ export function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [openCreateSignal, setOpenCreateSignal] = useState(0);
+  const [preselectedPatient, setPreselectedPatient] = useState(null);
   const [jumpRxId, setJumpRxId] = useState(null);
 
   const [overviewRange, setOverviewRange] = useState("7d");
   const [summary, setSummary] = useState(null);
+  const [medicineTrend, setMedicineTrend] = useState(null);
   const [toast, setToast] = useState({ message: "", tone: "success" });
 
   const searchRef = useRef(null);
@@ -94,11 +103,15 @@ export function App() {
   const loadDashboard = useCallback(
     async ({ silent = true, range = overviewRange } = {}) => {
       setIsSyncing(true);
-      const dashRes = await getDashboardSummary({ range });
+      const [dashRes, trendRes] = await Promise.all([
+        getDashboardSummary({ range }),
+        getMedicineTrend({ range, limit: 12 }),
+      ]);
       setIsSyncing(false);
 
       if (dashRes.ok) {
         setSummary(dashRes.data);
+        if (trendRes.ok) setMedicineTrend(trendRes.data);
         if (!silent) notify("Data terbaru berhasil disinkronkan.", "info");
       } else {
         notify(dashRes.error || "Gagal memuat ringkasan Overview.", "error");
@@ -158,6 +171,17 @@ export function App() {
   }
 
   function handleOpenNewPrescription() {
+    setPreselectedPatient(null);
+    setActiveRoute("resep");
+    setOpenCreateSignal((s) => s + 1);
+  }
+
+  function handleCreatePrescriptionForPatient(patient) {
+    if (!patient) {
+      handleOpenNewPrescription();
+      return;
+    }
+    setPreselectedPatient(patient);
     setActiveRoute("resep");
     setOpenCreateSignal((s) => s + 1);
   }
@@ -198,6 +222,8 @@ export function App() {
             searchInputRef={searchRef}
             openCreateSignal={openCreateSignal}
             onConsumeCreateSignal={() => setOpenCreateSignal(0)}
+            preselectedPatient={preselectedPatient}
+            onConsumePreselectedPatient={() => setPreselectedPatient(null)}
             refreshSignal={refreshSignal}
             initialSelectedId={jumpRxId}
             onClearInitialSelected={() => setJumpRxId(null)}
@@ -207,7 +233,20 @@ export function App() {
           />
         ) : (
           <Suspense fallback={<RouteLoadingFallback />}>
-            {activeRoute === "histori" ? (
+            {activeRoute === "pasien" ? (
+              <Patients
+                refreshSignal={refreshSignal}
+                onCreatePrescriptionForPatient={handleCreatePrescriptionForPatient}
+                onDataChange={() => loadDashboard({ silent: true })}
+                onNotify={notify}
+              />
+            ) : activeRoute === "obat" ? (
+              <Medicines
+                refreshSignal={refreshSignal}
+                onDataChange={() => loadDashboard({ silent: true })}
+                onNotify={notify}
+              />
+            ) : activeRoute === "histori" ? (
               <History
                 operatorName={operatorName}
                 refreshSignal={refreshSignal}
@@ -218,6 +257,7 @@ export function App() {
             ) : (
               <Dashboard
                 summary={summary}
+                medicineTrend={medicineTrend}
                 range={overviewRange}
                 onRangeChange={setOverviewRange}
                 onNavigate={handleNavigate}
@@ -232,6 +272,9 @@ export function App() {
           onClose={() => setSettingsOpen(false)}
           operatorName={operatorName}
           onSaveOperator={handleSaveOperator}
+          onPharmacyProfileUpdated={() =>
+            notify("Profil apotek berhasil disimpan.", "success")
+          }
           onSync={handleSync}
           isSyncing={isSyncing}
           onResetSimulation={handleResetSimulation}

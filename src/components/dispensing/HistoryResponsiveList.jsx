@@ -1,20 +1,21 @@
 import React from "react";
-import { ArrowUpRight, ReceiptText, RotateCcw, SearchX } from "lucide-react";
+import { ArrowUpRight, Eye, ReceiptText, SearchX } from "lucide-react";
 import { Button, Card, TransactionStatusBadge } from "../ui";
 import { formatTimestampWIB } from "../../utils/platform";
 import { cn } from "../../utils/format";
 
 /**
- * HistoryResponsiveList (per docs/COMPONENT_SPECS.md):
- * - Desktop (`md:`): Clean audit table with WIB timestamps, remaining_after, operator, status & actions.
- * - Mobile (`< 768px`): Tactile Stacked Cards with zero horizontal overflow & touch-friendly buttons.
+ * HistoryResponsiveList (v2.1 — Preview-first audit flow):
+ * - Desktop (`md:`): Clean audit table; clicking a row or `Preview` opens CopyPrescriptionDocument modal.
+ * - Mobile (`< 768px`): Tactile Stacked Cards; tapping card or `Preview` opens bottom sheet preview.
+ *   Direct `Void / Koreksi` buttons are intentionally moved inside DispensingPreviewModal.
  */
 export function HistoryResponsiveList({
   logs = [],
   loading = false,
   hasActiveFilter = false,
   onResetFilter,
-  onVoid,
+  onPreview,
   onOpenPrescription,
 }) {
   if (loading) {
@@ -82,7 +83,7 @@ export function HistoryResponsiveList({
                 <th className="text-left text-[11.5px] font-medium text-[#8E8E93] pb-3 px-2.5 w-[86px]">
                   Status
                 </th>
-                <th className="text-right text-[11.5px] font-medium text-[#8E8E93] pb-3 pl-2.5 w-[150px]">
+                <th className="text-right text-[11.5px] font-medium text-[#8E8E93] pb-3 pl-2.5 w-[148px]">
                   Aksi
                 </th>
               </tr>
@@ -95,9 +96,10 @@ export function HistoryResponsiveList({
                 return (
                   <React.Fragment key={log.id}>
                     <tr
+                      onClick={() => onPreview?.(log)}
                       className={cn(
-                        "transition-colors hover:bg-[#FAFAFA]",
-                        isVoided && "bg-[#FDF8F8]/60"
+                        "transition-colors hover:bg-[#FAFAFA] cursor-pointer",
+                        isVoided && "bg-[#FDF8F8]/60 hover:bg-[#FDF2F2]/70"
                       )}
                     >
                       {/* Timestamp WIB */}
@@ -189,7 +191,10 @@ export function HistoryResponsiveList({
                       </td>
 
                       {/* Aksi */}
-                      <td className="py-3.5 pl-2.5 align-top">
+                      <td
+                        className="py-3.5 pl-2.5 align-top"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
@@ -201,23 +206,24 @@ export function HistoryResponsiveList({
                             <ArrowUpRight className="w-4 h-4" strokeWidth={1.85} />
                           </button>
 
-                          {!isVoided && (
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              onClick={() => onVoid?.(log)}
-                              className="px-3"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.85} />
-                              Void
-                            </Button>
-                          )}
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => onPreview?.(log)}
+                            className="px-3"
+                          >
+                            <Eye className="w-3.5 h-3.5" strokeWidth={1.85} />
+                            Preview
+                          </Button>
                         </div>
                       </td>
                     </tr>
 
                     {isVoided && log.void_reason && (
-                      <tr className="bg-[#FEECEC]/45">
+                      <tr
+                        onClick={() => onPreview?.(log)}
+                        className="bg-[#FEECEC]/45 hover:bg-[#FEECEC]/65 cursor-pointer transition-colors"
+                      >
                         <td colSpan={7} className="py-2.5 px-3">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#B91C1C]">
                             <span>
@@ -248,11 +254,20 @@ export function HistoryResponsiveList({
           return (
             <div
               key={log.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => onPreview?.(log)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onPreview?.(log);
+                }
+              }}
               className={cn(
-                "rounded-[22px] p-4 space-y-3 border shadow-[0_1px_2px_rgba(0,0,0,0.025)]",
+                "tap-clean rounded-[22px] p-4 space-y-3 border shadow-[0_1px_2px_rgba(0,0,0,0.025)] cursor-pointer transition-colors",
                 isVoided
-                  ? "bg-[#FDF8F8] border-[#B91C1C]/15"
-                  : "bg-white border-[#EFEFEF]"
+                  ? "bg-[#FDF8F8] border-[#B91C1C]/15 active:bg-[#FCEEEE]"
+                  : "bg-white border-[#EFEFEF] active:bg-[#F9F9F9]"
               )}
             >
               {/* Header: Timestamp + Status */}
@@ -346,7 +361,10 @@ export function HistoryResponsiveList({
               )}
 
               {/* Touch-friendly Actions Row */}
-              <div className="flex items-center gap-2 pt-1">
+              <div
+                className="flex items-center gap-2 pt-1"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <Button
                   variant="soft"
                   className="flex-1"
@@ -355,16 +373,14 @@ export function HistoryResponsiveList({
                   <ArrowUpRight className="w-4 h-4" strokeWidth={1.85} />
                   Buka Resep
                 </Button>
-                {!isVoided && (
-                  <Button
-                    variant="danger"
-                    className="flex-1"
-                    onClick={() => onVoid?.(log)}
-                  >
-                    <RotateCcw className="w-4 h-4" strokeWidth={1.85} />
-                    Void / Koreksi
-                  </Button>
-                )}
+                <Button
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => onPreview?.(log)}
+                >
+                  <Eye className="w-4 h-4" strokeWidth={1.85} />
+                  Preview
+                </Button>
               </div>
             </div>
           );

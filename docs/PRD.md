@@ -96,3 +96,19 @@ Mengikuti rekomendasi teknis PRD baru:
 5. **Audit-Safe (No Silent Delete):**
    - Menghapus resep menggunakan **Soft Delete / Arsip** (`status = 'ARCHIVED'`) sehingga histori pengambilan lama tetap utuh.
    - Membatalkan salah input menggunakan **Void / Koreksi** yang mengembalikan limit dan mencatat `void_reason`, `voided_at`, serta `voided_by`.
+
+---
+
+## 6. Revisi v2.1 — Tambahan Cakupan Operasional
+1. **Indeks Pasien (berbasis NIK unik):**
+   - Data pasien mencakup `nik` (unik), `name`, `birth_date` (opsional), `phone` (opsional), dan `address` (opsional).
+   - Mendukung pencarian instan berdasarkan NIK maupun Nama untuk mencegah salah pilih pada nama pasien ganda.
+   - Terhubung ke resep lewat `patient_id` & `patient_nik`.
+2. **Indeks Obat & Faktur Pembelian:**
+   - Mencatat katalog master obat (`name`, `unit`, `stock_qty`) serta histori faktur pembelian masuk (`invoice_no`, `qty`, `purchase_date`).
+   - Saat mencatat faktur pembelian: bila nama obat sudah ada → `stock_qty` bertambah; bila belum ada → otomatis membuat entri obat baru.
+   - **Sinkronisasi Atomik dengan Dispensing & Void:** saat obat diambil di resep, `remaining_limit` resep **dan** `stock_qty` obat berkurang bersamaan (diblokir dengan pesan jelas bila stok tidak mencukupi). Saat transaksi di-void, keduanya otomatis dikembalikan.
+3. **Profil Apotek (Kop Kopi Resep):**
+   - Pengaturan menyimpan `pharmacy_name`, `address`, `phone`, `sia_no`, `pharmacist_name`, dan `sipa_no` sebagai kop resmi cetakan/salinan Kopi Resep.
+4. **Tren Pengambilan Per Obat (Overview):**
+   - Grafik garis tren 7 hari / 30 hari per obat (agregasi dari log `COMPLETED`) untuk memantau obat yang paling sering diambil.

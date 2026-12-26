@@ -137,3 +137,47 @@
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
+
+/* Clean Apograph (Kopi Resep) Print Layout — prints only #print-portal-root */
+#print-portal-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A5 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.printing-apograph > *:not(#print-portal-root) {
+    display: none !important;
+  }
+
+  body.printing-apograph > #print-portal-root {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-apograph .apograph-doc {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}

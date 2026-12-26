@@ -29,6 +29,7 @@ const RANGE_OPTIONS = [
  */
 export function Dashboard({
   summary,
+  medicineTrend = null,
   range = "7d",
   onRangeChange,
   onNavigate,
@@ -57,7 +58,6 @@ export function Dashboard({
   const {
     kpis,
     statusBreakdown,
-    trendSeries,
     recentLogs,
     attentionPrescriptions,
     startDate,
@@ -223,11 +223,11 @@ export function Dashboard({
         </button>
       </section>
 
-      {/* Main Row: Hatched Trend Bars + Hatched Status Segmented Bar */}
+      {/* Main Row: Multi-Line Medicine Trend + Hatched Status Segmented Bar */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 xl:col-span-8 min-w-0">
           <DispensingTrendCard
-            series={trendSeries}
+            medicineTrend={medicineTrend}
             range={range}
             onRangeChange={onRangeChange}
             totalTransactions={kpis.periodDispensingCount}

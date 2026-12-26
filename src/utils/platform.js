@@ -503,3 +503,64 @@ export function printCompactReceipt() {
     error: "Fitur cetak tidak tersedia di perangkat ini. Gunakan Salin Ringkasan.",
   };
 }
+
+/**
+ * Clean Apograph / Kopi Resep print helper.
+ * Clones the target document element into a dedicated `#print-portal-root` directly under `body`
+ * so `@media print` hides navbar, sidebar, modal backdrop, and action buttons cleanly without blank pages.
+ */
+export function printApographDocument(sourceElement) {
+  if (
+    typeof window === "undefined" ||
+    typeof document === "undefined" ||
+    typeof window.print !== "function"
+  ) {
+    return {
+      ok: false,
+      error: "Fitur cetak tidak tersedia di perangkat ini. Gunakan Salin Ringkasan.",
+    };
+  }
+
+  if (!sourceElement) {
+    return printCompactReceipt();
+  }
+
+  const PORTAL_ID = "print-portal-root";
+  const BODY_CLASS = "printing-apograph";
+
+  try {
+    let portal = document.getElementById(PORTAL_ID);
+    if (!portal) {
+      portal = document.createElement("div");
+      portal.id = PORTAL_ID;
+      document.body.appendChild(portal);
+    }
+
+    portal.innerHTML = "";
+    const cloneNode = sourceElement.cloneNode(true);
+    portal.appendChild(cloneNode);
+    document.body.classList.add(BODY_CLASS);
+
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      document.body.classList.remove(BODY_CLASS);
+      if (portal) portal.innerHTML = "";
+      window.removeEventListener("afterprint", cleanup);
+    };
+
+    window.addEventListener("afterprint", cleanup, { once: true });
+    window.print();
+
+    // Fallback cleanup for webviews that don't reliably emit `afterprint`
+    window.setTimeout(cleanup, 1200);
+    return { ok: true, data: { method: "print-portal" } };
+  } catch {
+    document.body.classList.remove(BODY_CLASS);
+    return {
+      ok: false,
+      error: "Fitur cetak tidak tersedia di perangkat ini. Gunakan Salin Ringkasan.",
+    };
+  }
+}
