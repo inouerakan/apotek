@@ -4,7 +4,7 @@ Dibuat otomatis dari kode dengan `npm run docs:api` di folder `server`. Jangan d
 
 Bentuk respons, kode error, dan aturan umum ada di [DATA_CONTRACT.md](DATA_CONTRACT.md).
 
-Jumlah endpoint: 100, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
+Jumlah endpoint: 107, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
 
 ## Autentikasi
 
@@ -1098,5 +1098,55 @@ Body `PATCH /api/v1/settings/consultation-fee`
 ```ts
 {
   amount: integer
+}
+```
+
+## Backup dan server
+
+| Endpoint | Izin | Keterangan |
+| --- | --- | --- |
+| `GET /api/v1/admin/backups` | `backup.read` | Riwayat backup |
+| `POST /api/v1/admin/backups` | `backup.create` | Membuat backup sekarang |
+| `GET /api/v1/admin/backups/:id` | `backup.read` | Status dan manifest backup |
+| `GET /api/v1/admin/backups/:id/download` | `backup.read` | Mengunduh arsip backup yang terenkripsi |
+| `GET /api/v1/admin/restore-drills` | `backup.read` | Riwayat uji restore |
+| `POST /api/v1/admin/restore-drills` | `backup.restore` | Mencatat hasil uji restore yang dijalankan lewat CLI |
+| `GET /api/v1/admin/system-status` | `backup.read` | Kesehatan server, database, dan backup beserta peringatannya |
+
+Query `GET /api/v1/admin/backups`
+
+```ts
+{
+  page?: integer  // bawaan 1
+  pageSize?: integer  // bawaan 25
+  type?: "DAILY" | "WEEKLY" | "QUARTERLY" | "MANUAL"
+  status?: "PENDING" | "RUNNING" | "SUCCESS" | "FAILED" | "EXPIRED"
+}
+```
+
+Query `GET /api/v1/admin/restore-drills`
+
+```ts
+{
+  page?: integer  // bawaan 1
+  pageSize?: integer  // bawaan 25
+}
+```
+
+Body `POST /api/v1/admin/restore-drills`
+
+```ts
+{
+  backupId: uuid
+  fileName: string
+  startedAt: string
+  durationMs: integer
+  ok: boolean
+  steps: [{
+    name: string
+    ok: boolean
+    detail: string
+    ms: integer
+  }]
 }
 ```

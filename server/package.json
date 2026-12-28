@@ -20,6 +20,8 @@
     "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
     "admin:create": "tsx --env-file-if-exists=.env src/scripts/create-admin.ts",
     "backup": "tsx --env-file-if-exists=.env src/scripts/backup.ts",
+    "backup:keygen": "tsx src/scripts/backup-keygen.ts",
+    "backup:drive-login": "tsx src/scripts/drive-login.ts",
     "restore": "tsx --env-file-if-exists=.env src/scripts/restore.ts",
     "restore:check": "tsx --env-file-if-exists=.env src/scripts/restore-check.ts",
     "docs:api": "tsx src/scripts/generate-api-docs.ts"

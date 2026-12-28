@@ -17,6 +17,8 @@
 | `SDD-BACKEND.md` | Kontrak implementasi backend, integrasi, keamanan, dan deployment. |
 | `IMPLEMENTATION-PLAN.md` | Hasil audit, peta perubahan per file, dan catatan hasil tes tiap fase. |
 | `DECISIONS.md` | Asumsi yang perlu dikonfirmasi owner dan keputusan teknis. |
+| `API.md` | Daftar endpoint, dibuat otomatis dari kode (`npm run docs:api`). |
+| `BACKUP-RESTORE.md` | Panduan kunci, jadwal, Google Drive, uji restore, dan pemulihan setelah bencana. |
 | `PROMPTS.md` | Kumpulan prompt **Refactor Bertahap (Tahap 1 s/d 5)** siap salin ke Antigravity agar AI melanjutkan codebase eksisting tanpa merusak desain yang sudah rapi. |
 | `references/01-layout-fullpage.png` | Referensi gaya layout & warna utama (Warm Gray canvas, pill nav, kartu rounded besar, aksen terracotta berarsir). |
 | `references/02-components-forms.png` | Referensi gaya komponen form (soft-filled pill input, chip, stepper, segmented control, tombol hitam/putih). |

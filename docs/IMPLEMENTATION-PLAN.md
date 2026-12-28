@@ -221,3 +221,20 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Berkas ekspor | 7 jenis × 3 format berhasil dibuat; XLSX dibaca ulang dan totalnya cocok; checksum cocok; rumus di CSV dinetralkan; unduhan ditolak untuk orang lain, setelah kedaluwarsa, dan setelah izin dicabut |
 | Beban | Dibuat di worker thread dari hasil build production: PDF 3.000 baris 1,4 detik, XLSX 50.000 baris 2,0 detik, jeda terlama thread utama 13 ms |
 | Diperbaiki saat pengujian | Label "Total" di kolom waktu menggagalkan PDF; angka dan nomor struk terpotong ke baris berikutnya di PDF |
+
+### Phase 8 — Backup dan restore: selesai (backend)
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Endpoint | 7: backup 4, uji restore 2, status sistem 1. Total 107. Restore sengaja tidak punya endpoint |
+| Tes | 283 lulus, 0 gagal (23 berkas), memakai `pg_dump` dan `pg_restore` 17 sungguhan |
+| Restore CLI | Backup database pengembangan dipulihkan lewat tiga jalur: `restore`, `restore:check`, dan tanpa aplikasi (`tar` + `age` 1.2.1 resmi + `pg_restore`). Isi 37 tabel dibandingkan per baris: identik, kecuali status baris backup itu sendiri |
+| Uji restore otomatis | 9 langkah lulus dalam 2,5 detik, termasuk migration, login, dan 12 modul. Database dan role sementara terhapus |
+| Konsistensi saat dipakai | Kasir terus menjual selama backup berjalan → hasil restore tetap cocok dengan manifest |
+| Penolakan | Private key salah, berkas rusak satu bit, berkas terpotong, database yang sudah berisi, dan database yang sedang dipakai aplikasi |
+| Kerahasiaan | Nama dan NIK pasien uji tidak ditemukan di berkas backup; unduhan khusus admin dan tercatat di audit |
+| Google Drive | Diuji dengan server tiruan: login akun biasa (PKCE), service account, jawaban hilang tanpa berkas ganda, layanan mati lalu menyusul, salinan rusak dibuang dan dikirim ulang. **Belum diuji dengan akun Google asli** (belum ada kredensial) |
+| Jadwal | Hasil build production dinyalakan dengan jadwal aktif → membuat satu backup sendiri |
+| Migration | Database dari versi skema sebelumnya yang sudah berisi data naik ke versi terbaru tanpa perubahan isi |
+| Diperbaiki saat pengujian | `pg_dump` yang gagal dijalankan bisa mematikan server; salinan rusak di Drive tidak pernah bisa pulih; izin Google bisa mati setelah 7 hari bila panduannya tidak menyebut status *In production* |
+| Belum | Halaman Backup di aplikasi (Phase 9) |

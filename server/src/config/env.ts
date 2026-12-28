@@ -49,7 +49,11 @@ const schema = z.object({
 
   SCHEDULER_ENABLED: boolean.default(false),
   BACKUP_DIR: z.string().default("var/backups"),
-  BACKUP_ENCRYPTION_RECIPIENT: optionalText,
+  /** Public key age, dipisah koma. Setiap private key pasangannya bisa membuka backup sendiri-sendiri. */
+  BACKUP_ENCRYPTION_RECIPIENT: z
+    .string()
+    .default("")
+    .transform((value) => value.split(",").map((key) => key.trim()).filter(Boolean)),
   PG_BIN_DIR: optionalText,
   GOOGLE_DRIVE_ENABLED: boolean.default(false),
   GOOGLE_DRIVE_FOLDER_ID: optionalText,
@@ -57,6 +61,24 @@ const schema = z.object({
 });
 
 export type AppConfig = z.output<typeof schema>;
+
+/** Backup yang dijadwalkan tetapi pasti gagal lebih berbahaya daripada server yang menolak menyala. */
+function backupProblems(config: AppConfig): string[] {
+  const problems: string[] = [];
+  if (config.SCHEDULER_ENABLED) {
+    if (!config.BACKUP_DATABASE_URL) problems.push("BACKUP_DATABASE_URL: wajib bila SCHEDULER_ENABLED=true");
+    if (config.BACKUP_ENCRYPTION_RECIPIENT.length === 0) {
+      problems.push("BACKUP_ENCRYPTION_RECIPIENT: wajib bila SCHEDULER_ENABLED=true");
+    }
+  }
+  if (config.BACKUP_ENCRYPTION_RECIPIENT.some((key) => !/^age1[a-z0-9]{50,}$/.test(key))) {
+    problems.push("BACKUP_ENCRYPTION_RECIPIENT: harus public key age (diawali age1), bukan private key");
+  }
+  if (config.GOOGLE_DRIVE_ENABLED && !(config.GOOGLE_DRIVE_FOLDER_ID && config.GOOGLE_APPLICATION_CREDENTIALS)) {
+    problems.push("GOOGLE_DRIVE_ENABLED: isi juga GOOGLE_DRIVE_FOLDER_ID dan GOOGLE_APPLICATION_CREDENTIALS");
+  }
+  return problems;
+}
 
 const PLACEHOLDER = /change-me|replace-with|configure-outside/i;
 const NATIVE_ORIGINS = new Set(["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"]);
@@ -87,11 +109,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   const config = parsed.data;
   if (config.APP_ORIGIN.includes("*")) throw new Error("APP_ORIGIN tidak boleh memakai wildcard.");
-  if (config.NODE_ENV === "production") {
-    const problems = productionProblems(config);
-    if (problems.length > 0) {
-      throw new Error(`Konfigurasi production tidak aman:\n${problems.map((p) => `- ${p}`).join("\n")}`);
-    }
-  }
+  const problems = [...backupProblems(config), ...(config.NODE_ENV === "production" ? productionProblems(config) : [])];
+  if (problems.length > 0) throw new Error(`Konfigurasi ditolak:\n${problems.map((p) => `- ${p}`).join("\n")}`);
   return config;
 }

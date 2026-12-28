@@ -28,4 +28,29 @@ describe("konfigurasi", () => {
   ])("menolak %s", (_, override) => {
     expect(() => loadConfig({ ...valid, ...override })).toThrow();
   });
+
+  const recipient = `age1${"q".repeat(58)}`;
+  const backup = {
+    SCHEDULER_ENABLED: "true",
+    BACKUP_DATABASE_URL: "postgresql://apotek_backup:kuat@127.0.0.1:5432/apotek",
+    BACKUP_ENCRYPTION_RECIPIENT: `${recipient}, ${recipient}`,
+  };
+
+  it("menerima lebih dari satu penerima backup", () => {
+    expect(loadConfig({ ...valid, ...backup }).BACKUP_ENCRYPTION_RECIPIENT).toEqual([recipient, recipient]);
+  });
+
+  it.each([
+    ["jadwal backup tanpa role backup", { BACKUP_DATABASE_URL: "" }, /BACKUP_DATABASE_URL/],
+    ["jadwal backup tanpa public key", { BACKUP_ENCRYPTION_RECIPIENT: "" }, /BACKUP_ENCRYPTION_RECIPIENT/],
+    ["private key di server", { BACKUP_ENCRYPTION_RECIPIENT: "AGE-SECRET-KEY-1RAHASIA" }, /bukan private key/],
+    ["Google Drive tanpa folder", { GOOGLE_DRIVE_ENABLED: "true" }, /GOOGLE_DRIVE_FOLDER_ID/],
+  ])("menolak %s", (_, override, message) => {
+    expect(() => loadConfig({ ...valid, ...backup, ...override })).toThrow(message);
+  });
+
+  it("tidak menampilkan isi kunci yang salah tempat di pesan error", () => {
+    const load = () => loadConfig({ ...valid, ...backup, BACKUP_ENCRYPTION_RECIPIENT: "AGE-SECRET-KEY-1RAHASIA" });
+    expect(load).not.toThrow(/1RAHASIA/);
+  });
 });

@@ -178,6 +178,16 @@ laba per obat     belum dikurangi diskon transaksi; selisihnya = transaction_dis
 
 ---
 
+### Backup dan status sistem
+
+Hanya untuk izin `backup.*` (admin). Tidak ada endpoint restore; lihat `BACKUP-RESTORE.md`.
+
+- `GET /admin/system-status` → `alerts[{level: critical|warning, code, message}]`, `database`, `disk`, `memory`, `backup{configured, scheduler_enabled, offsite_enabled, last_status, last_success_at, last_restore_drill_at}`. Tampilkan `alerts` apa adanya; pesannya sudah siap dibaca.
+- `POST /admin/backups` → `202` dengan status `RUNNING`; pantau lewat `GET /admin/backups/:id`. `CONFLICT` bila masih ada yang berjalan atau server belum dikonfigurasi.
+- Baris backup: `type` `DAILY|WEEKLY|QUARTERLY|MANUAL`, `status` `RUNNING|SUCCESS|FAILED`, `offsite_status` `DISABLED|PENDING|UPLOADED|FAILED`, `can_download`, `error_message`.
+- `GET /admin/backups/:id/download` → berkas `.tar` terenkripsi.
+- `POST /admin/restore-drills` menerima isi berkas `--report` dari `npm run restore:check` tanpa diubah.
+
 ## 4. Contoh request
 
 ### Penjualan retail — `POST /sales`

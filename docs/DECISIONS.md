@@ -73,6 +73,9 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | B34 | Pengingat resep bulanan muncul mulai 7 hari sebelum sampai 7 hari sesudah periodenya berakhir, selama belum ada resep lanjutan. "Segera kedaluwarsa" berarti 90 hari. | Hanya pengingat administrasi, bukan saran terapi. |
 | B35 | Berkas ekspor disimpan 24 jam lalu dihapus. Satu berkas maksimal 3.000 baris untuk PDF dan 50.000 baris untuk XLSX/CSV; kelebihan data ditolak dengan pesan, tidak dipotong. Rentang laporan maksimal 366 hari. | Lama simpan diatur `EXPORT_TTL_HOURS`. |
 | B36 | Ekspor tidak pernah memuat NIK, alamat, atau tanggal lahir pasien. | Data minimum; nama dan No. RM cukup untuk rekonsiliasi. |
+| B37 | Satu backup tiap malam mulai 02.00 WIB. Yang pertama berhasil dalam satu triwulan menjadi arsip triwulanan (460 hari), yang pertama dalam satu minggu menjadi arsip mingguan (56 hari), sisanya harian (30 hari). Backup manual disimpan 90 hari. | SDD §13.2. Dibuat sekali semalam, bukan tiga berkas yang isinya sama. |
+| B38 | Pengingat uji restore muncul setelah 100 hari tanpa uji yang berhasil. | SDD §13.3 hanya menulis "berkala". |
+| B39 | Bila Google Drive tidak diaktifkan, backup di server saja tetap dicatat berhasil, tetapi peringatan terus tampil. | SDD §13.4: tetap bekerja lokal, tidak boleh diam-diam. |
 
 ---
 
@@ -99,6 +102,11 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | T17 | Petugas dapat mengirim `expectedTotal`, yaitu total yang tampil di layar. Bila hitungan server berbeda, transaksi ditolak. | Nilai ini hanya pembanding, bukan dasar perhitungan; mencegah uang diminta dengan harga lama. |
 | T18 | Berkas ekspor dibuat di worker thread dengan batas memori sendiri, satu per satu. | Terukur: PDF 3.000 baris menahan event loop ±1,8 detik bila dibuat di thread utama, sehingga kasir ikut menunggu. |
 | T19 | Antrean ekspor hidup di dalam proses server, tanpa Redis. Pekerjaan yang terputus saat server berhenti ditandai gagal dan harus diminta ulang. | SDD §2: arsitektur sesederhana mungkin; berkas mudah dibuat ulang. |
+| T20 | Satu backup = satu berkas `tar` berisi petunjuk, manifest, dan dump terenkripsi `age`. | Bisa dipulihkan dengan `tar`, `age`, dan `pg_restore` tanpa aplikasi ini; sudah dibuktikan. |
+| T21 | Angka pembanding di manifest dihitung pada snapshot PostgreSQL yang sama dengan `pg_dump`. | Transaksi yang masuk selama backup tidak membuat uji restore gagal palsu. |
+| T22 | Jadwal dicek tiap jam, bukan sekali pada 02.00. | Malam yang terlewat karena server mati langsung disusul. |
+| T23 | Restore dan uji restore hanya lewat CLI. Admin mencatat laporan JSON-nya di aplikasi. | SDD §10.11. Uji dijalankan di komputer lain, jadi server tidak perlu memegang private key. |
+| T24 | Google Drive memakai akun biasa dengan izin `drive.file`, atau service account dengan Shared Drive. | Service account tidak punya kuota simpan sendiri. |
 
 ---
 
@@ -119,3 +127,4 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 13. Batas waktu void, bila ada (B30).
 14. Aturan penjualan obat keras tanpa resep (B31).
 15. VPS, domain, sertifikat HTTPS, akun Google Drive untuk backup, serta penyimpanan private key backup dan kunci penandatanganan APK.
+16. Lama simpan backup (B37) dan siapa yang memegang private key-nya.
