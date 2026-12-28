@@ -27,7 +27,7 @@ export const OPERATOR_STORAGE_KEY = "apotek_v2_operator";
 export const PHARMACY_PROFILE_KEY = "apotek_v2_pharmacy_profile";
 
 export const DEFAULT_PHARMACY_PROFILE = {
-  pharmacy_name: "Apotek Sehat Sentosa",
+  pharmacy_name: "Mandala Medika",
   address: "Jl. Diponegoro No. 48, Bandung 40115",
   phone: "(022) 555-0194",
   sia_no: "SIA 442/0182/DINKES/2026",

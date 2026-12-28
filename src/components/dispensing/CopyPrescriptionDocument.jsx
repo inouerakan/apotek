@@ -1,5 +1,6 @@
 import React, { forwardRef, useMemo } from "react";
 import { DEFAULT_PHARMACY_PROFILE } from "../../services/config";
+import logoImg from "../../assets/images/logo.jpg";
 import { formatDateWIB, formatTimestampWIB } from "../../utils/platform";
 import { cn } from "../../utils/format";
 
@@ -202,24 +203,34 @@ export const CopyPrescriptionDocument = forwardRef(function CopyPrescriptionDocu
 
       <div className={cn("relative z-10 space-y-5", isVoided && "opacity-75")}>
         {/* Kop Apotek */}
-        <header className="text-center pb-4 border-b-[2px] border-[#141416] space-y-1 relative">
-          <h3 className="text-[17px] sm:text-[19px] font-bold tracking-[0.02em] uppercase text-[#141416] leading-tight">
-            {profile.pharmacy_name}
-          </h3>
-          <p className="text-[11.5px] sm:text-[12px] text-[#5C5C60] leading-snug">
-            {profile.address}
-            {profile.phone ? ` · Telp. ${profile.phone}` : ""}
-          </p>
-          <p className="font-mono text-[10.5px] sm:text-[11px] text-[#5C5C60] tabular-nums">
-            No. SIA: <strong className="text-[#141416]">{profile.sia_no}</strong>
-          </p>
-          <p className="font-mono text-[10.5px] sm:text-[11px] text-[#5C5C60] tabular-nums">
-            Apoteker:{" "}
-            <strong className="font-sans text-[#141416]">
-              {profile.pharmacist_name}
-            </strong>
-            {profile.sipa_no ? ` · SIPA: ${profile.sipa_no}` : ""}
-          </p>
+        <header className="pb-4 border-b-[2px] border-[#141416] relative">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 text-center sm:text-left">
+            <img
+              src={logoImg}
+              alt="Logo Mandala Medika"
+              className="w-12 h-12 rounded-full object-contain bg-white shrink-0"
+              draggable={false}
+            />
+            <div className="space-y-0.5">
+              <h3 className="text-[17px] sm:text-[19px] font-bold tracking-[0.02em] uppercase text-[#141416] leading-tight">
+                {profile.pharmacy_name}
+              </h3>
+              <p className="text-[11.5px] sm:text-[12px] text-[#5C5C60] leading-snug">
+                {profile.address}
+                {profile.phone ? ` · Telp. ${profile.phone}` : ""}
+              </p>
+              <p className="font-mono text-[10.5px] sm:text-[11px] text-[#5C5C60] tabular-nums">
+                No. SIA: <strong className="text-[#141416]">{profile.sia_no}</strong>
+              </p>
+              <p className="font-mono text-[10.5px] sm:text-[11px] text-[#5C5C60] tabular-nums">
+                Apoteker:{" "}
+                <strong className="font-sans text-[#141416]">
+                  {profile.pharmacist_name}
+                </strong>
+                {profile.sipa_no ? ` · SIPA: ${profile.sipa_no}` : ""}
+              </p>
+            </div>
+          </div>
           <div className="absolute left-0 right-0 -bottom-[5px] border-b border-[#141416]/50" />
         </header>
 

@@ -21,6 +21,7 @@ import {
   TactileListCard,
   Textarea,
 } from "../ui";
+import logoImg from "../../assets/images/logo.jpg";
 import {
   APP_CONFIG,
   DEFAULT_PHARMACY_PROFILE,
@@ -363,8 +364,16 @@ export function OperatorSettingsModal({
               <div className="text-[10.5px] font-medium text-[#8E8E93] uppercase tracking-wider">
                 Preview Kop Kopi Resep
               </div>
-              <div className="text-[15px] font-semibold text-[#141416] uppercase tracking-wide pt-1">
-                {profile.pharmacy_name || "NAMA APOTEK"}
+              <div className="pt-1.5 flex justify-center">
+                <img
+                  src={logoImg}
+                  alt="Logo Mandala Medika"
+                  className="w-10 h-10 rounded-full object-contain bg-white"
+                  draggable={false}
+                />
+              </div>
+              <div className="text-[15px] font-semibold text-[#141416] uppercase tracking-wide pt-0.5">
+                {profile.pharmacy_name || "MANDALA MEDIKA"}
               </div>
               {profile.address && (
                 <div className="text-[12px] text-[#5C5C60]">{profile.address}</div>
@@ -401,7 +410,7 @@ export function OperatorSettingsModal({
               leftIcon={Building2}
               value={profile.pharmacy_name}
               onChange={(e) => updateField("pharmacy_name", e.target.value)}
-              placeholder="Contoh: Apotek Sehat Sentosa"
+              placeholder="Contoh: Mandala Medika"
             />
 
             <Textarea

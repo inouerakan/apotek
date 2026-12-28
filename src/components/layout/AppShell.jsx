@@ -16,6 +16,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Popover, TooltipButton } from "../ui";
+import logoImg from "../../assets/images/logo.jpg";
 import { TACTILE_SPRING } from "../../utils/motion";
 import { cn, formatHeaderClock } from "../../utils/format";
 
@@ -39,18 +40,23 @@ export function getInitials(name = "") {
 }
 
 /**
- * Custom minimalist Apotek brand mark using the warm terracotta scale from 01-layout-fullpage.png
+ * Mandala Medika brand mark using the supplied logo asset.
  */
-function ApotekLogoMark() {
+function BrandLogo({ sizeClass = "w-8 h-8" }) {
   return (
-    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <rect x="2" y="2" width="24" height="24" rx="8" fill="#FFF3EB" />
-      <path
-        d="M14 7.5C15.1046 7.5 16 8.39543 16 9.5V12H18.5C19.6046 12 20.5 12.8954 20.5 14C20.5 15.1046 19.6046 16 18.5 16H16V18.5C16 19.6046 15.1046 20.5 14 20.5C12.8954 20.5 12 19.6046 12 18.5V16H9.5C8.39543 16 7.5 15.1046 7.5 14C7.5 12.8954 8.39543 12 9.5 12H12V9.5C12 8.39543 12.8954 7.5 14 7.5Z"
-        fill="#E07028"
+    <span
+      className={cn(
+        "rounded-full bg-white overflow-hidden inline-flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.06)]",
+        sizeClass
+      )}
+    >
+      <img
+        src={logoImg}
+        alt="Logo Mandala Medika"
+        className="w-full h-full object-contain scale-[1.06]"
+        draggable={false}
       />
-      <circle cx="14" cy="14" r="2" fill="#A85010" />
-    </svg>
+    </span>
   );
 }
 
@@ -120,9 +126,9 @@ export function AppShell({
               onClick={() => onNavigate?.("resep")}
               className="tap-clean flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none"
             >
-              <ApotekLogoMark />
-              <span className="text-[18px] font-semibold tracking-[-0.02em] text-[#141416]">
-                Apotek
+              <BrandLogo sizeClass="w-8 h-8" />
+              <span className="text-[17px] font-semibold tracking-[-0.02em] text-[#141416] whitespace-nowrap">
+                Mandala Medika
               </span>
             </button>
 
@@ -282,16 +288,16 @@ export function AppShell({
         ) : (
           <div className="flex items-center justify-between gap-3 min-h-[44px]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <ApotekLogoMark />
+              <BrandLogo sizeClass="w-9 h-9" />
               <div className="min-w-0">
-                <div className="text-[17px] font-semibold tracking-[-0.02em] text-[#141416] leading-tight truncate">
+                <div className="text-[16px] font-semibold tracking-[-0.02em] text-[#141416] leading-tight truncate">
                   {activeNav.label}
                 </div>
                 <div className="flex items-center gap-1.5 text-[11px] text-[#8E8E93] font-mono leading-tight">
-                  <span className={cn("w-1.5 h-1.5 rounded-full", driverInfo.dot)} />
-                  <span>{driverInfo.label}</span>
+                  <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", driverInfo.dot)} />
+                  <span className="font-sans text-[#5C5C60] truncate">Mandala Medika</span>
                   <span>·</span>
-                  <span className="truncate max-w-[140px]">{operatorName}</span>
+                  <span className="truncate max-w-[110px]">{operatorName}</span>
                 </div>
               </div>
             </div>
