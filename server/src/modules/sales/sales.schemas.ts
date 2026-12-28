@@ -47,19 +47,27 @@ export const createSaleBody = z.strictObject({
 
 export const voidSaleBody = z.strictObject({ reason: reasonText() });
 
-export const listSalesQuery = z.strictObject({
-  ...pagination,
+/** Saringan yang sama untuk daftar transaksi, laporan, dan ekspor. */
+export const saleFilters = {
   ...dateRange,
   search,
-  status: z.enum(["PAID", "VOIDED"]).optional(),
+  /** Nomor struk persis. */
+  receiptNo: z.string().trim().max(40).optional(),
   saleType: z.enum(["RETAIL", "PRESCRIPTION"]).optional(),
   patientId: uuid.optional(),
   prescriptionId: uuid.optional(),
+  doctorId: uuid.optional(),
   cashierId: uuid.optional(),
+  /** Transaksi yang memuat obat ini. */
+  medicineId: uuid.optional(),
   paymentMethod: z.enum(paymentMethod.enumValues).optional(),
-});
+};
+export const saleStatus = z.enum(["PAID", "VOIDED"]).optional();
+
+export const listSalesQuery = z.strictObject({ ...pagination, ...saleFilters, status: saleStatus });
 
 export type CreateSaleInput = z.output<typeof createSaleBody>;
 export type QuoteInput = z.output<typeof quoteBody>;
 export type ListSalesQuery = z.output<typeof listSalesQuery>;
+export type SaleFilter = Omit<ListSalesQuery, "page" | "pageSize">;
 export type PaymentInput = z.output<typeof payments>[number];

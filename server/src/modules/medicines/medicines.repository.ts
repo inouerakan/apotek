@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { qtyFromDb, qtyToNumber } from "../../common/decimal.js";
 import type { Executor } from "../../db/client.js";
-import { contains, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
 import type { ListMedicinesQuery } from "./medicines.schemas.js";
 
 export interface MedicineRow extends Record<string, unknown> {
@@ -92,10 +92,32 @@ export async function listMedicines(db: Executor, today: string, query: ListMedi
 
 export async function findMedicines(db: Executor, today: string, ids: readonly string[]) {
   if (ids.length === 0) return [];
-  const result = await db.execute<MedicineRow>(
-    sql`${select(today)} where m.id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`,
-  );
+  const result = await db.execute<MedicineRow>(sql`${select(today)} where ${inIds(sql`m.id`, ids)}`);
   return result.rows;
+}
+
+export interface StockCounts extends Record<string, unknown> {
+  total: number;
+  available: number;
+  out_of_stock: number;
+  low_stock: number;
+  expiring: number;
+  expired: number;
+}
+
+/** Jumlah obat aktif menurut keadaan stoknya; syaratnya sama dengan saringan daftar obat. */
+export async function stockCounts(db: Executor, today: string, expiringUntil: string) {
+  const result = await db.execute<StockCounts>(sql`
+    select count(*)::int as total,
+      count(*) filter (where ${AVAILABILITY_FILTER.AVAILABLE})::int as available,
+      count(*) filter (where ${AVAILABILITY_FILTER.OUT_OF_STOCK})::int as out_of_stock,
+      count(*) filter (where ${AVAILABILITY_FILTER.LOW_STOCK})::int as low_stock,
+      count(*) filter (where s.nearest_expiry <= ${expiringUntil})::int as expiring,
+      count(*) filter (where ${AVAILABILITY_FILTER.EXPIRED})::int as expired
+    from medicines m cross join lateral (${stockSummary(today, sql`m.id`)}) s
+    where m.is_active
+  `);
+  return result.rows[0]!;
 }
 
 export interface ConversionRow extends Record<string, unknown> {

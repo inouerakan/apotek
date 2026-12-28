@@ -17,15 +17,15 @@ import { AVAILABILITY } from "../medicines/medicines.schemas.js";
 /** Status batch seperti yang dilihat pengguna; EXPIRED dan DEPLETED dihitung, tidak disimpan. */
 export const BATCH_STATUS = ["ACTIVE", "EXPIRED", "QUARANTINED", "DEPLETED", "VOIDED"] as const;
 
-export const stockQuery = z.strictObject({
-  ...pagination,
+export const stockFilters = {
   search,
   availability: z.enum(AVAILABILITY).default("ALL"),
   /** SOON: ada batch layak jual yang kedaluwarsa dalam `withinDays` hari. */
   expiry: z.enum(["ALL", "SOON", "EXPIRED"]).default("ALL"),
   withinDays: z.coerce.number().int().min(1).max(730).default(90),
   categoryId: uuid.optional(),
-});
+};
+export const stockQuery = z.strictObject({ ...pagination, ...stockFilters });
 
 export const batchesQuery = z.strictObject({
   ...pagination,
@@ -36,13 +36,13 @@ export const batchesQuery = z.strictObject({
   status: z.enum(["IN_STOCK", ...BATCH_STATUS]).optional(),
 });
 
-export const movementsQuery = z.strictObject({
-  ...pagination,
+export const movementFilters = {
   ...dateRange,
   medicineId: uuid.optional(),
   batchId: uuid.optional(),
   movementType: z.enum(movementType.enumValues).optional(),
-});
+};
+export const movementsQuery = z.strictObject({ ...pagination, ...movementFilters });
 
 export const updateBatchBody = z
   .strictObject({

@@ -26,8 +26,8 @@ export const STATUS_FILTER = [
   "CANCELLED",
 ] as const;
 
-export const listPrescriptionsQuery = z.strictObject({
-  ...pagination,
+/** Saringan yang sama untuk daftar resep dan ekspor. */
+export const prescriptionFilters = {
   ...dateRange,
   search,
   status: z.enum(STATUS_FILTER).optional(),
@@ -38,7 +38,8 @@ export const listPrescriptionsQuery = z.strictObject({
   periodEndTo: dateText("Akhir periode sampai").optional(),
   /** Resep bulanan yang belum punya resep lanjutan. */
   needsContinuation: queryFlag.optional(),
-});
+};
+export const listPrescriptionsQuery = z.strictObject({ ...pagination, ...prescriptionFilters });
 
 const item = {
   /** Kosong berarti obat ditulis manual dan belum ada di master. */

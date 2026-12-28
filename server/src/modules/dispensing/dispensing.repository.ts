@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { withinWibDates } from "../../common/dates.js";
 import type { Executor } from "../../db/client.js";
-import { contains, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
 import type { ListEventsQuery } from "./dispensing.schemas.js";
 
 export interface EventRow extends Record<string, unknown> {
@@ -82,7 +82,7 @@ export async function listEventItems(db: Executor, eventIds: readonly string[]) 
       i.unit_label_snapshot as unit, i.qty_dispensed, i.remaining_after
     from dispensing_event_items i
     join prescription_items pi on pi.id = i.prescription_item_id
-    where i.dispensing_event_id in (${sql.join(eventIds.map((id) => sql`${id}`), sql`, `)})
+    where ${inIds(sql`i.dispensing_event_id`, eventIds)}
     order by pi.sort_order, i.id
   `);
   return result.rows;

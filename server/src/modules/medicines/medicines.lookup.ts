@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { formatQty, qtyLabel, QTY_SCALE } from "../../common/decimal.js";
 import { AppError, invalid } from "../../common/errors.js";
 import type { Executor } from "../../db/client.js";
+import { inIds } from "../../db/sql.js";
 
 /** Data obat yang dibutuhkan transaksi, termasuk harga yang sedang berlaku. */
 export interface MedicineInfo {
@@ -40,7 +41,7 @@ export async function lookupMedicines(db: Executor, ids: readonly string[]): Pro
     from medicines m
     join units u on u.id = m.base_unit_id
     left join medicine_prices p on p.medicine_id = m.id and p.effective_to is null
-    where m.id in (${sql.join(unique.map((id) => sql`${id}`), sql`, `)})
+    where ${inIds(sql`m.id`, unique)}
   `);
   const found = new Map(
     result.rows.map((row) => [

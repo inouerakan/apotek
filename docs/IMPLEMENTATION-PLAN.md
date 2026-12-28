@@ -208,3 +208,16 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Rollback | Kegagalan buatan setelah struk, baris, dan pembayaran ditulis → tidak ada baris tersisa, dan percobaan ulang dengan kunci yang sama berhasil |
 | Void | Stok kembali ke batch asal; kuota, status, dan biaya konsultasi resep pulih; void ganda ditolak; void dan penyerahan bersamaan tidak macet |
 | Invarian akhir | Ledger = sisa batch; kuota resep = jumlah penyerahan sah, setelah semua skenario |
+
+### Phase 7 — Ringkasan, laporan, ekspor: selesai (backend)
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Endpoint | 10: ringkasan 2, laporan 4, ekspor 4. Total 100 endpoint, terdokumentasi di `docs/API.md` yang dibuat dari kode; tes gagal bila dokumennya usang |
+| Tes | 237 lulus, 0 gagal (18 berkas) |
+| Kecocokan angka | Jumlah per hari = per kasir = ringkasan; jumlah per obat = subtotal; uang per metode setelah kembalian = grand total; laba per obat − diskon transaksi = laba kotor; saldo akhir laporan stok = stok saat ini |
+| Laba historis | Harga pokok master diubah setelah penjualan → laba periode lama tidak berubah |
+| Batas akses | Kasir hanya melihat penjualannya; dokter hanya resepnya; laba `403` untuk apoteker, kasir, dokter. Kolom harga pokok dan laba tidak ada di berkas ekspor bagi yang tidak berhak |
+| Berkas ekspor | 7 jenis × 3 format berhasil dibuat; XLSX dibaca ulang dan totalnya cocok; checksum cocok; rumus di CSV dinetralkan; unduhan ditolak untuk orang lain, setelah kedaluwarsa, dan setelah izin dicabut |
+| Beban | Dibuat di worker thread dari hasil build production: PDF 3.000 baris 1,4 detik, XLSX 50.000 baris 2,0 detik, jeda terlama thread utama 13 ms |
+| Diperbaiki saat pengujian | Label "Total" di kolom waktu menggagalkan PDF; angka dan nomor struk terpotong ke baris berikutnya di PDF |

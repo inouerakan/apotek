@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createDatabase } from "./db/client.js";
+import { failInterruptedExports } from "./modules/exports/exports.service.js";
 
 const config = loadConfig();
 const database = createDatabase(config.DATABASE_URL, {
@@ -8,6 +9,7 @@ const database = createDatabase(config.DATABASE_URL, {
   onError: (error) => app.log.error({ err: error }, "koneksi database terputus"),
 });
 const app = await buildApp({ config, database });
+await failInterruptedExports(database.db, new Date());
 
 let closing = false;
 async function shutdown(signal: string) {

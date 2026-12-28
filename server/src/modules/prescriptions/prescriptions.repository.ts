@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { can, type Context } from "../../common/context.js";
 import { AppError } from "../../common/errors.js";
 import type { Executor } from "../../db/client.js";
-import { contains, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
 import type { PrescriptionStatus } from "./prescriptions.rules.js";
 import type { ListPrescriptionsQuery } from "./prescriptions.schemas.js";
 
@@ -106,9 +106,7 @@ export async function listPrescriptions(ctx: Context, query: ListPrescriptionsQu
       query.repeatSchedule ? sql`p.repeat_schedule = ${query.repeatSchedule}` : undefined,
       query.periodEndFrom ? sql`p.period_end >= ${query.periodEndFrom}` : undefined,
       query.periodEndTo ? sql`p.period_end <= ${query.periodEndTo}` : undefined,
-      query.needsContinuation &&
-        sql`p.repeat_schedule = 'MONTHLY' and p.status not in ('DRAFT', 'CANCELLED', 'ARCHIVED')
-          and not exists (select 1 from prescriptions c where c.parent_prescription_id = p.id and c.status <> 'CANCELLED')`,
+      query.needsContinuation && needsContinuation,
       pattern
         ? sql`(p.prescription_no ilike ${pattern} or pt.name ilike ${pattern} or pt.medical_record_no ilike ${pattern}
             or d.name ilike ${pattern} or exists (
@@ -125,6 +123,49 @@ export async function listPrescriptions(ctx: Context, query: ListPrescriptionsQu
 export async function findPrescription(ctx: Context, db: Executor, id: string) {
   const result = await db.execute<PrescriptionRow>(sql`${select(ctx.today)} where p.id = ${id} and ${visibleTo(ctx)}`);
   return result.rows[0];
+}
+
+export interface AttentionRow extends Record<string, unknown> {
+  id: string;
+  prescription_no: string;
+  patient_name: string;
+  medical_record_no: string;
+  doctor_name: string;
+  status: PrescriptionStatus;
+  period_end: string | null;
+  valid_until: string | null;
+  total: number;
+}
+
+const needsContinuation = sql`p.repeat_schedule = 'MONTHLY' and p.status not in ('DRAFT', 'CANCELLED', 'ARCHIVED')
+  and not exists (select 1 from prescriptions c where c.parent_prescription_id = p.id and c.status <> 'CANCELLED')`;
+
+/** Resep bulanan yang periodenya berakhir tanpa lanjutan, dan resep terbuka yang segera lewat masa berlakunya. */
+export async function listAttention(ctx: Context, from: string, until: string, limit: number) {
+  const periodEnding = sql`(${needsContinuation} and p.period_end between ${from} and ${until})`;
+  const validityEnding = sql`(${isOpen(ctx.today)} and p.valid_until between ${ctx.today} and ${until})`;
+  const result = await ctx.db.execute<AttentionRow>(sql`
+    select p.id, p.prescription_no, pt.name as patient_name, pt.medical_record_no, d.name as doctor_name,
+      ${statusSql(ctx.today)} as status, case when ${periodEnding} then p.period_end::text end as period_end,
+      case when ${validityEnding} then p.valid_until::text end as valid_until, ${totalRows} as total
+    from prescriptions p
+    join patients pt on pt.id = p.patient_id
+    join doctors d on d.id = p.doctor_id
+    ${where([visibleTo(ctx), sql`(${periodEnding} or ${validityEnding})`])}
+    order by least(case when ${periodEnding} then p.period_end end, case when ${validityEnding} then p.valid_until end), p.id
+    limit ${limit}
+  `);
+  return result.rows;
+}
+
+/** Jumlah resep yang dibuat per tanggal resep. */
+export async function countByDay(ctx: Context, from: string, until: string) {
+  const result = await ctx.db.execute<{ date: string; total: number }>(sql`
+    select p.prescription_date::text as date, count(*)::int as total from prescriptions p
+    ${where([visibleTo(ctx), sql`p.status not in ('DRAFT', 'CANCELLED')`, sql`p.prescription_date between ${from} and ${until}`])}
+    group by p.prescription_date
+  `);
+  return result.rows;
 }
 
 /** Resep bulanan pasien yang sama sampai periode tertentu, terbaru lebih dulu. */
@@ -152,8 +193,7 @@ export async function listItems(db: Executor, prescriptionIds: readonly string[]
       i.quantity_dispensed, i.quantity_remaining, i.notes
     from prescription_items i
     left join medicines m on m.id = i.medicine_id
-    where i.removed_at is null
-      and i.prescription_id in (${sql.join(prescriptionIds.map((id) => sql`${id}`), sql`, `)})
+    where i.removed_at is null and ${inIds(sql`i.prescription_id`, prescriptionIds)}
     order by i.sort_order, i.id
   `);
   return result.rows;

@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { renderApiDocs } from "../../src/common/api-docs.js";
 import type { RoleCode } from "../../src/common/permissions.js";
 import type { Access, RouteInfo } from "../../src/common/route.js";
 import { createTestApp, deactivateDirectly, type Session, type TestApp } from "../helpers/app.js";
@@ -31,6 +33,11 @@ const DENIED: Record<Exclude<RoleCode, "ADMIN">, RegExp> = {
   DOCTOR:
     /^(users|roles|settings|backup|audit|pricing|suppliers|purchases|inventory|dispensing|sales|reports|consultation_fee)\.|\.finance\.|^patients\.(create|update|archive)|^medicines\.(create|update|archive)|^doctors\.manage|prescriptions\.(read\.all|update\.any|archive)/,
 };
+
+it("docs/API.md sesuai dengan rute yang berjalan (perbarui dengan npm run docs:api)", () => {
+  const written = readFileSync(new URL("../../../docs/API.md", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  expect(written).toBe(renderApiDocs(t.app.routeTable));
+});
 
 describe("matriks permission", () => {
   it("menolak semua endpoint terlindung tanpa login", async () => {

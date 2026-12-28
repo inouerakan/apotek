@@ -16,7 +16,7 @@ import { findPatient } from "../patients/patients.service.js";
 import { activeSettings, profileDto } from "../pharmacy-settings/pharmacy-settings.service.js";
 import { assertExpectedTotal, calculateTotals, settlePayments } from "./sales.calc.js";
 import * as repository from "./sales.repository.js";
-import type { CreateSaleInput, ListSalesQuery, PaymentInput, QuoteInput } from "./sales.schemas.js";
+import type { CreateSaleInput, ListSalesQuery, PaymentInput, QuoteInput, SaleFilter } from "./sales.schemas.js";
 
 const money = (text: string) => moneyToNumber(BigInt(text));
 const qty = (text: string) => qtyToNumber(qtyFromDb(text));
@@ -311,6 +311,22 @@ async function withLines(ctx: Context, db: Executor, rows: readonly repository.S
 export async function listSales(ctx: Context, query: ListSalesQuery) {
   const rows = await repository.listSales(ctx.db, query);
   return pageOf(rows, query, await withLines(ctx, ctx.db, rows));
+}
+
+/** Transaksi terakhir untuk ringkasan, tanpa rincian baris. */
+export async function recentSales(ctx: Context, filter: SaleFilter, limit: number) {
+  const rows = await repository.listSales(ctx.db, { ...filter, page: 1, pageSize: limit });
+  return rows.map((row) => ({
+    id: row.id,
+    receipt_no: row.receipt_no,
+    sale_type: row.sale_type,
+    status: row.status,
+    sold_at: row.sold_at,
+    cashier_name: row.cashier_name,
+    patient_name: row.patient_name,
+    prescription_no: row.prescription_no,
+    grand_total: money(row.grand_total),
+  }));
 }
 
 export async function readSale(ctx: Context, db: Executor, id: string) {

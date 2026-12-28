@@ -154,6 +154,28 @@ Client hanya mengirim obat, jumlah, diskon yang diminta, dan pembayaran. Harga d
 - `POST /prescriptions/:id/dispense` menjawab `sale`, `dispensing_event_id`, `event_no`, dan `prescription` (`status`, `version`, sisa per item).
 - **Struk** (`/sales/:id/receipt-data`), **salinan resep** (`/dispensing-events/:id/apograph-data`), dan **surat resep** (`/prescriptions/:id/print-data`) menyertakan `pharmacy`, `previous_prints`, dan `printed_at`. Setelah mencetak, client memanggil `POST /document-prints` dengan `documentType` `RECEIPT`, `APOGRAPH`, atau `PRESCRIPTION`.
 
+### Ringkasan dan laporan
+
+- `GET /dashboard/summary` hanya memuat bagian yang boleh dilihat pengguna. Bagian lain **tidak ada** di respons: `sales`, `recent_sales` (`sales.read`), `prescriptions`, `attention_prescriptions` (hak baca resep), `finance` (`dashboard.finance.read`), `medicines`, `patients`. `trend[]` berisi satu baris per hari WIB, termasuk hari kosong.
+- `sales.scope` dan `sales_scope`: `ALL`, atau `OWN` bila pengguna tidak punya `reports.operational.read` (hanya transaksinya sendiri).
+- Transaksi `VOIDED` tidak masuk angka penjualan; ditampilkan sebagai `voided_count` dan `voided_total`.
+- `payments[]` adalah uang bersih per metode: kembalian sudah dikurangkan dari `CASH`, sehingga jumlahnya sama dengan `grand_total`.
+
+```text
+laba kotor obat = (subtotal − diskon transaksi) − harga pokok saat terjual
+biaya konsultasi  tidak masuk laba obat; dilaporkan di consultation_fee
+laba per obat     belum dikurangi diskon transaksi; selisihnya = transaction_discount
+```
+
+### Ekspor
+
+`POST /exports` dengan `type`, `format` (`PDF`|`XLSX`|`CSV`), dan `filters` yang sama dengan query daftarnya. Jawabannya `202` berisi pekerjaan; tanyakan `GET /exports/:id` sampai `status` menjadi `SUCCESS` atau `FAILED`, lalu ambil `GET /exports/:id/download`.
+
+- `status`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED` (lihat `error_message`), `EXPIRED`.
+- Berkas hanya bisa diunduh pembuatnya, selama `expires_at` belum lewat dan izinnya masih berlaku.
+- Kolom harga pokok dan laba tidak ada di berkas bila pembuatnya tidak berhak.
+- CSV memuat tabel pertama saja, tanpa judul dan total.
+
 ---
 
 ## 4. Contoh request

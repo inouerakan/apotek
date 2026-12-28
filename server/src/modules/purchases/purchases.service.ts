@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { audit } from "../../common/audit.js";
 import { requirePermission, type Context } from "../../common/context.js";
 import { divideRoundHalfUp, moneyToNumber, multiplyQtyPrice, QTY_ONE, qtyToNumber, sum } from "../../common/decimal.js";
@@ -19,7 +19,7 @@ import {
 import { contains, pageOf, totalRows } from "../../db/sql.js";
 import { lockBatches, moveStock, receiveBatch } from "../inventory/stock.service.js";
 import { assertActive, assertPrecision, lookupMedicines } from "../medicines/medicines.lookup.js";
-import type { InvoiceInput, ListInvoicesQuery, UpdateInvoiceInput } from "./purchases.schemas.js";
+import type { InvoiceFilter, InvoiceInput, ListInvoicesQuery, UpdateInvoiceInput } from "./purchases.schemas.js";
 
 type Invoice = typeof purchaseInvoices.$inferSelect;
 type Item = typeof purchaseInvoiceItems.$inferSelect;
@@ -138,12 +138,28 @@ const itemDto = (item: Item) => ({
   expiry_date: item.expiryDate,
 });
 
-export async function listInvoices(ctx: Context, query: ListInvoicesQuery) {
-  const pattern = query.search ? contains(query.search) : null;
-  const i = purchaseInvoices;
-  const matchesItem = (condition: ReturnType<typeof sql>) =>
-    sql`exists (select 1 from ${purchaseInvoiceItems} where ${purchaseInvoiceItems.purchaseInvoiceId} = ${i.id} and ${condition})`;
-  const rows = await ctx.db
+const i = purchaseInvoices;
+const matchesItem = (condition: SQL) =>
+  sql`exists (select 1 from ${purchaseInvoiceItems} where ${purchaseInvoiceItems.purchaseInvoiceId} = ${i.id} and ${condition})`;
+
+/** Dipakai daftar faktur dan ekspor pembelian; membutuhkan join ke `suppliers`. */
+export function invoiceConditions(filter: InvoiceFilter) {
+  const pattern = filter.search ? contains(filter.search) : null;
+  return and(
+    filter.status ? eq(i.status, filter.status) : undefined,
+    filter.supplierId ? eq(i.supplierId, filter.supplierId) : undefined,
+    filter.dateFrom ? sql`${i.purchaseDate} >= ${filter.dateFrom}` : undefined,
+    filter.dateTo ? sql`${i.purchaseDate} <= ${filter.dateTo}` : undefined,
+    filter.medicineId ? matchesItem(sql`${purchaseInvoiceItems.medicineId} = ${filter.medicineId}`) : undefined,
+    pattern
+      ? sql`(${i.invoiceNo} ilike ${pattern} or ${i.supplierInvoiceNo} ilike ${pattern} or ${suppliers.name} ilike ${pattern}
+          or ${matchesItem(sql`${purchaseInvoiceItems.medicineNameSnapshot} ilike ${pattern}`)})`
+      : undefined,
+  );
+}
+
+export async function findInvoices(db: Executor, filter: InvoiceFilter, page: { page: number; pageSize: number }) {
+  return db
     .select({
       invoice: i,
       supplierName: suppliers.name,
@@ -154,22 +170,14 @@ export async function listInvoices(ctx: Context, query: ListInvoicesQuery) {
     .from(i)
     .leftJoin(suppliers, eq(suppliers.id, i.supplierId))
     .leftJoin(users, eq(users.id, i.createdBy))
-    .where(
-      and(
-        query.status ? eq(i.status, query.status) : undefined,
-        query.supplierId ? eq(i.supplierId, query.supplierId) : undefined,
-        query.dateFrom ? sql`${i.purchaseDate} >= ${query.dateFrom}` : undefined,
-        query.dateTo ? sql`${i.purchaseDate} <= ${query.dateTo}` : undefined,
-        query.medicineId ? matchesItem(sql`${purchaseInvoiceItems.medicineId} = ${query.medicineId}`) : undefined,
-        pattern
-          ? sql`(${i.invoiceNo} ilike ${pattern} or ${i.supplierInvoiceNo} ilike ${pattern} or ${suppliers.name} ilike ${pattern}
-              or ${matchesItem(sql`${purchaseInvoiceItems.medicineNameSnapshot} ilike ${pattern}`)})`
-          : undefined,
-      ),
-    )
+    .where(invoiceConditions(filter))
     .orderBy(sql`${i.purchaseDate} desc`, sql`${i.createdAt} desc`, i.id)
-    .limit(query.pageSize)
-    .offset((query.page - 1) * query.pageSize);
+    .limit(page.pageSize)
+    .offset((page.page - 1) * page.pageSize);
+}
+
+export async function listInvoices(ctx: Context, query: ListInvoicesQuery) {
+  const rows = await findInvoices(ctx.db, query, query);
   return pageOf(rows, query, (row) =>
     invoiceDto(row.invoice, row.supplierName, { item_count: row.itemCount, created_by_name: row.createdByName }),
   );

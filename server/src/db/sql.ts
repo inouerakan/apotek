@@ -25,3 +25,6 @@ export const where = (conditions: (SQL | undefined | false)[]) => {
   const active = conditions.filter((condition): condition is SQL => Boolean(condition));
   return active.length > 0 ? sql`where ${sql.join(active, sql` and `)}` : sql``;
 };
+
+/** `kolom = any(array)`: satu parameter berapa pun jumlah id-nya. */
+export const inIds = (column: SQL, ids: readonly string[]) => sql`${column} = any(${sql.param(ids)}::uuid[])`;

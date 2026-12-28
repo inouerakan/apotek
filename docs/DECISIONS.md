@@ -69,6 +69,10 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | B30 | Void boleh dilakukan kapan saja oleh yang berhak, tanpa batas hari. | Bila perlu batas (mis. hari yang sama), tentukan lamanya. |
 | B31 | Sistem **tidak** memblokir penjualan bebas obat keras. Golongan obat dapat dicatat lewat kategori, tetapi belum menjadi aturan. | Aturan golongan obat adalah keputusan apoteker; tidak dikarang di sini. |
 | B32 | Penyerahan resep dan pembelian obat bebas dicatat sebagai dua transaksi. `MIXED` disiapkan di database tetapi belum dipakai. | — |
+| B33 | Ringkasan dan laporan penjualan kasir hanya menghitung transaksinya sendiri. Daftar transaksi tetap bisa dicari semua supaya struk pelanggan bisa dicetak ulang. | SDD §9.2 menulis "Limited" untuk laporan kasir. |
+| B34 | Pengingat resep bulanan muncul mulai 7 hari sebelum sampai 7 hari sesudah periodenya berakhir, selama belum ada resep lanjutan. "Segera kedaluwarsa" berarti 90 hari. | Hanya pengingat administrasi, bukan saran terapi. |
+| B35 | Berkas ekspor disimpan 24 jam lalu dihapus. Satu berkas maksimal 3.000 baris untuk PDF dan 50.000 baris untuk XLSX/CSV; kelebihan data ditolak dengan pesan, tidak dipotong. Rentang laporan maksimal 366 hari. | Lama simpan diatur `EXPORT_TTL_HOURS`. |
+| B36 | Ekspor tidak pernah memuat NIK, alamat, atau tanggal lahir pasien. | Data minimum; nama dan No. RM cukup untuk rekonsiliasi. |
 
 ---
 
@@ -93,6 +97,8 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | T15 | Backup dienkripsi format `age` ke public key; private key tidak pernah ada di server. | Server yang bocor tidak bisa membuka backup. |
 | T16 | Cache baca offline hanya di memori aplikasi, tidak ditulis ke disk. | Data pasien tidak tertinggal di perangkat bersama. |
 | T17 | Petugas dapat mengirim `expectedTotal`, yaitu total yang tampil di layar. Bila hitungan server berbeda, transaksi ditolak. | Nilai ini hanya pembanding, bukan dasar perhitungan; mencegah uang diminta dengan harga lama. |
+| T18 | Berkas ekspor dibuat di worker thread dengan batas memori sendiri, satu per satu. | Terukur: PDF 3.000 baris menahan event loop ±1,8 detik bila dibuat di thread utama, sehingga kasir ikut menunggu. |
+| T19 | Antrean ekspor hidup di dalam proses server, tanpa Redis. Pekerjaan yang terputus saat server berhenti ditandai gagal dan harus diminta ulang. | SDD §2: arsitektur sesederhana mungkin; berkas mudah dibuat ulang. |
 
 ---
 

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppConfig } from "../config/env.js";
 import type { Database } from "../db/client.js";
+import type { JobQueue } from "../jobs/queue.js";
 import type { Actor, Context, PublicContext } from "./context.js";
 import { toWibDate } from "./dates.js";
 import { AppError } from "./errors.js";
@@ -19,12 +20,16 @@ export interface RouteInfo {
   summary: string;
   tag: string;
   idempotent: boolean;
+  query: z.ZodType | undefined;
+  body: z.ZodType | undefined;
 }
 
 export interface AppDeps {
   config: AppConfig;
   database: Database;
   clock: () => Date;
+  /** Pekerjaan berat di luar siklus request. */
+  queue: JobQueue;
 }
 
 declare module "fastify" {
@@ -124,6 +129,8 @@ export function defineRoutes(app: FastifyInstance, tag: string) {
       summary: spec.summary,
       tag,
       idempotent: spec.idempotent ?? false,
+      query: spec.query,
+      body: spec.body,
     });
 
     app.route({

@@ -37,15 +37,17 @@ export const createInvoiceBody = z.strictObject(invoice);
 export const updateInvoiceBody = z.strictObject({ expectedVersion: z.number().int().min(1), ...invoice });
 export const voidInvoiceBody = z.strictObject({ reason: reasonText() });
 
-export const listInvoicesQuery = z.strictObject({
-  ...pagination,
+/** Saringan yang sama untuk daftar faktur dan ekspor. */
+export const invoiceFilters = {
   ...dateRange,
   search,
   status: z.enum(["DRAFT", "POSTED", "VOIDED"]).optional(),
   supplierId: uuid.optional(),
   medicineId: uuid.optional(),
-});
+};
+export const listInvoicesQuery = z.strictObject({ ...pagination, ...invoiceFilters });
 
 export type InvoiceInput = z.output<typeof createInvoiceBody>;
 export type UpdateInvoiceInput = z.output<typeof updateInvoiceBody>;
 export type ListInvoicesQuery = z.output<typeof listInvoicesQuery>;
+export type InvoiceFilter = Omit<ListInvoicesQuery, "page" | "pageSize">;

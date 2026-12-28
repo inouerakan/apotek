@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import type { AppDeps } from "./common/route.js";
 import type { AppConfig } from "./config/env.js";
+import { JobQueue } from "./jobs/queue.js";
 import { registerModules } from "./modules/index.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { installAuthentication } from "./plugins/auth.js";
@@ -21,7 +22,7 @@ function loggerOptions(config: AppConfig): FastifyServerOptions["logger"] {
   };
 }
 
-export async function buildApp(deps: Omit<AppDeps, "clock"> & { clock?: () => Date }): Promise<FastifyInstance> {
+export async function buildApp(deps: Omit<AppDeps, "clock" | "queue"> & { clock?: () => Date }): Promise<FastifyInstance> {
   const { config } = deps;
   const app = fastify({
     logger: loggerOptions(config),
@@ -30,7 +31,9 @@ export async function buildApp(deps: Omit<AppDeps, "clock"> & { clock?: () => Da
     exposeHeadRoutes: false,
     bodyLimit: 512 * 1024,
   });
-  app.decorate("deps", { clock: () => new Date(), ...deps });
+  const queue = new JobQueue((job, error) => app.log.error({ err: error, job }, "pekerjaan latar belakang gagal"));
+  app.addHook("onClose", () => queue.close());
+  app.decorate("deps", { clock: () => new Date(), ...deps, queue });
   app.decorate("routeTable", []);
 
   // Endpoint tanpa aturan akses adalah kesalahan pemrograman, bukan sesuatu yang boleh lolos ke production.

@@ -25,6 +25,8 @@ let passwordHash: Promise<string> | undefined;
 export interface Reply {
   status: number;
   body: any;
+  /** Isi asli, untuk unduhan berkas. */
+  raw: Buffer;
   headers: Record<string, unknown>;
 }
 
@@ -104,7 +106,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     } catch {
       // Unduhan berkas bukan JSON.
     }
-    return { status: response.statusCode, body, headers: response.headers };
+    return { status: response.statusCode, body, raw: response.rawPayload, headers: response.headers };
   };
 
   const as: TestApp["as"] = async (roleCodes, options = {}) => {
