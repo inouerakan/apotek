@@ -52,6 +52,14 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | B13 | Penyesuaian stok ditolak bila stok berubah sejak dihitung, supaya penjualan di sela penghitungan tidak hilang. | Petugas menghitung ulang. |
 | B14 | Laporan penjualan memakai tanggal transaksi (WIB) dan tidak menghitung transaksi void. Void ditampilkan terpisah. | Angka hari lampau dapat berubah bila transaksinya di-void kemudian. |
 | B15 | Biaya konsultasi dilaporkan terpisah dari laba obat. | — |
+| B16 | Dokter boleh membatalkan resep miliknya selama belum ada obat yang diserahkan. | SDD §9.2 tidak menyebutkannya untuk dokter. |
+| B17 | NIK opsional, tetapi bila diisi harus unik. | Mencegah satu orang terdaftar dua kali. |
+| B18 | Obat tidak bisa diarsipkan selama stoknya masih ada. | Stok tidak "hilang" dari laporan. |
+| B19 | Perubahan harga berlaku saat disimpan; belum ada penjadwalan harga. | — |
+| B20 | `CASHIER` boleh membaca riwayat penyerahan supaya bisa mencetak salinan resep. | SDD §9.2 menulis "view receipt history". |
+| B21 | Faktur yang sudah diposting hanya bisa di-void selama seluruh stoknya masih utuh. Setelah ada yang keluar, koreksi lewat penyesuaian stok. | SDD §10.6. |
+| B22 | Faktur dengan obat yang sudah kedaluwarsa tidak bisa diposting. Stok awal dan hasil opname boleh memuat barang kedaluwarsa agar bisa dicatat lalu dimusnahkan. | — |
+| B23 | Pembuatan dan pengesahan penyesuaian stok memakai izin yang sama (`inventory.adjust`); pembuat dan pengesah dicatat terpisah. | Bila perlu persetujuan dua orang, tambahkan aturan pembuat ≠ pengesah. |
 
 ---
 
@@ -91,4 +99,5 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 9. Akses dokter terhadap data pasien (B9).
 10. Persetujuan apoteker penanggung jawab atas template surat resep, salinan resep, dan struk.
 11. Masa simpan data dan arsip backup (A12).
-12. VPS, domain, sertifikat HTTPS, akun Google Drive untuk backup, serta penyimpanan private key backup dan kunci penandatanganan APK.
+12. Apakah penyesuaian stok perlu disahkan orang kedua (B23).
+13. VPS, domain, sertifikat HTTPS, akun Google Drive untuk backup, serta penyimpanan private key backup dan kunci penandatanganan APK.

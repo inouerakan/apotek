@@ -17,6 +17,9 @@ import { urlFor } from "./global-setup.js";
 export const PASSWORD = "Sintetis-Uji-2026";
 export const ORIGIN = "http://localhost:1420";
 
+/** Untuk tes yang memajukan jam melewati masa berlaku sesi biasa. */
+export const LONG_SESSION = { ACCESS_TOKEN_TTL: "900d", REFRESH_TOKEN_TTL: "900d" };
+
 let passwordHash: Promise<string> | undefined;
 
 export interface Reply {
@@ -80,7 +83,12 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
 
   let now = new Date();
   const database = createDatabase(urls.app, { max: 8 });
-  const app = await buildApp({ config, database, clock: () => now });
+  const app = await buildApp({
+    config,
+    database,
+    // Maju 1 ms setiap dibaca, supaya urutan kejadian pasti seperti pada jam nyata.
+    clock: () => (now = new Date(now.getTime() + 1)),
+  });
   const owner = new pg.Pool({ connectionString: urls.owner, max: 2 });
 
   const request: TestApp["request"] = async (method, path, options = {}) => {

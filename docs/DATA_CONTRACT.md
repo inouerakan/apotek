@@ -60,7 +60,7 @@ Kontrak resmi antara React (`src/services/`) dan REST API (`server/`). Mengganti
 
 ### Idempotency
 
-Header `Idempotency-Key` wajib untuk `POST /sales`, `POST /prescriptions/:id/dispense`, `POST /sales/:id/void`, dan `POST /purchase-invoices/:id/post`.
+Header `Idempotency-Key` wajib untuk `POST /sales`, `POST /prescriptions/:id/dispense`, `POST /sales/:id/void`, `POST /purchase-invoices/:id/post`, dan `POST /inventory/adjustments/:id/post`.
 
 - Satu aksi pengguna = satu kunci. Kirim ulang karena jaringan memakai kunci yang **sama**.
 - Isi sama → hasil yang sama, tanpa transaksi baru. Isi berbeda → `IDEMPOTENCY_CONFLICT`.
@@ -95,6 +95,13 @@ Dokter hanya menerima resep miliknya. Kasir hanya menerima resep yang siap diser
 `id`, `sku`, `name`, `generic_name`, `brand_name`, `category_id`, `category_name`, `dosage_form`, `strength`, `unit_id`, `unit`, `unit_precision`, `barcode`, `min_stock`, `stock_qty`, `availability` (`AVAILABLE`|`OUT_OF_STOCK`), `is_active`, `updated_at`.
 
 `stock_qty` adalah stok yang **boleh dikeluarkan**: batch aktif yang belum kedaluwarsa.
+
+### Persediaan
+
+- **Batch**: `id`, `medicine_id`, `medicine_name`, `unit`, `batch_no`, `expiry_date`, `days_to_expiry`, `received_qty`, `remaining_qty`, `status`, `source`, `purchase_invoice_no`, `supplier_name`. `status`: `ACTIVE`, `EXPIRED`, `QUARANTINED`, `DEPLETED`, `VOIDED`.
+- **Mutasi**: `movement_type`, `quantity_delta` (keluar bernilai negatif), `reference_type`, `reference_no`, `reversal_of_id`, `reason`, `actor_name`.
+- **Penyesuaian**: `adjustment_no`, `type` (`CORRECTION`|`OPENING_BALANCE`), `status` (`DRAFT`|`POSTED`|`CANCELLED`), `reason`, `items[]` berisi `system_qty`, `counted_qty`, `delta_qty`.
+- **Faktur pembelian**: `invoice_no`, `supplier_name`, `supplier_invoice_no`, `purchase_date`, `status` (`DRAFT`|`POSTED`|`VOIDED`), `subtotal_cost`, `discount_amount`, `grand_total_cost`, `version`, `items[]` berisi `medicine_name`, `unit`, `qty`, `unit_cost`, `line_discount`, `line_total`, `base_qty`, `batch_no`, `expiry_date`.
 
 ### Resep
 

@@ -43,3 +43,34 @@ export async function createMedicine(
   }
   return medicine;
 }
+
+export interface StockInput {
+  medicineId: string;
+  qty: number | string;
+  cost?: number;
+  expiry?: string | null;
+  batchNo?: string;
+}
+
+const invoiceItem = ({ medicineId, qty, cost = 1_000, expiry, batchNo }: StockInput) => ({
+  medicineId,
+  quantity: qty,
+  unitCost: cost,
+  expiryDate: expiry,
+  batchNo,
+});
+
+export const draftInvoice = async (session: Session, items: StockInput[], extra: Record<string, unknown> = {}) =>
+  ok(await session.post("/purchase-invoices", { purchaseDate: "2026-06-15", items: items.map(invoiceItem), ...extra }));
+
+/** Stok masuk lewat jalur yang sama dengan pengguna: faktur dibuat lalu diposting. */
+export async function receiveStock(session: Session, ...items: StockInput[]) {
+  const draft = await draftInvoice(session, items);
+  return ok(await session.submit(`/purchase-invoices/${draft.id}/post`));
+}
+
+export const stockOf = async (session: Session, medicineId: string): Promise<number> =>
+  ok(await session.get(`/medicines/${medicineId}`)).stock_qty;
+
+export const batchesOf = async (session: Session, medicineId: string): Promise<any[]> =>
+  ok(await session.get(`/inventory/batches?medicineId=${medicineId}&pageSize=100`));

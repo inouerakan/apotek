@@ -170,3 +170,19 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Tes | 74 lulus, 0 gagal (7 berkas): perhitungan eksak, tanggal WIB, konfigurasi, integritas DB, sesi, matriks permission semua role × semua endpoint |
 | Typecheck, lint | Bersih |
 | Bug yang ditemukan tes | Rotasi refresh token menyalin `id` sesi lama (diperbaiki); deteksi pemakaian ulang token terlalu luas (diperbaiki) |
+
+### Phase 3 — Data master dan harga: selesai
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Endpoint | 34: pasien 6, dokter 3, supplier 3, pengaturan apotek 4, obat/kategori/satuan 14, harga 4 |
+| Tes | 103 lulus, 0 gagal (9 berkas). Termasuk 12 pasien didaftarkan bersamaan tanpa No. RM ganda, dan pembuktian bahwa respons untuk dokter tidak memuat harga sama sekali |
+
+### Phase 4 — Pembelian dan persediaan: selesai
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Endpoint | 16: faktur pembelian 6, persediaan 10 |
+| Tes | 126 lulus, 0 gagal (11 berkas) |
+| Skenario kritis yang diuji | Draf tidak mengubah stok; kegagalan di baris kedua membatalkan seluruh faktur; posting ditekan 4 kali bersamaan → stok masuk sekali; dua hasil opname atas saldo yang sama → satu ditolak; batch kedaluwarsa keluar dari stok tepat pada pergantian hari WIB; ledger seimbang dengan batch setelah semua skenario, dan perubahan di luar ledger terdeteksi |
+| Alokasi FEFO | 2.000 kombinasi acak: tidak ada alokasi berlebih, tidak ada baris yang terpenuhi sebagian |
