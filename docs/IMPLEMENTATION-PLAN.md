@@ -1,0 +1,153 @@
+# Rencana Implementasi — Apotek Mandala Medika
+
+Sumber kebutuhan: [SDD-BACKEND.md](SDD-BACKEND.md). Keputusan dan asumsi: [DECISIONS.md](DECISIONS.md). Kontrak data: [DATA_CONTRACT.md](DATA_CONTRACT.md).
+
+Branch kerja: `feature/backend-pharmacy-system` (dari `main` @ `d882ed1`). Tidak ada push, merge, atau deploy production tanpa persetujuan owner.
+
+---
+
+## 1. Hasil audit repository (Phase 0)
+
+### 1.1 Yang sudah ada dan dipertahankan
+
+| Area | Kondisi | Keputusan |
+| :-- | :-- | :-- |
+| UI kit `src/components/ui/` | Lengkap (Button, Modal, Drawer, Card, Input, Stepper, DatePicker, Toast, dst.) | Dipakai ulang untuk semua layar baru |
+| Halaman Resep, Pasien, Obat, Histori, Ringkasan | Berfungsi penuh dengan data MOCK | Diadaptasi, bukan ditulis ulang |
+| `src/services/*` | Facade dengan driver `MOCK \| HTTP \| TAURI` | Dipertahankan; default menjadi `HTTP`, `MOCK` hanya untuk demo/dev |
+| `CopyPrescriptionDocument.jsx` | Template salinan resep (apograph) | Diadaptasi ke data server |
+| `src/utils/platform.js` | Tanggal WIB, ekspor CSV/XLSX, portal cetak | Diperluas (ukuran kertas, proteksi formula CSV) |
+| `src-tauri/` | Shell Tauri 2 bawaan template | Dikonfigurasi untuk Windows + Android |
+
+### 1.2 Celah yang ditemukan
+
+| # | Temuan | Ditangani di |
+| :-- | :-- | :-- |
+| 1 | Belum ada backend, tes, linter, maupun CI | Phase 1 |
+| 2 | Identitas apotek contoh (alamat, SIA, SIPA, apoteker) di `src/services/config.js` ikut tercetak di dokumen | Phase 3 dan 9 — server menjadi sumber; contoh hanya untuk MOCK |
+| 3 | Nama petugas berupa teks bebas dari client | Phase 2 dan 9 — diambil dari akun login |
+| 4 | Pasien dikenali lewat NIK (wajib) | Phase 3 dan 9 — No. RM menjadi identitas utama, NIK opsional |
+| 5 | Status resep `EXHAUSTED` tidak cocok dengan status SDD | Phase 5 dan 9 — UI memakai status SDD |
+| 6 | Salinan resep memakai `created_at` sebagai tanggal resep | Phase 5 — memakai `prescription_date` |
+| 7 | Pembelian hanya satu obat per submit, tanpa supplier/batch/kedaluwarsa | Phase 4 dan 9 |
+| 8 | Stok hanya satu angka; tidak ada batch, ledger, atau FEFO | Phase 4 |
+| 9 | Jumlah obat hanya bilangan bulat | Phase 9 — mengikuti presisi satuan |
+| 10 | Belum ada harga, POS, struk, maupun biaya konsultasi | Phase 3 dan 6 |
+| 11 | `apiClient.js` belum menangani token, 401/403/429, dan `Idempotency-Key` | Phase 9 |
+| 12 | Ekspor CSV belum terlindung dari formula injection | Phase 7 dan 9 |
+| 13 | Tauri: `csp: null`, command `greet` sisa template, belum ada penyimpanan rahasia dan proyek Android | Phase 9 |
+| 14 | Origin dev adalah port **1420**, bukan 5173 seperti contoh SDD | Phase 1 — allowlist CORS dari env |
+
+### 1.3 Baseline sebelum perubahan
+
+| Pemeriksaan | Hasil aktual (28 Des 2026) |
+| :-- | :-- |
+| `npm ci` | Sukses, 86 paket |
+| `npm run build` | Sukses, 1,09 s; bundel utama 515,79 kB (peringatan >500 kB sudah ada sejak awal) |
+| Tes/lint | Tidak ada di repository |
+
+### 1.4 Lingkungan pengembangan
+
+Node 24.13.0 LTS, npm 11.6.2, PostgreSQL 17.6 (binary portabel; Docker Compose juga disediakan), TypeScript 6.0.x. TypeScript 7 tidak dipakai karena `typescript-eslint` 8.77 mensyaratkan `<6.1.0`.
+
+---
+
+## 2. Arsitektur target
+
+```text
+React (web / Tauri Windows / Tauri Android)
+   └─ src/services/*  (facade, satu apiClient)
+        └─ HTTPS /api/v1
+             └─ Fastify modular monolith (server/)
+                  ├─ plugins: request-id, auth+RBAC, CORS, rate limit, error handler
+                  ├─ modules: routes → service → repository
+                  ├─ jobs: backup terjadwal, ekspor, pembersihan
+                  └─ PostgreSQL (satu-satunya sumber kebenaran)
+```
+
+Aturan struktur yang ditegakkan:
+
+- Semua route didaftarkan lewat satu helper yang **mewajibkan** deklarasi akses (`public`, `authenticated`, atau kode permission). Route tanpa deklarasi membuat server gagal start.
+- Service tidak mengenal objek Fastify. Repository tidak memutuskan permission.
+- Uang memakai `bigint` rupiah; jumlah memakai bilangan bulat per-seribu. Tidak ada `float` dalam perhitungan.
+- Ledger stok dan audit bersifat append-only, dijaga trigger database.
+
+---
+
+## 3. Peta perubahan per file
+
+### 3.1 Backend baru (`server/`)
+
+| Path | Isi | Phase |
+| :-- | :-- | :-- |
+| `package.json`, `tsconfig*.json`, `eslint.config.js`, `vitest.config.ts`, `drizzle.config.ts`, `.env.example` | Proyek dan alat bantu | 1 |
+| `src/app.ts`, `src/server.ts` | Perakitan aplikasi dan entrypoint | 1 |
+| `src/config/` | Validasi environment | 1 |
+| `src/db/schema/`, `src/db/migrations/`, `src/db/client.ts`, `src/db/seed*.ts`, `src/db/grants.ts` | Skema, migration, seed, hak akses role DB | 1 |
+| `src/common/` | Error, uang, jumlah, tanggal WIB, pagination, idempotency, transaksi, route helper | 1 |
+| `src/plugins/` | Auth, error handler, keamanan HTTP | 1–2 |
+| `src/scripts/` | `migrate`, `create-admin`, `backup`, `restore`, `restore-check` | 1, 8 |
+| `src/modules/auth`, `users`, `audit` | Login, sesi, user/role, audit | 2 |
+| `src/modules/patients`, `doctors`, `medicines`, `pricing`, `suppliers`, `pharmacy-settings` | Master data dan harga | 3 |
+| `src/modules/purchases`, `inventory` | Faktur, batch, ledger, FEFO, penyesuaian, rekonsiliasi | 4 |
+| `src/modules/prescriptions` | Resep, siklus bulanan, histori aturan pakai, data cetak | 5 |
+| `src/modules/sales`, `dispensing` | POS, penyerahan, void, biaya konsultasi, data struk/apograph | 6 |
+| `src/modules/reports`, `exports` | Dashboard, laporan, PDF/XLSX/CSV | 7 |
+| `src/modules/backups`, `src/jobs/` | Backup terenkripsi, retensi, Drive, jadwal | 8 |
+| `tests/` | Unit, integrasi (PostgreSQL asli), konkurensi, keamanan | 1–8 |
+
+### 3.2 Frontend (diubah)
+
+| File | Perubahan | Phase |
+| :-- | :-- | :-- |
+| `src/services/config.js` | Default `HTTP`; build production gagal bila `MOCK`; identitas contoh hanya untuk MOCK | 9 |
+| `src/services/apiClient.js` | Token, refresh tunggal bersama, penanganan 401/403/409/422/429/5xx, `Idempotency-Key`, status koneksi, cache baca | 9 |
+| `src/services/patientService.js`, `medicineService.js`, `prescriptionService.js`, `dispensingService.js`, `dashboardService.js`, `pharmacyProfileService.js` | Mengikuti endpoint dan nama field SDD | 9 |
+| `src/services/{auth,user,doctor,pricing,supplier,purchase,inventory,sales,report,export,backup}Service.js` | Baru | 9 |
+| `src/services/store.js`, `src/mocks/seedData.js` | Penyesuaian nama field agar MOCK tetap jalan | 9 |
+| `src/App.jsx`, `src/components/layout/AppShell.jsx` | Login guard, navigasi sesuai permission, banner offline | 9 |
+| `src/pages/Prescriptions.jsx` dan `components/prescriptions/*` | Tanggal resep, dokter, jadwal bulanan, saran aturan pakai, pembayaran saat penyerahan | 9 |
+| `src/pages/Patients.jsx`, `PatientFormModal.jsx` | No. RM utama, NIK opsional, arsip | 9 |
+| `src/pages/Medicines.jsx`, `MedicinePurchaseModal.jsx` | Master, harga, filter stok, batch; faktur multi-item | 9 |
+| `src/pages/History.jsx`, `Dashboard.jsx` | Transaksi dan KPI sesuai role | 9 |
+| `src/components/print/*` | Surat resep, struk 58/80 mm; salinan resep diadaptasi | 9 |
+| `src/pages/{Login,Pos,Purchases,Reports,Settings}.jsx` | Baru | 9 |
+| `src/utils/platform.js`, `src/index.css` | Cetak per ukuran kertas, proteksi formula CSV | 9 |
+
+### 3.3 Platform, deployment, dokumentasi
+
+| Path | Perubahan | Phase |
+| :-- | :-- | :-- |
+| `src-tauri/` | CSP, ukuran jendela, penyimpanan token di brankas OS, proyek Android | 9 |
+| `docker-compose.yml`, `.env.example`, `.gitignore`, `package.json` | Dev DB, orkestrasi skrip, pengecualian file rahasia | 1 |
+| `deploy/` | Compose production, Nginx, provisioning role DB | 10 |
+| `docs/API.md`, `DEPLOYMENT.md`, `BACKUP-RESTORE.md`, `UAT-CHECKLIST.md`, `OPERATIONS.md` | Baru | 7–10 |
+
+---
+
+## 4. Urutan kerja dan pintu keluar tiap fase
+
+| Phase | Selesai bila |
+| :-- | :-- |
+| 0 Audit | Dokumen ini, `DECISIONS.md`, dan `DATA_CONTRACT.md` di-commit |
+| 1 Fondasi | Server boot, health check lulus, migration dari database kosong, tes lulus |
+| 2 Auth/RBAC/audit | Tes matriks permission lulus; batasan dokter dan kasir terbukti |
+| 3 Master dan harga | Endpoint lengkap; field harga tersaring per permission |
+| 4 Pembelian dan stok | Tes integrasi dan balapan stok lulus |
+| 5 Resep | Tes isolasi dokter lulus |
+| 6 POS dan penyerahan | Tes konkurensi, idempotency, dan perhitungan lulus |
+| 7 Laporan/ekspor | Tes isi dan format ekspor lulus |
+| 8 Backup/restore | Restore drill ke database terpisah berhasil dan dicatat |
+| 9 Frontend dan platform | E2E lulus di browser; `.exe` dan `.apk` dibangun bila toolchain memungkinkan |
+| 10 Handoff | Dokumen deployment, UAT, operasi; daftar risiko dan konfirmasi owner |
+
+---
+
+## 5. Catatan hasil aktual per fase
+
+Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah sebenarnya.
+
+### Phase 0 — selesai
+
+- Audit seluruh frontend, dokumen, dan `src-tauri/` selesai; tidak ada kode fitur yang diubah.
+- Baseline build frontend: sukses (lihat 1.3).

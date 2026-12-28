@@ -13,7 +13,10 @@
 | `PRD.md` | Spesifikasi produk v2 terbaru: Indeks Resep per Pasien, Sisa Limit Obat, Validasi Dispensing Atomik, Histori + Timestamp (WIB), Void/Koreksi, dan alur kerja 2 kolom (Desktop) / Master-Detail (Mobile). |
 | `DESIGN.md` | Sistem desain (tetap mempertahankan palet Warm Gray + White + Charcoal + Terracotta dari v1) + aturan baru **Responsive Desktop/Tablet/Mobile**, Safe Area Insets, Bottom Navigation, dan Touch Targets. |
 | `COMPONENT_SPECS.md` | Spesifikasi komponen UI Kit (mempertahankan & menyempurnakan komponen di `src/components/ui/` agar ramah sentuhan mobile dan mendukung Bottom Sheet, Void modal, & Quota Progress). |
-| `DATA_CONTRACT.md` | Model data baru (`prescriptions`, `prescription_items`, `dispensing_logs`, `dispensing_log_items`), arsitektur `src/services/` **transport-agnostic** (`MOCK` / `HTTP REST` / `TAURI`) untuk sinkronisasi Desktop & Mobile, serta penanganan konflik (`409 Conflict`). |
+| `DATA_CONTRACT.md` | Kontrak data v3 antara frontend dan REST API: format respons, kode error, idempotency, dan field menurut izin. |
+| `SDD-BACKEND.md` | Kontrak implementasi backend, integrasi, keamanan, dan deployment. |
+| `IMPLEMENTATION-PLAN.md` | Hasil audit, peta perubahan per file, dan catatan hasil tes tiap fase. |
+| `DECISIONS.md` | Asumsi yang perlu dikonfirmasi owner dan keputusan teknis. |
 | `PROMPTS.md` | Kumpulan prompt **Refactor Bertahap (Tahap 1 s/d 5)** siap salin ke Antigravity agar AI melanjutkan codebase eksisting tanpa merusak desain yang sudah rapi. |
 | `references/01-layout-fullpage.png` | Referensi gaya layout & warna utama (Warm Gray canvas, pill nav, kartu rounded besar, aksen terracotta berarsir). |
 | `references/02-components-forms.png` | Referensi gaya komponen form (soft-filled pill input, chip, stepper, segmented control, tombol hitam/putih). |
