@@ -186,3 +186,12 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Tes | 126 lulus, 0 gagal (11 berkas) |
 | Skenario kritis yang diuji | Draf tidak mengubah stok; kegagalan di baris kedua membatalkan seluruh faktur; posting ditekan 4 kali bersamaan → stok masuk sekali; dua hasil opname atas saldo yang sama → satu ditolak; batch kedaluwarsa keluar dari stok tepat pada pergantian hari WIB; ledger seimbang dengan batch setelah semua skenario, dan perubahan di luar ledger terdeteksi |
 | Alokasi FEFO | 2.000 kombinasi acak: tidak ada alokasi berlebih, tidak ada baris yang terpenuhi sebagian |
+
+### Phase 5 — Resep dan jadwal bulanan: selesai (backend)
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Endpoint | 13: resep 11, riwayat resep pasien 1, saran aturan pakai 1 |
+| Tes | 156 lulus, 0 gagal (13 berkas) |
+| Skenario kritis yang diuji | Dokter lain mendapat 404 di setiap jalur (baca, cetak, ubah, batal, lanjutkan) walau tahu UUID-nya; kasir hanya melihat resep yang siap diserahkan dan tanpa catatan dokter; dua perubahan dari versi yang sama → satu ditolak; kedaluwarsa tepat pada pergantian hari WIB; usulan bulan berikutnya tidak membuat resep; 400 akhir periode berturut-turut menghasilkan periode lanjutan yang sah |
+| Belum | Tampilan dokter dikerjakan bersama integrasi frontend (Phase 9) |

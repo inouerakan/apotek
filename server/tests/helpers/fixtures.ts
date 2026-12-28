@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Reply, Session } from "./app.js";
+import type { Reply, Session, TestApp } from "./app.js";
 
 /** Semua data di sini fiktif dan dibuat ulang untuk setiap tes. */
 export const unique = (label: string) => `${label} ${randomBytes(3).toString("hex").toUpperCase()}`;
@@ -74,3 +74,13 @@ export const stockOf = async (session: Session, medicineId: string): Promise<num
 
 export const batchesOf = async (session: Session, medicineId: string): Promise<any[]> =>
   ok(await session.get(`/inventory/batches?medicineId=${medicineId}&pageSize=100`));
+
+/** Akun dokter yang sudah terhubung ke profil dokternya. */
+export async function linkedDoctor(t: TestApp, admin: Session) {
+  const session = await t.as("DOCTOR");
+  const profile = await createDoctor(admin, { userId: session.userId });
+  return { session, id: profile.id as string, name: profile.name as string };
+}
+
+export const createPrescription = async (session: Session, input: Record<string, unknown>) =>
+  ok(await session.post("/prescriptions", input));

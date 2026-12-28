@@ -60,6 +60,10 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | B21 | Faktur yang sudah diposting hanya bisa di-void selama seluruh stoknya masih utuh. Setelah ada yang keluar, koreksi lewat penyesuaian stok. | SDD §10.6. |
 | B22 | Faktur dengan obat yang sudah kedaluwarsa tidak bisa diposting. Stok awal dan hasil opname boleh memuat barang kedaluwarsa agar bisa dicatat lalu dimusnahkan. | — |
 | B23 | Pembuatan dan pengesahan penyesuaian stok memakai izin yang sama (`inventory.adjust`); pembuat dan pengesah dicatat terpisah. | Bila perlu persetujuan dua orang, tambahkan aturan pembuat ≠ pengesah. |
+| B24 | Satu periode bulanan maksimal 31 hari, kedua tanggal ikut dihitung. Usulan periode lanjutan dimulai sehari setelah periode sebelumnya berakhir. | SDD §7.1. |
+| B25 | Obat yang ditulis manual tetap tampil dengan tulisan dokter setelah dihubungkan ke master. Bila satuannya berbeda, petugas wajib mengisi ulang jumlah dalam satuan stok; sistem tidak menebak isi kemasan. | SDD §20.5. |
+| B26 | Resep yang obatnya sudah pernah diserahkan hanya bisa diubah dengan alasan. Pasien tidak bisa diganti lagi. | Isi sebelum dan sesudah tersimpan di audit. |
+| B27 | Tanggal resep boleh mundur tanpa batas, tetapi tidak boleh di masa depan. | — |
 
 ---
 
