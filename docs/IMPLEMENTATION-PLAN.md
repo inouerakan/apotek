@@ -151,3 +151,22 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 
 - Audit seluruh frontend, dokumen, dan `src-tauri/` selesai; tidak ada kode fitur yang diubah.
 - Baseline build frontend: sukses (lihat 1.3).
+
+### Phase 1 — Fondasi backend: selesai
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Migration | `0000_extensions`, `0001_init` (36 tabel), `0002_integrity` (larangan harga tumpang tindih, trigger append-only). Dijalankan dari database kosong dan diulang tanpa perubahan |
+| Endpoint | `GET /health/live`, `GET /health/ready` |
+| Boot | Hasil `npm run build` dijalankan dengan `NODE_ENV=production`; `/health/ready` menjawab 200. Konfigurasi tidak aman (origin HTTP, secret contoh) membuat server menolak start |
+| Admin pertama | `npm run admin:create` diuji pada database pengembangan |
+| CI | `.github/workflows/ci.yml` ditulis, **belum pernah berjalan** karena branch belum di-push |
+
+### Phase 2 — Auth, pengguna, role, audit: selesai
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Endpoint | 6 auth, 9 pengguna/role/permission, 1 audit |
+| Tes | 74 lulus, 0 gagal (7 berkas): perhitungan eksak, tanggal WIB, konfigurasi, integritas DB, sesi, matriks permission semua role × semua endpoint |
+| Typecheck, lint | Bersih |
+| Bug yang ditemukan tes | Rotasi refresh token menyalin `id` sesi lama (diperbaiki); deteksi pemakaian ulang token terlalu luas (diperbaiki) |

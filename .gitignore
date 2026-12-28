@@ -22,3 +22,30 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Rahasia dan data lokal — jangan pernah di-commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+keystore.properties
+service-account*.json
+google-credentials*.json
+*.agekey
+age-identity*.txt
+
+# Backup, export, dan database
+/server/var/
+*.dump
+*.dump.age
+*.sql.gz
+
+# Hasil build dan tes
+/server/dist/
+coverage/
+/e2e/.artifacts/
+/test-results/
+/playwright-report/
