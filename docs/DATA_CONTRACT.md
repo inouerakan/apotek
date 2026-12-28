@@ -145,6 +145,15 @@ kembalian    = uang diterima − grand_total      (hanya dari pembayaran CASH)
 
 Client hanya mengirim obat, jumlah, diskon yang diminta, dan pembayaran. Harga dan total dihitung server.
 
+`expectedTotal` (opsional) adalah total yang tampil di layar. Bila berbeda dari hitungan server, transaksi ditolak dengan `CONFLICT` agar petugas memeriksa ulang.
+
+**Pratinjau** (`POST /sales/quote`, `POST /prescriptions/:id/dispense-quote`) memberi total yang sama dengan checkout, `can_checkout`, dan `issue` per baris: `INSUFFICIENT_STOCK`, `BATCH_EXPIRED`, `PRICE_NOT_SET`, `INACTIVE`.
+
+### Penyerahan dan dokumen
+
+- `POST /prescriptions/:id/dispense` menjawab `sale`, `dispensing_event_id`, `event_no`, dan `prescription` (`status`, `version`, sisa per item).
+- **Struk** (`/sales/:id/receipt-data`), **salinan resep** (`/dispensing-events/:id/apograph-data`), dan **surat resep** (`/prescriptions/:id/print-data`) menyertakan `pharmacy`, `previous_prints`, dan `printed_at`. Setelah mencetak, client memanggil `POST /document-prints` dengan `documentType` `RECEIPT`, `APOGRAPH`, atau `PRESCRIPTION`.
+
 ---
 
 ## 4. Contoh request

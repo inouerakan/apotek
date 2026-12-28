@@ -195,3 +195,16 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Tes | 156 lulus, 0 gagal (13 berkas) |
 | Skenario kritis yang diuji | Dokter lain mendapat 404 di setiap jalur (baca, cetak, ubah, batal, lanjutkan) walau tahu UUID-nya; kasir hanya melihat resep yang siap diserahkan dan tanpa catatan dokter; dua perubahan dari versi yang sama → satu ditolak; kedaluwarsa tepat pada pergantian hari WIB; usulan bulan berikutnya tidak membuat resep; 400 akhir periode berturut-turut menghasilkan periode lanjutan yang sah |
 | Belum | Tampilan dokter dikerjakan bersama integrasi frontend (Phase 9) |
+
+### Phase 6 — Kasir, penyerahan, void, dokumen: selesai (backend)
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Endpoint | 11: penjualan 6, penyerahan 4, pencatatan cetak 1 |
+| Tes | 205 lulus, 0 gagal (16 berkas), dijalankan dua kali. Pada putaran pertama dua tes gagal karena cacat di tesnya sendiri (urutan log saat jam tes diputar mundur; hasil balapan yang punya dua urutan sah) dan sudah diperbaiki |
+| Balapan stok (SDD §16.4) | 2 kasir × 5 unit terakhir → tepat 1 berhasil. 25 perangkat berebut 10 unit → tepat 10 berhasil, tidak ada batch negatif |
+| Balapan resep (SDD §16.4) | 2 petugas × 5 sisa terakhir → tepat 1 berhasil, status `COMPLETED`, 1 penyerahan |
+| Kirim ulang (SDD §16.4) | Kunci sama dikirim 5 kali → 1 transaksi, 1 set mutasi, jawaban identik; isi berbeda atau pengguna lain → `IDEMPOTENCY_CONFLICT` |
+| Rollback | Kegagalan buatan setelah struk, baris, dan pembayaran ditulis → tidak ada baris tersisa, dan percobaan ulang dengan kunci yang sama berhasil |
+| Void | Stok kembali ke batch asal; kuota, status, dan biaya konsultasi resep pulih; void ganda ditolak; void dan penyerahan bersamaan tidak macet |
+| Invarian akhir | Ledger = sisa batch; kuota resep = jumlah penyerahan sah, setelah semua skenario |

@@ -17,6 +17,7 @@ const UNIQUE_VIOLATIONS: Record<string, [ErrorCode, string]> = {
   medicine_unit_conversions_active_uq: ["CONFLICT", "Konversi untuk satuan ini sudah ada."],
   medicine_prices_current_uq: ["CONFLICT", "Harga baru saja diubah dari perangkat lain. Muat ulang lalu coba lagi."],
   purchase_invoices_supplier_no_uq: ["DUPLICATE_INVOICE", "Nomor faktur supplier ini sudah tercatat."],
+  sales_idempotency_key_unique: ["IDEMPOTENCY_CONFLICT", "Kunci transaksi ini sudah pernah dipakai."],
   sale_voids_sale_id_unique: ["ALREADY_VOIDED", "Transaksi ini sudah di-void."],
   stock_movements_reversal_of_id_unique: ["ALREADY_VOIDED", "Mutasi stok ini sudah dibalik."],
 };

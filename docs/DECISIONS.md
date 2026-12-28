@@ -64,6 +64,11 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | B25 | Obat yang ditulis manual tetap tampil dengan tulisan dokter setelah dihubungkan ke master. Bila satuannya berbeda, petugas wajib mengisi ulang jumlah dalam satuan stok; sistem tidak menebak isi kemasan. | SDD §20.5. |
 | B26 | Resep yang obatnya sudah pernah diserahkan hanya bisa diubah dengan alasan. Pasien tidak bisa diganti lagi. | Isi sebelum dan sesudah tersimpan di audit. |
 | B27 | Tanggal resep boleh mundur tanpa batas, tetapi tidak boleh di masa depan. | — |
+| B28 | Pembayaran non-tunai tidak boleh melebihi total; kembalian hanya dari uang tunai. Satu transaksi boleh memakai beberapa metode. | SDD §6.4. |
+| B29 | Diskon transaksi hanya memotong nilai obat, tidak memotong biaya konsultasi. | — |
+| B30 | Void boleh dilakukan kapan saja oleh yang berhak, tanpa batas hari. | Bila perlu batas (mis. hari yang sama), tentukan lamanya. |
+| B31 | Sistem **tidak** memblokir penjualan bebas obat keras. Golongan obat dapat dicatat lewat kategori, tetapi belum menjadi aturan. | Aturan golongan obat adalah keputusan apoteker; tidak dikarang di sini. |
+| B32 | Penyerahan resep dan pembelian obat bebas dicatat sebagai dua transaksi. `MIXED` disiapkan di database tetapi belum dipakai. | — |
 
 ---
 
@@ -87,6 +92,7 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | T14 | Tes memakai PostgreSQL asli dan role aplikasi non-superuser yang sama dengan production. | Membuktikan locking dan hak akses database sekaligus. |
 | T15 | Backup dienkripsi format `age` ke public key; private key tidak pernah ada di server. | Server yang bocor tidak bisa membuka backup. |
 | T16 | Cache baca offline hanya di memori aplikasi, tidak ditulis ke disk. | Data pasien tidak tertinggal di perangkat bersama. |
+| T17 | Petugas dapat mengirim `expectedTotal`, yaitu total yang tampil di layar. Bila hitungan server berbeda, transaksi ditolak. | Nilai ini hanya pembanding, bukan dasar perhitungan; mencegah uang diminta dengan harga lama. |
 
 ---
 
@@ -104,4 +110,6 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 10. Persetujuan apoteker penanggung jawab atas template surat resep, salinan resep, dan struk.
 11. Masa simpan data dan arsip backup (A12).
 12. Apakah penyesuaian stok perlu disahkan orang kedua (B23).
-13. VPS, domain, sertifikat HTTPS, akun Google Drive untuk backup, serta penyimpanan private key backup dan kunci penandatanganan APK.
+13. Batas waktu void, bila ada (B30).
+14. Aturan penjualan obat keras tanpa resep (B31).
+15. VPS, domain, sertifikat HTTPS, akun Google Drive untuk backup, serta penyimpanan private key backup dan kunci penandatanganan APK.

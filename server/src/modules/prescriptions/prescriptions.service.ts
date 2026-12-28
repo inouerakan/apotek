@@ -547,5 +547,5 @@ export async function applyDispensed(
   // Resep yang sudah diarsipkan tidak terbuka kembali hanya karena penyerahannya dibatalkan.
   const status = prescription.status === "ARCHIVED" ? "ARCHIVED" : progressOf(items);
   await save(ctx, tx, prescription, { ...changes, status });
-  return items;
+  return { items, status, version: prescription.version + 1 };
 }

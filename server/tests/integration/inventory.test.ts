@@ -269,7 +269,7 @@ describe("penyesuaian stok", () => {
       reason: "Dua tablet rusak",
       reference_no: draft.adjustment_no,
     });
-    const [log] = ok(await admin.get("/audit-logs?action=inventory.adjustment.post&pageSize=1"));
+    const [log] = ok(await admin.get(`/audit-logs?action=inventory.adjustment.post&entityId=${draft.id}`));
     expect(log).toMatchObject({ entity_id: draft.id, reason: "Dua tablet rusak" });
   });
 
@@ -349,7 +349,7 @@ describe("batch dan rekonsiliasi", () => {
     expect(await stockOf(pharmacist, medicine.id)).toBe(0);
     ok(await pharmacist.patch(path, { status: "ACTIVE", batchNo: "BARU", expiryDate: "2026-10-10", reason: "Hasil cek ulang" }));
     expect(await stockOf(pharmacist, medicine.id)).toBe(10);
-    const [log] = ok(await admin.get("/audit-logs?action=inventory.batch.update&pageSize=1"));
+    const [log] = ok(await admin.get(`/audit-logs?action=inventory.batch.update&entityId=${batch.id}`));
     expect(log).toMatchObject({ reason: "Hasil cek ulang", before: { batch_no: "LAMA" }, after: { batch_no: "BARU" } });
   });
 

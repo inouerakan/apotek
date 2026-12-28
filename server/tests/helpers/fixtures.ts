@@ -84,3 +84,26 @@ export async function linkedDoctor(t: TestApp, admin: Session) {
 
 export const createPrescription = async (session: Session, input: Record<string, unknown>) =>
   ok(await session.post("/prescriptions", input));
+
+export interface CartLine {
+  medicineId: string;
+  quantity: number | string;
+  discountAmount?: number;
+}
+
+/** Penjualan retail tunai; uang diterima dilebihkan supaya selalu cukup kecuali tes menentukannya sendiri. */
+export const cashSale = (items: CartLine[], extra: Record<string, unknown> = {}) => ({
+  items,
+  payments: [{ method: "CASH", amount: 10_000_000 }],
+  ...extra,
+});
+
+export const sell = async (session: Session, items: CartLine[], extra?: Record<string, unknown>) =>
+  ok(await session.submit("/sales", cashSale(items, extra)));
+
+/** Obat siap jual: sudah berharga dan berstok. */
+export async function stockedMedicine(session: Session, qty: number, options: Parameters<typeof createMedicine>[1] = {}) {
+  const medicine = await createMedicine(session, { cost: 1_000, price: 1_500, ...options });
+  await receiveStock(session, { medicineId: medicine.id, qty, cost: options.cost ?? 1_000 });
+  return medicine;
+}
