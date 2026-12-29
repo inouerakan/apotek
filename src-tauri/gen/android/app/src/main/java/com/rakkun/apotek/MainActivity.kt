@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
@@ -17,13 +18,22 @@ import kotlin.math.roundToInt
 
 private var processUsed = false
 
+/**
+ * Satu detik setelah aplikasi digeser dari daftar, Android menghentikan semua prosesnya, termasuk proses baru yang belum
+ * selesai dimulai, dan yang itu tidak dibukanya lagi. Proses lama ditahan melewati detik itu supaya penggantinya selamat.
+ */
+private fun endProcess() {
+  SystemClock.sleep(1_200)
+  Process.killProcess(Process.myPid())
+}
+
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Dibuka lagi sebelum jendela lamanya selesai ditutup: pindah ke proses baru sekarang juga. Halaman yang sempat
-    // berjalan di proses lama bisa menukar token sesi lalu mati sebelum menyimpannya, dan pengguna harus masuk lagi.
-    if (processUsed && savedInstanceState == null) Process.killProcess(Process.myPid())
+    // Dibuka lagi sebelum jendela lamanya selesai ditutup: pindah ke proses baru tanpa memuat halaman. Halaman yang
+    // sempat berjalan di proses lama bisa menukar token sesi lalu mati sebelum menyimpannya, dan pengguna harus masuk lagi.
+    if (processUsed && savedInstanceState == null) endProcess()
     processUsed = true
 
     // Kembali di halaman pertama menyembunyikan aplikasi, supaya isian yang belum disimpan masih ada saat dibuka lagi.
@@ -61,14 +71,14 @@ class MainActivity : TauriActivity() {
   }
 
   /**
-   * Jendela ditutup, misalnya digeser dari daftar aplikasi: prosesnya diakhiri seketika. Tauri mengakhirinya selagi
-   * utas lain masih berjalan, jadi ia crash beberapa detik kemudian dan menutup aplikasi yang sudah dibuka lagi.
+   * Jendela ditutup, misalnya digeser dari daftar aplikasi: prosesnya diakhiri di sini. Tauri mengakhirinya selagi utas
+   * lain masih berjalan, jadi ia crash beberapa detik kemudian dan menutup aplikasi yang sudah dibuka lagi.
    *
    * Jendela dibuat ulang: halaman lama tetap berjalan sementara jawaban brankas untuknya dikirim ke halaman baru.
    * Kunci penukaran token yang sedang dipegangnya lalu tidak pernah lepas, dan halaman baru ikut macet.
    */
   override fun onDestroy() {
-    if (!isChangingConfigurations) Process.killProcess(Process.myPid())
+    if (!isChangingConfigurations) endProcess()
     super.onDestroy()
     page?.destroy()
   }
