@@ -45,7 +45,8 @@ export async function connectWebView(port, prepare = () => undefined) {
   let page;
   await expect(async () => {
     prepare();
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+    // Tanpa noDefaults, Playwright mengirim perintah yang belum dikenal WebView lama, misalnya versi 113 di Android 14.
+    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { noDefaults: true });
     page = browser.contexts()[0].pages()[0];
     if (!page) await browser.close();
     expect(page).toBeTruthy();

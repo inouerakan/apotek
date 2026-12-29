@@ -166,7 +166,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
     });
 
     await test.step("struk disimpan sebagai PDF lewat dialog simpan Android", async () => {
-      const find = () => adb("shell", `find /sdcard -name 'struk-${receiptNo}*' 2>/dev/null || true`);
+      const find = () => adb("shell", `find /sdcard/ -name 'struk-${receiptNo}*' 2>/dev/null || true`);
       await dialog(page).getByRole("button", { name: "PDF", exact: true }).click();
       await tapInAndroid("android:id/button1", "simpan-pdf");
       await expect.poll(find, { timeout: 30_000 }).toMatch(new RegExp(`/struk-${receiptNo}\\.pdf$`));
@@ -187,6 +187,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await expect(page.getByText(`Server: ${HOST}`)).toBeVisible();
     });
   } finally {
+    screenshot("akhir");
     airplaneMode("disable");
     adb("shell", "am", "force-stop", PACKAGE);
     await closed;
