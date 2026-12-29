@@ -148,6 +148,6 @@ export async function restoreArchive(
   await log.run("Konsistensi data", async () => {
     const wrong = Object.entries(facts.violations).filter(([, count]) => count > 0);
     if (wrong.length > 0) throw new Error(wrong.map(([name, count]) => `${name}: ${count}`).join("; "));
-    return "Stok = ledger, kuota resep = penyerahan, subtotal = baris struk";
+    return "Stok = ledger, kuota resep = penyerahan, subtotal = baris struk, penerimaan surat pesanan = faktur";
   });
 }

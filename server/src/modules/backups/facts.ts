@@ -32,14 +32,17 @@ const VIOLATIONS = `
       where i.quantity_dispensed <> coalesce(d.qty, 0))::int as prescriptions_off_dispensing,
     (select count(*) from sales s
       left join (select sale_id, sum(line_total) as total from sale_items group by sale_id) i on i.sale_id = s.id
-      where s.subtotal <> coalesce(i.total, 0))::int as sales_off_items,
-    (select count(*) from purchase_order_items o
-      left join (
-        select i.purchase_order_item_id, sum(i.base_qty) as qty
-        from purchase_invoice_items i join purchase_invoices p on p.id = i.purchase_invoice_id
-        where p.status = 'POSTED' group by i.purchase_order_item_id
-      ) r on r.purchase_order_item_id = o.id
-      where o.received_base_qty <> coalesce(r.qty, 0))::int as orders_off_receipts
+      where s.subtotal <> coalesce(i.total, 0))::int as sales_off_items
+`;
+
+const ORDER_VIOLATIONS = `
+  select count(*)::int as orders_off_receipts from purchase_order_items o
+    left join (
+      select i.purchase_order_item_id, sum(i.base_qty) as qty
+      from purchase_invoice_items i join purchase_invoices p on p.id = i.purchase_invoice_id
+      where p.status = 'POSTED' group by i.purchase_order_item_id
+    ) r on r.purchase_order_item_id = o.id
+    where o.received_base_qty <> coalesce(r.qty, 0)
 `;
 
 export async function databaseFacts(client: pg.ClientBase): Promise<DatabaseFacts> {
@@ -65,5 +68,8 @@ export async function databaseFacts(client: pg.ClientBase): Promise<DatabaseFact
 
 export async function countViolations(client: Pick<pg.ClientBase, "query">): Promise<Record<string, number>> {
   const result = await client.query<Record<string, number>>(VIOLATIONS);
-  return result.rows[0]!;
+  // Backup dari sebelum migration 0004 diperiksa apa adanya, sebelum dinaikkan ke versi ini: tabelnya belum ada.
+  const orders = await client.query("select 1 where to_regclass('public.purchase_order_items') is not null");
+  if (orders.rowCount === 0) return result.rows[0]!;
+  return { ...result.rows[0]!, ...(await client.query<Record<string, number>>(ORDER_VIOLATIONS)).rows[0]! };
 }

@@ -38,7 +38,7 @@ export function alertsFor(health: Health): Alert[] {
   const hoursSince = (date: Date | null) => (date ? (health.now.getTime() - date.getTime()) / HOUR : Infinity);
 
   if (health.violations > 0) {
-    add("critical", "DATA_MISMATCH", "Stok, kuota resep, atau subtotal tidak cocok dengan catatan transaksinya. Hentikan penyesuaian stok dan hubungi pengelola sistem.");
+    add("critical", "DATA_MISMATCH", "Stok, kuota resep, subtotal, atau penerimaan surat pesanan tidak cocok dengan catatan transaksinya. Hentikan penyesuaian stok dan hubungi pengelola sistem.");
   }
   if (!health.backupConfigured) add("critical", "BACKUP_NOT_CONFIGURED", "Backup belum dikonfigurasi di server.");
   else if (hoursSince(health.lastSuccessAt) > STALE_BACKUP_HOURS) {

@@ -51,7 +51,7 @@ function SystemStatus({ status }) {
             items={[
               ["Backup terakhir", <Mono key="backup">{backup.last_success_at ? formatTimestampWIB(backup.last_success_at) : "Belum ada"}</Mono>],
               ["Uji restore terakhir", <Mono key="drill">{backup.last_restore_drill_at ? formatTimestampWIB(backup.last_restore_drill_at) : "Belum ada"}</Mono>],
-              ["Kecocokan data", mismatches === 0 ? "Stok, resep, dan penjualan cocok" : `${formatNumber(mismatches)} data tidak cocok`],
+              ["Kecocokan data", mismatches === 0 ? "Stok, resep, penjualan, dan surat pesanan cocok" : `${formatNumber(mismatches)} data tidak cocok`],
               ["Ukuran database", <Mono key="size">{formatBytes(database.size_bytes)}</Mono>],
               ["Koneksi database", <Mono key="connections">{`${database.connections} dari ${database.max_connections}`}</Mono>],
               ["Disk", <Mono key="disk">{`${disk.used_percent}%, sisa ${formatBytes(disk.free_bytes)}`}</Mono>],

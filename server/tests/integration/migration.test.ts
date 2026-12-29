@@ -2,12 +2,18 @@ import { randomBytes } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { generateX25519Identity, identityToRecipient } from "age-encryption";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, expect, inject, it } from "vitest";
+import { loadConfig } from "../../src/config/env.js";
 import { migrateDatabase, MIGRATIONS_FOLDER, roleOf } from "../../src/db/migrate.js";
 import { provisionDatabase } from "../../src/db/provision.js";
+import * as schema from "../../src/db/schema/index.js";
+import { backupDeps, runBackup } from "../../src/modules/backups/backups.service.js";
+import { restoreDrill } from "../../src/modules/backups/drill.js";
+import { pgBinDir } from "../helpers/backup.js";
 import { urlFor } from "../helpers/global-setup.js";
 
 const name = `apotek_test_upgrade_${randomBytes(4).toString("hex")}`;
@@ -20,6 +26,8 @@ beforeAll(async () => {
   await provisionDatabase({ adminUrl: inject("adminUrl"), ownerUrl: url("owner"), appUrl: url("app"), backupUrl: url("backup") });
   db = new pg.Client({ connectionString: url("owner") });
   await db.connect();
+  await migrate(drizzle({ client: db }), { migrationsFolder: previousVersion() });
+  await insertOldData();
 });
 afterAll(async () => {
   await db.end();
@@ -40,10 +48,7 @@ function previousVersion(): string {
   return folder;
 }
 
-it("naik dari versi skema sebelumnya tanpa mengubah data yang sudah ada", async () => {
-  await migrate(drizzle({ client: db }), { migrationsFolder: previousVersion() });
-  const applied = async () => Number((await db.query("select count(*) as n from drizzle.__drizzle_migrations")).rows[0].n);
-  const before = await applied();
+async function insertOldData() {
   await db.query(`
     insert into patients (medical_record_no, name) values ('RM-000001', 'Pasien Uji Lama');
     insert into units (code, name) values ('UJI', 'Satuan Uji');
@@ -64,6 +69,40 @@ it("naik dari versi skema sebelumnya tanpa mengubah data yang sudah ada", async 
       select b.medicine_id, b.id, 'PURCHASE_IN', 5, 1000, 'PURCHASE_INVOICE', p.id, b.purchase_invoice_item_id, p.created_by
       from inventory_batches b, purchase_invoices p;
   `);
+}
+
+// `deploy/rilis.sh` membuat backup tepat sebelum migration, jadi berkas itulah yang dipulihkan bila rilisnya bermasalah.
+it("backup dari versi skema sebelumnya tetap bisa dipulihkan oleh versi ini", async () => {
+  const identity = await generateX25519Identity();
+  const config = loadConfig({
+    NODE_ENV: "test",
+    LOG_LEVEL: "silent",
+    DATABASE_URL: url("app"),
+    BACKUP_DATABASE_URL: url("owner"),
+    ACCESS_TOKEN_SECRET: randomBytes(32).toString("hex"),
+    REFRESH_TOKEN_SECRET: randomBytes(32).toString("hex"),
+    BACKUP_DIR: join(folder, "backup"),
+    BACKUP_ENCRYPTION_RECIPIENT: await identityToRecipient(identity),
+    ...(pgBinDir ? { PG_BIN_DIR: pgBinDir } : {}),
+  });
+  const onError = (message: string, error: unknown) => {
+    throw new Error(message, { cause: error });
+  };
+  const deps = backupDeps({ db: drizzle({ client: db, schema }), config, clock: () => new Date(), onError });
+  const run = await runBackup(deps, "MANUAL", null);
+  const report = await restoreDrill({
+    archivePath: join(config.BACKUP_DIR, run.fileKey!),
+    identities: [identity],
+    adminUrl: inject("adminUrl"),
+    pgBinDir,
+  });
+  expect(report.steps.filter((step) => !step.ok)).toEqual([]);
+  expect(report.ok).toBe(true);
+});
+
+it("naik dari versi skema sebelumnya tanpa mengubah data yang sudah ada", async () => {
+  const applied = async () => Number((await db.query("select count(*) as n from drizzle.__drizzle_migrations")).rows[0].n);
+  const before = await applied();
   const TABLES = ["patients", "medicines", "medicine_prices", "pharmacy_settings", "purchase_invoices", "purchase_invoice_items",
     "inventory_batches", "stock_movements"];
   const read = async () => {
