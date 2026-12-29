@@ -1,7 +1,6 @@
 import process from "node:process";
-import { expect, test } from "@playwright/test";
 import { API_ORIGIN } from "./settings.js";
-import { adb, dialog, launchAndroid, sellInApp, visible } from "./support.js";
+import { adb, androidFiles, dialog, expect, launchAndroid, orderInApp, screenshot, sellInApp, test, visible } from "./support.js";
 
 /**
  * Menguji APK debug di emulator atau ponsel yang tersambung lewat adb (langkahnya di README.md). Isi
@@ -19,9 +18,9 @@ function connectNetwork(connected) {
   adb("shell", "cmd", "connectivity", "airplane-mode", connected ? "disable" : "enable");
 }
 
-test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah dibuka ulang, lalu keluar", async () => {
+test("aplikasi Android: masuk, berjualan, jaringan putus, dibuka ulang, keluar, lalu surat pesanan dengan lampirannya", async ({ api }) => {
   test.skip(!APK, "ANDROID_APP belum diisi.");
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   adb("install", "-r", APK);
   adb("shell", "pm", "clear", PACKAGE);
   connectNetwork(true);
@@ -55,6 +54,8 @@ test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah di
     await expect(page.getByLabel("Username")).toBeVisible();
     ({ page, closed } = await launchAndroid(PACKAGE));
     await expect(page.getByLabel("Username")).toBeVisible();
+
+    await orderInApp(page, api, androidFiles).catch((error) => { screenshot("gagal"); throw error; }); // DIAGNOSTIK
   } finally {
     connectNetwork(true);
     adb("shell", "am", "force-stop", PACKAGE);

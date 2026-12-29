@@ -1,0 +1,167 @@
+# APK untuk UAT di ponsel fisik (docs/UAT-ANDROID.md). Alamat server diisi di aplikasi, jadi APK ini tidak memuat alamat,
+# kata sandi, atau data apa pun.
+name: Gladi UAT
+on:
+  workflow_dispatch:
+  push:
+    tags: ["uat-android-*"]
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Alur UAT di emulator, dengan API dan PostgreSQL sungguhan. Tes ponsel fisik tetap dilakukan pemilik.
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 17 (API 37) meminta izin jaringan lokal. Android 14 mewakili ponsel lama, dengan WebView 113.
+        api: ["37.0", "34"]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      UAT_APP: mandala-medika-uat.apk
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v7
+        with:
+          name: mandala-medika-uat
+          path: .
+          run-id: 52610790255
+          github-token: ${{ github.token }}
+      - run: bash e2e/emulator.sh
+        env:
+          ANDROID_API: ${{ matrix.api }}
+      - run: npx playwright test uat
+      # Ponsel memakai pustaka ARM64; emulator bisa menjalankannya lewat penerjemah.
+      - run: npx playwright test uat --output e2e/.artifacts/results-arm64
+        if: ${{ !cancelled() }}
+        env:
+          UAT_ABI: arm64-v8a
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: hasil-uji-api-${{ matrix.api }}
+          path: e2e/.artifacts/results*
+          include-hidden-files: true
+          retention-days: 30
+
+  # Installer Windows sungguhan (MSVC): dibangun, dipasang, lalu aplikasinya dites.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        pengisi: [lama, baru]
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - uses: actions/download-artifact@v7
+        with:
+          name: installer
+          path: src-tauri/target/release/bundle/nsis
+          run-id: 52613455188
+          github-token: ${{ github.token }}
+      - name: Pasang dari installer
+        run: |
+          Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) -ArgumentList '/S' -Wait
+          "DESKTOP_APP=$(Get-Item "$env:LOCALAPPDATA/Mandala Medika/apotek.exe")" >> $env:GITHUB_ENV
+      - name: Nyalakan PostgreSQL bawaan runner
+        run: |
+          & "$env:PGBIN/initdb" -D "$env:RUNNER_TEMP/pg" -U postgres -A trust --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+          & "$env:PGBIN/pg_ctl" -D "$env:RUNNER_TEMP/pg" -l "$env:RUNNER_TEMP/pg.log" -o "-p 55432" -w start
+      # Runner bekerja sebagai administrator. Di sana WebView2 mengabaikan WEBVIEW2_* dan hanya menuruti kebijakan HKLM.
+      - name: Buka port debug WebView2
+        run: |
+          $kunci = New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-ItemProperty -Path $kunci.PSPath -Name apotek.exe -Value '--remote-debugging-port=9333'
+      - if: matrix.pengisi == 'lama'
+        run: git fetch --depth 1 origin refs/tags/uat-android-29; git checkout FETCH_HEAD -- e2e/fill-dialog.ps1; git diff --cached --stat
+      - run: npx playwright test desktop
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: hasil-windows-${{ matrix.pengisi }}
+          path: e2e/.artifacts/results
+          include-hidden-files: true
+          retention-days: 7
+
+  # APK debug di emulator Android 17.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - uses: actions/download-artifact@v7
+        with:
+          name: apk-debug
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug
+          run-id: 52613455188
+          github-token: ${{ github.token }}
+      - run: bash e2e/emulator.sh
+      - run: npx playwright test android
+        env:
+          ANDROID_APP: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: hasil-android
+          path: e2e/.artifacts/results
+          include-hidden-files: true
+          retention-days: 7
