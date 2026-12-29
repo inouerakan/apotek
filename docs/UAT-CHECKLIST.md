@@ -4,7 +4,7 @@ Diisi pemilik apotek, apoteker, dokter, dan kasir di server **staging** sebelum 
 
 **Cara mengisi:** jalankan langkahnya, bandingkan dengan kolom hasil, lalu tulis **L** (lulus) atau **G** (gagal) beserta catatan singkat. Butir bertanda **★** wajib lulus sebelum aplikasi dipakai dengan data asli.
 
-Belum punya server staging? Sebagian besar langkahnya bisa dicoba lebih dulu di ponsel dengan server di laptop, lihat [UAT-ANDROID.md](UAT-ANDROID.md).
+Belum punya server staging? Sebagian besar langkahnya bisa dicoba lebih dulu di ponsel dengan server di laptop, lihat [UAT-ANDROID.md](UAT-ANDROID.md). Cara memakai setiap halaman ada di [PANDUAN-PENGGUNA.md](PANDUAN-PENGGUNA.md).
 
 ## Persiapan
 
@@ -115,7 +115,7 @@ Panduan pakainya ada di [PROCUREMENT-01.md](PROCUREMENT-01.md) bagian 1. Data co
 | 8.7 ★ | Catat sisanya sebagai kiriman kedua | Surat menjadi Diterima lengkap. Stok hanya bertambah sebanyak kiriman kedua | | |
 | 8.8 | Revisi surat yang sudah disahkan, lalu buka surat lamanya | Alasan wajib diisi. Surat lama masih bisa dibuka dan bertanda TIDAK BERLAKU | | |
 | 8.9 ★ | Masuk sebagai kasir, lalu sebagai dokter | Tidak ada menu Surat pesanan | | |
-| 8.10 | Di browser ponsel, catat surat manual dan pilih fotonya dari galeri | Foto terunggah, dan formulirnya nyaman diisi | | |
+| 8.10 | Di aplikasi Android, catat surat manual dan pilih fotonya dari galeri | Foto terunggah, dan formulirnya nyaman diisi | | |
 
 ## Persetujuan
 

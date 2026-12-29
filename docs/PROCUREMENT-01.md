@@ -145,7 +145,7 @@ Peraturan ini tidak memuat contoh surat untuk obat-obat tertentu. Kolomnya mengi
 | Foto HEIC atau lebih dari 8 MB | Ditolak dengan pesan | Atur kamera ke JPG, atau pindai ke PDF |
 | Mencetak langsung dari browser | Tidak ada nomor halaman | Pakai PDF untuk surat lebih dari satu halaman |
 
-**Belum diuji:** ponsel Android sungguhan, termasuk memilih foto surat (`PENDING OWNER UAT`); printer A4; aplikasi Windows dan APK yang memuat fitur ini; serta GitHub Actions, karena branch ini belum di-push.
+**Belum diuji:** ponsel Android sungguhan, termasuk memotret dan memilih foto surat (`PENDING OWNER UAT`), dan printer A4.
 
 ## 7. Rancangan
 
@@ -216,6 +216,7 @@ Berkas `*.test` ada di `server/tests`, dan `*.spec` di `e2e`.
 | Jumlah diterima sama dengan faktur, dan stok sama dengan mutasinya | Diperiksa setelah semua skenario di `purchase-orders.test`; `backup.test` |
 | PDF banyak halaman dan nama panjang | `purchase-orders.test` dengan 80 baris. 80 PDF dan 86 hasil cetak browser diperiksa otomatis: tidak ada baris hilang, dan tanda tangan selalu bersama obat terakhir |
 | Tampilan ponsel, laptop, dan aksesibilitas WCAG AA | `layout.spec` |
+| Pengesahan, PDF, dan lampiran berjalan di aplikasi Windows dan Android | `desktop.spec`, `android.spec`, `uat.spec` |
 | Pembelian, stok, dan hak akses yang lama tetap benar | Seluruh tes lama diulang |
 | Backup dari versi sebelumnya bisa dipulihkan dengan versi ini | `migration.test` |
 | Lampiran 8 MB lolos dari Nginx | Diuji dengan konfigurasi `deploy/nginx` di Nginx 1.30.9: berkasnya sama setelah diunduh lagi. Dengan konfigurasi lama, 3 MB sudah ditolak |
@@ -225,8 +226,16 @@ Hasil 30 Desember 2026, di komputer pengembangan:
 
 | Pengujian | Hasil | Sebelum surat pesanan |
 | :-- | :-- | :-- |
-| Server, dengan PostgreSQL sungguhan | 346 lulus, 0 gagal | 290 lulus |
+| Server, dengan PostgreSQL sungguhan | 347 lulus, 0 gagal | 290 lulus |
 | Antarmuka | 63 lulus, 0 gagal | 62 lulus |
 | E2E browser, build production | 50 lulus, 0 gagal | 41 lulus |
 
-Tiga tes lain di folder `e2e` dilewati karena butuh ponsel atau aplikasi Windows.
+Tiga tes lain di folder `e2e` butuh aplikasi yang terpasang, jadi dijalankan di GitHub Actions. Apoteker mengesahkan surat, menyimpan PDF-nya lewat dialog simpan bawaan sistem, lalu melampirkan foto dan PDF ke surat manual lewat pemilih berkas bawaan sistem. SHA-256 berkas di server sama dengan aslinya.
+
+| Aplikasi | Hasil |
+| :-- | :-- |
+| Aplikasi Windows dari installer, di Windows Server 2025 | Lulus, 3 dari 3 |
+| APK debug, di emulator Android 17 | Lulus |
+| APK UAT, di emulator Android 17 dan 14, masing-masing dengan pustaka x86_64 dan ARM64 | Lulus, 4 dari 4 |
+
+Membuat surat digital dari awal, menerima barang bertahap, dan hak akses kasir serta dokter baru diuji di browser, belum di dalam aplikasi terpasang.
