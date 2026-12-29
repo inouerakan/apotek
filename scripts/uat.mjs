@@ -14,6 +14,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { get } from "node:http";
 import { BlockList } from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
@@ -139,7 +140,14 @@ if (process.argv.includes("firewall")) {
   process.exit();
 }
 
-const isReady = () => fetch(`http://${address}:${API_PORT}/health/ready`).then((response) => response.ok, () => false);
+// Bukan fetch: di Windows, process.exit() sesaat setelah fetch membuat Node mencetak "Assertion failed".
+const isReady = () =>
+  new Promise((resolve) => {
+    get(`http://${address}:${API_PORT}/health/ready`, { agent: false }, (response) => {
+      response.resume();
+      resolve(response.statusCode === 200);
+    }).on("error", () => resolve(false));
+  });
 if (await isReady()) throw new Error(`Server UAT sudah menyala di jendela lain, di ${address}.`);
 
 settings = loadSettings();
