@@ -86,6 +86,8 @@ Hak akses bawaan: **admin** dan **apoteker** boleh melihat, membuat, dan mengesa
 | Obat-obat tertentu | A4 mendatar | Sama, dengan judul kolom "Nama obat-obat tertentu" dan "Zat aktif obat-obat tertentu" |
 | Prekursor farmasi | A4 mendatar | Sama, dengan judul kolom "Nama obat mengandung prekursor farmasi" dan "Zat aktif prekursor farmasi" |
 
+Contoh PDF dari aplikasi, dengan data fiktif: [reguler](contoh-surat/reguler.pdf), [psikotropika](contoh-surat/psikotropika.pdf), [obat-obat tertentu](contoh-surat/obat-obat-tertentu.pdf), dan [prekursor farmasi](contoh-surat/prekursor-farmasi.pdf).
+
 - Semua memuat kop apotek, nomor, penerima, kota dan tanggal, serta nama dan SIPA apoteker. Jumlah ditulis dengan angka dan huruf, disertai isi kemasannya.
 - Tempat tanda tangan dan stempel selalu **kosong**. Aplikasi tidak menyimpan gambar tanda tangan.
 - Daftar panjang berlanjut ke halaman berikutnya dengan judul kolom berulang. Tanda tangan selalu sehalaman dengan obat terakhir.
