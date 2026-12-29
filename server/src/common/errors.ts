@@ -19,6 +19,7 @@ const STATUS = {
   DUPLICATE_INVOICE: 409,
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
+  SERVICE_UNAVAILABLE: 503,
 } as const;
 
 export type ErrorCode = keyof typeof STATUS;

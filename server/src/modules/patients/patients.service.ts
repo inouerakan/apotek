@@ -3,7 +3,7 @@ import { audit, maskNik } from "../../common/audit.js";
 import { can, type Context } from "../../common/context.js";
 import { invalid, notFound } from "../../common/errors.js";
 import { inTransaction, type Executor, type Tx } from "../../db/client.js";
-import { patients, prescriptions } from "../../db/schema/index.js";
+import { patients } from "../../db/schema/index.js";
 import { contains, pageOf, totalRows } from "../../db/sql.js";
 import type { CreatePatientInput, ListPatientsQuery, UpdatePatientInput } from "./patients.schemas.js";
 
@@ -26,15 +26,16 @@ export function patientDto(ctx: Context, patient: Patient) {
   };
 }
 
-/** Jumlah resep yang boleh dilihat pengguna ini. */
-function prescriptionCount(ctx: Context): SQL<number> {
-  const visible = can(ctx, "prescriptions.read.all")
-    ? sql`true`
-    : ctx.actor.doctorId
-      ? sql`${prescriptions.doctorId} = ${ctx.actor.doctorId}`
-      : sql`false`;
-  return sql<number>`(select count(*)::int from ${prescriptions}
-    where ${prescriptions.patientId} = ${patients.id} and ${visible})`;
+/**
+ * Jumlah resep yang boleh dilihat pengguna ini, atau null bila ia tidak boleh membaca resep: angka 0 akan terbaca
+ * sebagai "belum punya resep". Nama tabel ditulis sendiri: untuk kueri satu tabel Drizzle hanya menulis "id", yang
+ * di dalam subkueri ini berarti id resep, bukan id pasien.
+ */
+function prescriptionCount(ctx: Context): SQL<number | null> {
+  const readsAll = can(ctx, "prescriptions.read.all");
+  if (!readsAll && !can(ctx, "prescriptions.read.own")) return sql`null::int`;
+  const visible = readsAll ? sql`true` : sql`rx.doctor_id = ${ctx.actor.doctorId}`;
+  return sql<number>`(select count(*)::int from prescriptions rx where rx.patient_id = patients.id and ${visible})`;
 }
 
 export async function findPatient(db: Executor, id: string): Promise<Patient> {

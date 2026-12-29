@@ -23,10 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# Rahasia dan data lokal — jangan pernah di-commit
+# Rahasia dan data lokal: jangan pernah di-commit
 .env
 .env.*
 !.env.example
+/deploy/*.env
 *.pem
 *.key
 *.jks
@@ -34,11 +35,14 @@ dist-ssr
 keystore.properties
 service-account*.json
 google-credentials*.json
+google-drive*.json
+client_secret*.json
 *.agekey
 age-identity*.txt
 
 # Backup, export, dan database
 /server/var/
+apotek-*.tar
 *.dump
 *.dump.age
 *.sql.gz

@@ -12,4 +12,4 @@ await provisionDatabase({
   appUrl: DATABASE_URL,
   backupUrl: BACKUP_DATABASE_URL || undefined,
 });
-console.log("Role dan database siap. Kosongkan ADMIN_DATABASE_URL, lalu jalankan: npm run db:migrate");
+console.log("Role dan database siap.");

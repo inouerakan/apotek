@@ -65,7 +65,7 @@ export const purchaseInvoices = pgTable(
     uniqueIndex("purchase_invoices_supplier_no_uq")
       .on(t.supplierId, sql`upper(${t.supplierInvoiceNo})`)
       .where(sql`${t.status} <> 'VOIDED'`),
-    index("purchase_invoices_date_idx").on(t.purchaseDate.desc()),
+    index("purchase_invoices_date_idx").on(t.purchaseDate),
     check(
       "purchase_invoices_totals",
       sql`${t.discountAmount} >= 0 and ${t.discountAmount} <= ${t.subtotalCost} and ${t.grandTotalCost} = ${t.subtotalCost} - ${t.discountAmount}`,
@@ -148,10 +148,10 @@ export const stockMovements = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("stock_movements_medicine_idx").on(t.medicineId, t.createdAt.desc()),
+    index("stock_movements_medicine_idx").on(t.medicineId, t.createdAt),
     index("stock_movements_batch_idx").on(t.batchId),
     index("stock_movements_reference_idx").on(t.referenceType, t.referenceId),
-    index("stock_movements_created_idx").on(t.createdAt.desc()),
+    index("stock_movements_created_idx").on(t.createdAt),
     check("stock_movements_nonzero", sql`${t.quantityDelta} <> 0`),
     check(
       "stock_movements_direction",

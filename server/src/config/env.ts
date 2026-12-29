@@ -29,6 +29,8 @@ const schema = z.object({
     .transform((value) => value.split(",").map((origin) => origin.trim()).filter(Boolean)),
   /** Alamat reverse proxy tepercaya (mis. "loopback" atau CIDR), dipisah koma. Kosong = koneksi langsung. */
   TRUSTED_PROXIES: optionalText,
+  /** Per alamat IP. Semua perangkat di satu apotek biasanya keluar lewat satu alamat yang sama. */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(60).default(600),
 
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   MIGRATION_DATABASE_URL: optionalText,

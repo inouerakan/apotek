@@ -4,8 +4,6 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 
-const REQUESTS_PER_MINUTE = 600;
-
 export async function installHttpSecurity(app: FastifyInstance) {
   await app.register(helmet);
   await app.register(cors, {
@@ -18,7 +16,7 @@ export async function installHttpSecurity(app: FastifyInstance) {
   });
   await app.register(cookie);
   // Penghitung di memori cukup karena API berjalan sebagai satu proses.
-  await app.register(rateLimit, { max: REQUESTS_PER_MINUTE, timeWindow: "1 minute" });
+  await app.register(rateLimit, { max: app.deps.config.RATE_LIMIT_PER_MINUTE, timeWindow: "1 minute" });
 
   // Respons berisi data pasien dan transaksi; tidak boleh tersimpan di cache perantara.
   app.addHook("onSend", async (_request, reply) => {

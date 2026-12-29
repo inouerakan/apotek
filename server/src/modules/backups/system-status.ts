@@ -1,5 +1,5 @@
 import { statfs } from "node:fs/promises";
-import { freemem, totalmem } from "node:os";
+import { cpus, freemem, loadavg, totalmem } from "node:os";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Context } from "../../common/context.js";
 import type { Database } from "../../db/client.js";
@@ -27,6 +27,7 @@ export interface Health {
   violations: number;
   diskUsedPercent: number;
   memoryUsedPercent: number;
+  cpuLoadPercent: number;
   connectionsUsedPercent: number;
 }
 
@@ -54,6 +55,7 @@ export function alertsFor(health: Health): Alert[] {
   if (health.diskUsedPercent > 85) add("critical", "DISK_FULL", `Disk server terpakai ${health.diskUsedPercent}%.`);
   else if (health.diskUsedPercent > 70) add("warning", "DISK_HIGH", `Disk server terpakai ${health.diskUsedPercent}%.`);
   if (health.memoryUsedPercent > 90) add("warning", "MEMORY_HIGH", `Memori server terpakai ${health.memoryUsedPercent}%.`);
+  if (health.cpuLoadPercent > 90) add("warning", "CPU_HIGH", `Beban prosesor server ${health.cpuLoadPercent}% selama 15 menit terakhir.`);
   if (health.connectionsUsedPercent > 80) add("warning", "CONNECTIONS_HIGH", "Koneksi database hampir penuh.");
   return alerts;
 }
@@ -95,6 +97,8 @@ export async function systemStatus(ctx: Context, pool: Database["pool"]) {
     violations: Object.values(violations).reduce((sum, count) => sum + count, 0),
     diskUsedPercent: percent(diskTotal - diskFree, diskTotal),
     memoryUsedPercent: percent(memoryTotal - memoryFree, memoryTotal),
+    // Rata-rata 15 menit untuk seluruh server, bukan hanya container ini. Selalu 0 di Windows.
+    cpuLoadPercent: percent(loadavg()[2]!, cpus().length),
     connectionsUsedPercent: percent(db.connections, db.max_connections),
   };
   return {
@@ -110,6 +114,7 @@ export async function systemStatus(ctx: Context, pool: Database["pool"]) {
     },
     disk: { total_bytes: diskTotal, free_bytes: diskFree, used_percent: health.diskUsedPercent },
     memory: { total_bytes: memoryTotal, free_bytes: memoryFree, used_percent: health.memoryUsedPercent },
+    cpu: { cores: cpus().length, load_percent: health.cpuLoadPercent },
     backup: {
       configured: health.backupConfigured,
       scheduler_enabled: health.schedulerEnabled,

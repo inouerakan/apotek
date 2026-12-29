@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import argon2 from "argon2";
 import { z } from "zod";
 
@@ -24,4 +24,7 @@ export async function verifyPassword(hash: string | null, password: string): Pro
   return hash !== null && matches;
 }
 
-export const temporaryPassword = () => randomBytes(12).toString("base64url");
+/** Tanpa 0/O/o dan 1/l/I, karena kata sandi sementara biasanya ditulis tangan lalu diketik ulang. */
+const READABLE = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+
+export const temporaryPassword = () => Array.from({ length: 16 }, () => READABLE[randomInt(READABLE.length)]).join("");

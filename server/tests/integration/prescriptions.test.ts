@@ -111,6 +111,15 @@ describe("lingkup akses", () => {
     expect(ok(await doctor.session.get(`/patients/${patient.id}/prescriptions`))).toHaveLength(1);
   });
 
+  it("menghitung resep pasien sebatas yang boleh dilihat", async () => {
+    await createPrescription(doctor.session, simple());
+    await createPrescription(doctor.session, simple());
+    await createPrescription(other.session, simple());
+    const countFor = async (session: Session) =>
+      ok(await session.get(`/patients?search=${patient.medical_record_no}`))[0].prescription_count;
+    expect(await Promise.all([pharmacist, doctor.session, other.session, cashier].map(countFor))).toEqual([3, 2, 1, null]);
+  });
+
   it("memberi tahu akun dokter yang belum terhubung ke profil", async () => {
     const unlinked = await t.as("DOCTOR");
     expect(await unlinked.get("/prescriptions")).toMatchObject({ status: 409, body: { error: /belum terhubung/ } });

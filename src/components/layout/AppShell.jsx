@@ -1,113 +1,131 @@
 import React, { useEffect, useId, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import {
-  ClipboardList,
-  Users,
-  Pill,
-  ReceiptText,
-  LayoutGrid,
-  Search,
-  Plus,
-  RefreshCw,
-  Settings,
-  Clock,
-  User,
-  Wifi,
-  RotateCcw,
-} from "lucide-react";
-import { Popover, TooltipButton } from "../ui";
+import { ArrowLeft, Clock, Ellipsis, LogOut, Plus, RefreshCw, RotateCcw, Search, Settings, WifiOff } from "lucide-react";
 import logoImg from "../../assets/images/logo.jpg";
+import { useCan, useConnection, useSession } from "../../hooks/useApp";
+import { pagesFor } from "../../routes";
+import { IS_MOCK } from "../../services/config";
+import { connection } from "../../services/connection";
+import { refreshBus } from "../../services/refreshBus";
+import { formatHeaderClock, formatTimeWIB } from "../../utils/dates";
+import { cn } from "../../utils/format";
+import { roleNames } from "../../utils/labels";
 import { TACTILE_SPRING } from "../../utils/motion";
-import { cn, formatHeaderClock } from "../../utils/format";
+import { navigate } from "../../utils/router";
+import { Notice } from "../common";
+import { Button, Modal, Popover, TooltipButton } from "../ui";
 
-export const NAV_ITEMS = [
-  { id: "resep", label: "Resep", icon: ClipboardList },
-  { id: "pasien", label: "Pasien", icon: Users },
-  { id: "obat", label: "Obat", icon: Pill },
-  { id: "histori", label: "Histori", icon: ReceiptText },
-  { id: "overview", label: "Overview", icon: LayoutGrid },
-];
+const MOBILE_TABS = 4;
 
-export function getInitials(name = "") {
-  const parts = String(name || "")
-    .replace(/^apt\.?\s*/i, "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "PT";
+export function initialsOf(name = "") {
+  const parts = name.replace(/^(apt|dr|drg)\.?\s+/i, "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  return `${parts[0][0]}${parts.at(-1)[0]}`.toUpperCase();
 }
 
-/**
- * Mandala Medika brand mark using the supplied logo asset.
- */
-function BrandLogo({ sizeClass = "w-8 h-8" }) {
+function BrandLogo({ className = "w-8 h-8" }) {
   return (
-    <span
-      className={cn(
-        "rounded-full bg-white overflow-hidden inline-flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.06)]",
-        sizeClass
-      )}
-    >
-      <img
-        src={logoImg}
-        alt="Logo Mandala Medika"
-        className="w-full h-full object-contain scale-[1.06]"
-        draggable={false}
-      />
-    </span>
+    <img
+      src={logoImg}
+      alt=""
+      width="36"
+      height="36"
+      draggable={false}
+      className={cn("rounded-full bg-white object-contain shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.06)]", className)}
+    />
   );
 }
 
-const DRIVER_META = {
-  MOCK: { label: "Mock", dot: "bg-[#E07028]", title: "Mode Simulasi Lokal (localStorage)" },
-  HTTP: { label: "Server", dot: "bg-[#166534]", title: "Terhubung ke Backend REST Terpusat" },
-  TAURI: { label: "Lokal", dot: "bg-[#A3A3A3]", title: "Mode Lokal Tauri (Rust)" },
-};
+/** Pil hitam menu aktif yang bergeser dari menu ke menu. */
+function ActivePill({ layoutId }) {
+  return useReducedMotion() ? (
+    <span className="absolute inset-0 rounded-full bg-[#18181A]" />
+  ) : (
+    <motion.span
+      layoutId={layoutId}
+      transition={TACTILE_SPRING}
+      style={{ willChange: "transform" }}
+      className="absolute inset-0 rounded-full bg-[#18181A] shadow-[0_2px_6px_rgba(0,0,0,0.08)]"
+    />
+  );
+}
 
-export function AppShell({
-  activeRoute = "resep",
-  onNavigate,
-  operatorName = "Apt. Rina",
-  dataDriver = "MOCK",
-  isSyncing = false,
-  lockViewport = false,
-  mobileHeader = null,
-  onQuickSearch,
-  onQuickNew,
-  onSync,
-  onOpenSettings,
-  onResetDemo,
-  children,
-}) {
-  const prefersReduced = useReducedMotion();
-  const desktopNavId = useId();
-  const mobileNavId = useId();
-
-  const [clock, setClock] = useState(() => formatHeaderClock(new Date()));
-  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
-
+function useClock() {
+  const [clock, setClock] = useState(() => formatHeaderClock());
   useEffect(() => {
-    const timer = setInterval(() => setClock(formatHeaderClock(new Date())), 30_000);
+    const timer = setInterval(() => setClock(formatHeaderClock()), 15_000);
     return () => clearInterval(timer);
   }, []);
+  return clock;
+}
 
-  useEffect(() => {
-    if (!avatarMenuOpen) setConfirmReset(false);
-  }, [avatarMenuOpen]);
+const connectionLabel = (online) => (IS_MOCK ? "Demo" : online ? "Tersambung" : "Terputus");
+const connectionDot = (online) => (IS_MOCK ? "bg-[#E07028]" : online ? "bg-[#166534]" : "bg-[#B91C1C]");
 
-  const activeNav = NAV_ITEMS.find((item) => item.id === activeRoute) || NAV_ITEMS[0];
-  const driverKey = String(dataDriver || "MOCK").toUpperCase();
-  const driverInfo = DRIVER_META[driverKey] || DRIVER_META.MOCK;
-  const initials = getInitials(operatorName);
+function ConnectionPill() {
+  const { online } = useConnection();
+  return (
+    <button
+      type="button"
+      onClick={online ? refreshBus.emit : connection.probeNow}
+      aria-label={`${connectionLabel(online)}. Tekan untuk ${online ? "memuat ulang data" : "mencoba menyambung"}`}
+      className="tap-clean h-11 w-11 md:h-9 md:w-auto md:px-3 justify-center rounded-full bg-white hover:bg-[#F8F8F8] shadow-[0_1px_2px_rgba(0,0,0,0.03)] inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5C5C60] transition-colors"
+    >
+      <span className={cn("w-2 h-2 rounded-full", connectionDot(online))} />
+      <span className="hidden lg:inline">{connectionLabel(online)}</span>
+    </button>
+  );
+}
 
-  function handleAvatarAction(fn) {
-    setAvatarMenuOpen(false);
-    setConfirmReset(false);
-    fn?.();
-  }
+/** Selama terputus aplikasi hanya bisa membaca data yang sudah pernah dimuat. */
+function ConnectionBanner() {
+  const { online, since } = useConnection();
+  if (online) return null;
+  return (
+    <Notice tone="warning" icon={WifiOff} title="Server tidak terjangkau, mode baca saja" className="mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span>
+          Terputus sejak {formatTimeWIB(since)}. Yang tampil adalah data terakhir; perubahan dan transaksi tidak bisa
+          disimpan sampai tersambung lagi.
+        </span>
+        <Button variant="secondary" size="sm" onClick={connection.probeNow}>
+          Coba sekarang
+        </Button>
+      </div>
+    </Notice>
+  );
+}
+
+const menuItemClass =
+  "tap-clean w-full min-h-11 rounded-[12px] px-2.5 text-left text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 flex items-center gap-2.5 transition-colors";
+
+export function AppShell({ page, lockViewport = false, hideMobileHeader = false, onSignOut, onResetDemo, children }) {
+  const { user } = useSession();
+  const allow = useCan();
+  const clock = useClock();
+  const desktopNavId = useId();
+  const mobileNavId = useId();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const pages = pagesFor(user);
+  const current = pages.find((item) => item.id === page) ?? pages[0];
+  const fitsAll = pages.length <= MOBILE_TABS + 1;
+  const tabs = fitsAll ? pages : pages.slice(0, MOBILE_TABS);
+  const overflow = fitsAll ? [] : pages.slice(MOBILE_TABS);
+  const canPrescribe = allow("prescriptions.create");
+
+  const go = (id) => {
+    setAccountOpen(false);
+    setMoreOpen(false);
+    navigate(id);
+  };
+  const focusSearch = () => {
+    const input = document.querySelector("[data-page-search]");
+    if (input) input.focus();
+    else navigate("resep");
+  };
 
   return (
     <div
@@ -116,318 +134,203 @@ export function AppShell({
         lockViewport && "md:h-dvh md:overflow-hidden md:flex md:flex-col"
       )}
     >
-      {/* Desktop & Tablet Fixed Top Bar (md:+) — lightweight translucent surface, zero blur buffer */}
       <header className="hidden md:block fixed top-0 left-0 right-0 z-30 bg-[#F0F0F0]/96 border-b border-[#E3E3E3]/70">
         <div className="w-full max-w-[1440px] mx-auto h-16 px-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 lg:gap-8 min-w-0 pl-1">
-            {/* Brand Logo */}
+          <div className="flex items-center gap-4 lg:gap-7 min-w-0 pl-1">
             <button
               type="button"
-              onClick={() => onNavigate?.("resep")}
-              className="tap-clean flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none"
+              onClick={() => go(pages[0].id)}
+              aria-label="Mandala Medika, ke halaman utama"
+              className="tap-clean flex items-center gap-2.5 shrink-0 rounded-full"
             >
-              <BrandLogo sizeClass="w-8 h-8" />
-              <span className="text-[17px] font-semibold tracking-[-0.02em] text-[#141416] whitespace-nowrap">
-                Mandala Medika
-              </span>
+              <BrandLogo />
+              <span className="hidden lg:inline text-[17px] font-semibold tracking-[-0.02em] whitespace-nowrap">Mandala Medika</span>
             </button>
-
-            {/* Liquid Top Pill Navigation — 3 menu utama v2 */}
-            <nav aria-label="Navigasi Utama" className="flex items-center gap-2 py-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeRoute === item.id;
-
-                if (isActive) {
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onNavigate?.(item.id)}
-                      aria-label={item.label}
-                      aria-current="page"
-                      className="tap-clean relative h-10 px-4 rounded-full inline-flex items-center justify-center gap-2 text-white shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#18181A]/20"
-                    >
-                      {prefersReduced ? (
-                        <span className="absolute inset-0 rounded-full bg-[#18181A] shadow-[0_2px_6px_rgba(0,0,0,0.08)]" />
-                      ) : (
-                        <motion.span
-                          layoutId={`${desktopNavId}-nav-pill`}
-                          transition={TACTILE_SPRING}
-                          style={{ willChange: "transform" }}
-                          className="absolute inset-0 rounded-full bg-[#18181A] shadow-[0_2px_6px_rgba(0,0,0,0.08)]"
-                        />
-                      )}
-                      <span className="relative z-10 inline-flex items-center gap-2">
-                        <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} />
-                        <span className="text-[13.5px] font-medium whitespace-nowrap">
-                          {item.label}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                }
-
-                return (
-                  <TooltipButton
+            <nav aria-label="Navigasi utama" className="flex items-center gap-2 py-1">
+              {pages.map((item) =>
+                item.id === current.id ? (
+                  <button
                     key={item.id}
-                    icon={Icon}
-                    label={item.label}
-                    placement="bottom"
-                    onClick={() => onNavigate?.(item.id)}
-                  />
-                );
-              })}
+                    type="button"
+                    onClick={() => go(item.id)}
+                    aria-current="page"
+                    className="tap-clean relative h-10 px-4 rounded-full inline-flex items-center justify-center text-white shrink-0"
+                  >
+                    <ActivePill layoutId={`${desktopNavId}-pill`} />
+                    <span className="relative z-10 inline-flex items-center gap-2">
+                      <item.icon className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="text-[13.5px] font-medium whitespace-nowrap">{item.label}</span>
+                    </span>
+                  </button>
+                ) : (
+                  <TooltipButton key={item.id} icon={item.icon} label={item.label} placement="bottom" onClick={() => go(item.id)} />
+                )
+              )}
             </nav>
           </div>
 
-          {/* Right Clock + Connection Pill + Lightweight Avatar Popover */}
-          <div className="flex items-center gap-2.5 lg:gap-3 shrink-0">
-            <div className="hidden lg:flex items-center gap-1.5 text-[12.5px] text-[#5C5C60] font-mono tabular-nums">
-              <Clock className="w-3.5 h-3.5 text-[#8E8E93]" strokeWidth={1.75} />
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="hidden xl:flex items-center gap-1.5 text-[12.5px] text-[#5C5C60] font-mono tabular-nums">
+              <Clock className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>{clock} WIB</span>
             </div>
-
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              title={driverInfo.title}
-              className="tap-clean h-9 px-3 rounded-full bg-white hover:bg-[#F8F8F8] shadow-[0_1px_2px_rgba(0,0,0,0.03)] inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5C5C60] cursor-pointer transition-colors"
-            >
-              <span className={cn("w-2 h-2 rounded-full", driverInfo.dot)} />
-              <span>{driverInfo.label}</span>
-            </button>
-
+            <ConnectionPill />
             <Popover
-              open={avatarMenuOpen}
-              onOpenChange={setAvatarMenuOpen}
+              open={accountOpen}
+              onOpenChange={setAccountOpen}
               surface="dark"
-              align="right"
               panelWidth={236}
               gap={10}
               trigger={
-                <motion.button
+                <button
                   type="button"
-                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-                  transition={TACTILE_SPRING}
-                  onClick={() => setAvatarMenuOpen((v) => !v)}
+                  onClick={() => setAccountOpen((open) => !open)}
                   aria-haspopup="menu"
-                  aria-expanded={avatarMenuOpen}
-                  aria-label={`Menu Petugas (${operatorName})`}
-                  className="tap-clean w-9 h-9 rounded-full bg-[#18181A] hover:bg-black text-white flex items-center justify-center text-[12px] font-semibold tracking-wide select-none shadow-[0_1px_3px_rgba(0,0,0,0.12)] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#18181A]/25"
+                  aria-expanded={accountOpen}
+                  aria-label={`${initialsOf(user.display_name)}, menu akun ${user.display_name}`}
+                  className="tap-clean w-10 h-10 rounded-full bg-[#18181A] hover:bg-black text-white flex items-center justify-center text-[12px] font-semibold tracking-wide select-none transition-colors"
                 >
-                  {initials}
-                </motion.button>
+                  {initialsOf(user.display_name)}
+                </button>
               }
             >
-              <div className="p-1.5 space-y-1 text-white">
-                <div className="px-2.5 pt-1.5 pb-2 border-b border-white/10">
-                  <div className="text-[13.5px] font-semibold leading-snug truncate">
-                    {operatorName}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-white/60 mt-0.5">
-                    <span className={cn("w-1.5 h-1.5 rounded-full", driverInfo.dot)} />
-                    <span>Driver: {driverKey}</span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => handleAvatarAction(onOpenSettings)}
-                  className="tap-clean w-full rounded-[12px] px-2.5 py-2 text-left text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 flex items-center gap-2.5 transition-colors cursor-pointer"
-                >
-                  <User className="w-4 h-4 text-white/70" strokeWidth={1.85} />
-                  <span>Profil Petugas</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => handleAvatarAction(onOpenSettings)}
-                  className="tap-clean w-full rounded-[12px] px-2.5 py-2 text-left text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 flex items-center gap-2.5 transition-colors cursor-pointer"
-                >
-                  <Wifi className="w-4 h-4 text-white/70" strokeWidth={1.85} />
-                  <span>Status Koneksi</span>
-                </button>
-
-                {driverKey === "MOCK" && onResetDemo && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      if (!confirmReset) {
-                        setConfirmReset(true);
-                        return;
-                      }
-                      handleAvatarAction(onResetDemo);
-                    }}
-                    className={cn(
-                      "tap-clean w-full rounded-[12px] px-2.5 py-2 text-left text-[13px] font-medium flex items-center gap-2.5 transition-colors cursor-pointer",
-                      confirmReset
-                        ? "bg-[#B91C1C] text-white hover:bg-[#991B1B]"
-                        : "text-[#F8A870] hover:bg-white/10"
-                    )}
-                  >
-                    <RotateCcw className="w-4 h-4" strokeWidth={1.85} />
-                    <span>
-                      {confirmReset ? "Klik lagi untuk reset" : "Reset Data Simulasi"}
-                    </span>
-                  </button>
-                )}
+              <div className="px-2.5 pt-1.5 pb-2 mb-1 border-b border-white/10 text-white">
+                <div className="text-[13.5px] font-semibold leading-snug truncate">{user.display_name}</div>
+                <div className="text-[12px] text-white/70 truncate">{roleNames(user.roles)}</div>
               </div>
+              <button type="button" role="menuitem" onClick={() => go("pengaturan")} className={menuItemClass}>
+                <Settings className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+                Akun dan pengaturan
+              </button>
+              {IS_MOCK && (
+                <button type="button" role="menuitem" onClick={onResetDemo} className={menuItemClass}>
+                  <RotateCcw className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+                  Kembalikan data demo
+                </button>
+              )}
+              <button type="button" role="menuitem" onClick={onSignOut} className={menuItemClass}>
+                <LogOut className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+                Keluar
+              </button>
             </Popover>
           </div>
         </div>
       </header>
 
-      {/* Mobile Compact Top Header (< 768px) with Safe-Area Top — lightweight surface */}
-      <header className="md:hidden sticky top-0 z-30 bg-[#F0F0F0]/96 border-b border-[#E3E3E3]/70 pt-safe px-4 pb-2.5">
-        {mobileHeader ? (
-          mobileHeader
-        ) : (
+      {!hideMobileHeader && (
+        <header className="md:hidden sticky top-0 z-30 bg-[#F0F0F0]/96 border-b border-[#E3E3E3]/70 pt-safe px-4 pb-2.5">
           <div className="flex items-center justify-between gap-3 min-h-[44px]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <BrandLogo sizeClass="w-9 h-9" />
+              <BrandLogo className="w-9 h-9" />
               <div className="min-w-0">
-                <div className="text-[16px] font-semibold tracking-[-0.02em] text-[#141416] leading-tight truncate">
-                  {activeNav.label}
-                </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-[#8E8E93] font-mono leading-tight">
-                  <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", driverInfo.dot)} />
-                  <span className="font-sans text-[#5C5C60] truncate">Mandala Medika</span>
-                  <span>·</span>
-                  <span className="truncate max-w-[110px]">{operatorName}</span>
-                </div>
+                <div className="text-[16px] font-semibold tracking-[-0.02em] leading-tight truncate">{current.label}</div>
+                <div className="text-[12px] text-[#5C5C60] leading-tight truncate">{user.display_name}</div>
               </div>
             </div>
-
             <div className="flex items-center gap-2 shrink-0">
-              {onQuickNew && (
-                <motion.button
-                  type="button"
-                  whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-                  transition={TACTILE_SPRING}
-                  onClick={onQuickNew}
-                  aria-label="Resep Baru"
-                  className="tap-clean w-11 h-11 rounded-full bg-[#18181A] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(0,0,0,0.12)] cursor-pointer"
-                >
-                  <Plus className="w-5 h-5" strokeWidth={2} />
-                </motion.button>
+              <ConnectionPill />
+              {canPrescribe && current.id === "resep" && (
+                <Button variant="icon-primary" write aria-label="Resep baru" onClick={() => navigate("resep/baru")}>
+                  <Plus className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
+                </Button>
               )}
-              <motion.button
-                type="button"
-                whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-                transition={TACTILE_SPRING}
-                onClick={onOpenSettings}
-                aria-label="Pengaturan Petugas & Koneksi"
-                className="tap-clean w-11 h-11 rounded-full bg-white border border-[#E3E3E3]/70 text-[#141416] flex items-center justify-center text-[12px] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.04)] cursor-pointer"
-              >
-                {initials}
-              </motion.button>
             </div>
           </div>
-        )}
-      </header>
+        </header>
+      )}
 
-      {/* Desktop Slim Left Floating Quick Rail with Lightweight Tooltips (lg:+) */}
       <div className="hidden lg:flex fixed inset-0 z-20 pointer-events-none items-center">
         <div className="w-full max-w-[1440px] mx-auto px-5">
-          <aside
-            aria-label="Aksi Cepat"
-            className="pointer-events-auto flex flex-col items-center gap-2.5 w-12"
-          >
-            <TooltipButton
-              icon={Search}
-              label="Cari Pasien (/)"
-              placement="right"
-              onClick={onQuickSearch}
-            />
-            <TooltipButton
-              icon={Plus}
-              label="Resep Baru"
-              placement="right"
-              onClick={onQuickNew}
-            />
-            <TooltipButton
-              icon={RefreshCw}
-              label="Sinkronkan Data"
-              placement="right"
-              spin={isSyncing}
-              onClick={onSync}
-            />
-            <div className="w-5 h-px bg-[#E3E3E3] my-1" />
-            <TooltipButton
-              icon={Settings}
-              label="Pengaturan & Koneksi"
-              placement="right"
-              onClick={onOpenSettings}
-            />
+          <aside aria-label="Aksi cepat" className="pointer-events-auto flex flex-col items-center gap-2.5 w-12">
+            <TooltipButton icon={Search} label="Cari ( / )" onClick={focusSearch} />
+            {canPrescribe && <TooltipButton icon={Plus} label="Resep baru" onClick={() => navigate("resep/baru")} />}
+            <TooltipButton icon={RefreshCw} label="Muat ulang data" onClick={refreshBus.emit} />
           </aside>
         </div>
       </div>
 
-      {/* Main Content Canvas */}
       <div
         className={cn(
           "w-full max-w-[1440px] mx-auto px-4 md:px-5 pt-4 md:pt-[84px] pb-safe-nav",
           lockViewport ? "md:flex-1 md:min-h-0 md:flex md:flex-col md:pb-5" : "md:pb-8"
         )}
       >
-        <main
-          className={cn(
-            "min-w-0 lg:pl-[68px]",
-            lockViewport && "md:flex-1 md:min-h-0 md:flex md:flex-col"
-          )}
-        >
+        <main className={cn("min-w-0 lg:pl-[68px]", lockViewport && "md:flex-1 md:min-h-0 md:flex md:flex-col")}>
+          <ConnectionBanner />
           {children}
         </main>
       </div>
 
-      {/* Mobile Liquid Floating Bottom Pill Navigation Bar (< 768px) — 5 tabs safe on 360px–430px */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 pointer-events-none flex justify-center px-2.5 pb-safe">
+      <div className="md:hidden typing:invisible typing-steady fixed bottom-0 left-0 right-0 z-30 pointer-events-none flex justify-center px-2.5 pb-safe">
         <nav
-          aria-label="Navigasi Utama Mobile"
-          className="pointer-events-auto w-full max-w-[410px] bg-white/98 border border-[#EFEFEF] rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.09)] p-1 grid grid-cols-5 items-center gap-0.5"
+          aria-label="Navigasi utama"
+          style={{ gridTemplateColumns: `repeat(${tabs.length + (overflow.length ? 1 : 0)}, minmax(0, 1fr))` }}
+          className="pointer-events-auto w-full max-w-[410px] bg-white border border-[#EFEFEF] rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.09)] p-1 grid items-center gap-0.5"
         >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeRoute === item.id;
+          {[...tabs, ...(overflow.length ? [{ id: "lainnya", label: "Lainnya", icon: Ellipsis }] : [])].map((item) => {
+            const isMore = item.id === "lainnya";
+            const isActive = isMore ? overflow.some((entry) => entry.id === current.id) : item.id === current.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onNavigate?.(item.id)}
+                onClick={() => (isMore ? setMoreOpen(true) : go(item.id))}
                 aria-current={isActive ? "page" : undefined}
+                aria-haspopup={isMore ? "dialog" : undefined}
                 className={cn(
-                  "tap-clean relative min-h-[48px] px-1 rounded-full flex flex-col items-center justify-center transition-colors duration-150 cursor-pointer min-w-0",
-                  isActive
-                    ? "text-white"
-                    : "text-[#5C5C60] hover:text-[#141416]"
+                  "tap-clean relative min-h-[48px] px-1 rounded-full flex items-center justify-center transition-colors min-w-0",
+                  isActive ? "text-white" : "text-[#5C5C60]"
                 )}
               >
-                {isActive &&
-                  (prefersReduced ? (
-                    <span className="absolute inset-0 rounded-full bg-[#18181A] shadow-[0_2px_6px_rgba(0,0,0,0.12)]" />
-                  ) : (
-                    <motion.span
-                      layoutId={`${mobileNavId}-bottom-pill`}
-                      transition={TACTILE_SPRING}
-                      style={{ willChange: "transform" }}
-                      className="absolute inset-0 rounded-full bg-[#18181A] shadow-[0_2px_6px_rgba(0,0,0,0.12)]"
-                    />
-                  ))}
+                {isActive && <ActivePill layoutId={`${mobileNavId}-pill`} />}
                 <span className="relative z-10 flex flex-col items-center justify-center gap-1 min-w-0 max-w-full">
-                  <Icon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.85} />
-                  <span className="text-[10.5px] font-medium leading-none truncate max-w-full">
-                    {item.label}
-                  </span>
+                  <item.icon className="w-[17px] h-[17px] shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                  <span className="text-[10.5px] font-medium leading-none truncate max-w-full">{item.label}</span>
                 </span>
               </button>
             );
           })}
         </nav>
       </div>
+
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title={user.display_name} subtitle={roleNames(user.roles)}>
+        <ul className="space-y-1.5">
+          {overflow.map((item) => (
+            <li key={item.id}>
+              <Button variant={item.id === current.id ? "primary" : "soft"} className="w-full justify-start gap-3" onClick={() => go(item.id)}>
+                <item.icon className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+                {item.label}
+              </Button>
+            </li>
+          ))}
+          <li className="pt-3 mt-3 border-t border-[#EFEFEF]">
+            <Button variant="ghost" className="w-full justify-start gap-3" onClick={onSignOut}>
+              <LogOut className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+              Keluar
+            </Button>
+          </li>
+        </ul>
+      </Modal>
     </div>
+  );
+}
+
+/** Kepala halaman detail di ponsel, menggantikan kepala bawaan (`hideMobileHeader`). */
+export function MobileDetailHeader({ title, subtitle, onBack, children }) {
+  return (
+    <header className="md:hidden sticky top-0 z-30 -mx-4 -mt-4 mb-4 bg-[#F0F0F0]/96 border-b border-[#E3E3E3]/70 pt-safe px-4 pb-2.5">
+      <div className="flex items-center justify-between gap-2 min-h-[44px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <Button variant="icon" onClick={onBack} aria-label="Kembali ke daftar">
+            <ArrowLeft className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+          </Button>
+          <div className="min-w-0">
+            <div className="text-[14.5px] font-semibold truncate leading-tight">{title}</div>
+            {subtitle && <div className="font-mono text-[11px] text-[#5C5C60] truncate leading-tight">{subtitle}</div>}
+          </div>
+        </div>
+        {children}
+      </div>
+    </header>
   );
 }

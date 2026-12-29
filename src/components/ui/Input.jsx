@@ -1,33 +1,44 @@
-import React, { forwardRef, useState } from "react";
+import React, { forwardRef, useId } from "react";
 import { Info, Search, X, ChevronsUpDown } from "lucide-react";
 import { cn } from "../../utils/format";
 
-function FieldWrapper({ label, info, helper, error, className, children }) {
+/** Menghubungkan label dan pesan galat ke input-nya; `children` menerima atribut yang harus dipasang di input. */
+export function FieldWrapper({ label, info, helper, error, className, id, children }) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const messageId = `${inputId}-pesan`;
+  const attributes = {
+    id: inputId,
+    "aria-invalid": Boolean(error) || undefined,
+    "aria-describedby": error || helper ? messageId : undefined,
+  };
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {(label || info) && (
         <div className="flex items-center justify-between gap-2 px-0.5">
           {label && (
-            <label className="text-[13px] font-medium text-[#141416] leading-tight">
+            <label htmlFor={inputId} className="text-[13px] font-medium text-[#141416] leading-tight">
               {label}
             </label>
           )}
           {info && (
             <span
               title={info}
-              className="text-[#8E8E93] hover:text-[#5C5C60] transition-colors cursor-help"
+              className="text-[#5C5C60] hover:text-[#141416] transition-colors cursor-help"
             >
               <Info className="w-3.5 h-3.5" strokeWidth={1.75} />
             </span>
           )}
         </div>
       )}
-      {children}
+      {typeof children === "function" ? children(attributes) : children}
       {(error || helper) && (
         <p
+          id={messageId}
+          role={error ? "alert" : undefined}
           className={cn(
             "text-[12px] px-1 leading-snug",
-            error ? "text-[#B91C1C]" : "text-[#8E8E93]"
+            error ? "text-[#B91C1C]" : "text-[#5C5C60]"
           )}
         >
           {error || helper}
@@ -44,6 +55,7 @@ export const PillInput = forwardRef(function PillInput(
     helper,
     error,
     leftIcon: LeftIcon,
+    prefix,
     rightSlot,
     className = "",
     inputClassName = "",
@@ -52,7 +64,8 @@ export const PillInput = forwardRef(function PillInput(
   ref
 ) {
   return (
-    <FieldWrapper label={label} info={info} helper={helper} error={error} className={className}>
+    <FieldWrapper label={label} info={info} helper={helper} error={error} className={className} id={props.id}>
+      {(field) => (
       <div className="relative flex items-center">
         {LeftIcon && (
           <LeftIcon
@@ -60,13 +73,19 @@ export const PillInput = forwardRef(function PillInput(
             strokeWidth={1.75}
           />
         )}
+        {prefix && (
+          <span className="absolute left-4 text-sm text-[#5C5C60] pointer-events-none" aria-hidden="true">
+            {prefix}
+          </span>
+        )}
         <input
+          {...field}
           ref={ref}
           className={cn(
             "w-full h-11 rounded-full bg-[#F1F1F1] text-base md:text-sm text-[#141416] placeholder:text-[#8E8E93]",
             "transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#18181A]/15 focus:bg-[#EFEFEF]",
             "disabled:opacity-50 disabled:cursor-not-allowed",
-            LeftIcon ? "pl-10" : "pl-4",
+            LeftIcon ? "pl-10" : prefix ? "pl-11" : "pl-4",
             rightSlot ? "pr-12" : "pr-4",
             error && "ring-2 ring-[#B91C1C]/30 bg-[#FEECEC]/60",
             inputClassName
@@ -79,6 +98,7 @@ export const PillInput = forwardRef(function PillInput(
           </div>
         )}
       </div>
+      )}
     </FieldWrapper>
   );
 });
@@ -166,7 +186,8 @@ export function SelectInput({
   ...props
 }) {
   return (
-    <FieldWrapper label={label} info={info} helper={helper} error={error} className={className}>
+    <FieldWrapper label={label} info={info} helper={helper} error={error} className={className} id={props.id}>
+      {(field) => (
       <div className="relative flex items-center">
         {LeftIcon && (
           <LeftIcon
@@ -175,12 +196,13 @@ export function SelectInput({
           />
         )}
         <select
+          {...field}
           className={cn(
-            "w-full h-11 rounded-full bg-[#F1F1F1] text-base md:text-sm text-[#141416] appearance-none cursor-pointer",
+            "w-full h-11 rounded-full bg-[#F1F1F1] text-sm text-[#141416] appearance-none cursor-pointer text-ellipsis",
             "transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#18181A]/15 focus:bg-[#EFEFEF]",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             LeftIcon ? "pl-10" : "pl-4",
-            "pr-10",
+            "pr-8 md:pr-10",
             error && "ring-2 ring-[#B91C1C]/30 bg-[#FEECEC]/60",
             selectClassName
           )}
@@ -200,10 +222,11 @@ export function SelectInput({
               ))}
         </select>
         <ChevronsUpDown
-          className="w-4 h-4 text-[#5C5C60] absolute right-4 pointer-events-none"
+          className="w-4 h-4 text-[#5C5C60] absolute right-3 md:right-4 pointer-events-none"
           strokeWidth={1.75}
         />
       </div>
+      )}
     </FieldWrapper>
   );
 }
@@ -218,8 +241,10 @@ export function Textarea({
   ...props
 }) {
   return (
-    <FieldWrapper label={label} info={info} helper={helper} error={error} className={className}>
+    <FieldWrapper label={label} info={info} helper={helper} error={error} className={className} id={props.id}>
+      {(field) => (
       <textarea
+        {...field}
         className={cn(
           "w-full min-h-[96px] rounded-[16px] bg-[#F1F1F1] p-4 text-base md:text-sm text-[#141416] placeholder:text-[#8E8E93] resize-y",
           "transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#18181A]/15 focus:bg-[#EFEFEF]",
@@ -229,77 +254,20 @@ export function Textarea({
         )}
         {...props}
       />
+      )}
     </FieldWrapper>
   );
 }
 
-/**
- * Multi-select chip pill input matching 02-components-forms.png
- */
-export function ChipInput({
-  label,
-  info,
-  helper,
-  error,
-  chips = [],
-  onRemove,
-  onAdd,
-  placeholder = "Tambah item...",
-  className = "",
-}) {
-  const [draft, setDraft] = useState("");
-
-  function handleKeyDown(e) {
-    if (e.key === "Enter" && draft.trim()) {
-      e.preventDefault();
-      onAdd?.(draft.trim());
-      setDraft("");
-    } else if (e.key === "Backspace" && !draft && chips.length > 0) {
-      onRemove?.(chips[chips.length - 1]);
-    }
-  }
-
+/** Kotak centang dengan label di kanannya; seluruh barisnya bisa ditekan. */
+export function Checkbox({ label, hint, className = "", ...props }) {
   return (
-    <FieldWrapper label={label} info={info} helper={helper} error={error} className={className}>
-      <div
-        className={cn(
-          "w-full min-h-11 rounded-full bg-[#F1F1F1] px-2 py-1.5 flex flex-wrap items-center gap-1.5",
-          "focus-within:ring-2 focus-within:ring-[#18181A]/15 focus-within:bg-[#EFEFEF] transition-colors"
-        )}
-      >
-        {chips.map((chip) => {
-          const id = typeof chip === "string" ? chip : chip.id;
-          const text = typeof chip === "string" ? chip : chip.label;
-          return (
-            <span
-              key={id}
-              className="inline-flex items-center gap-1.5 bg-white rounded-full px-3 py-1 text-xs font-medium text-[#141416] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-            >
-              <span>{text}</span>
-              {onRemove && (
-                <button
-                  type="button"
-                  onClick={() => onRemove(chip)}
-                  className="tap-clean text-[#8E8E93] hover:text-[#141416] transition-colors cursor-pointer"
-                  aria-label={`Hapus ${text}`}
-                >
-                  <X className="w-3 h-3" strokeWidth={2} />
-                </button>
-              )}
-            </span>
-          );
-        })}
-        {onAdd && (
-          <input
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            className="flex-1 min-w-[110px] bg-transparent text-base md:text-sm text-[#141416] placeholder:text-[#8E8E93] px-2 py-0.5 focus:outline-none"
-          />
-        )}
-      </div>
-    </FieldWrapper>
+    <label className={cn("flex items-start gap-3 min-h-11 md:min-h-9 py-1.5 text-[13.5px] leading-snug", className)}>
+      <input type="checkbox" className="mt-px w-[18px] h-[18px] accent-[#18181A] shrink-0" {...props} />
+      <span className="min-w-0">
+        {label}
+        {hint && <span className="block text-[12.5px] text-[#5C5C60]">{hint}</span>}
+      </span>
+    </label>
   );
 }

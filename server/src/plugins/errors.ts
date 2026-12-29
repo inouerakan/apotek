@@ -1,6 +1,6 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { AppError, type ErrorCode } from "../common/errors.js";
-import { databaseError } from "../db/client.js";
+import { databaseError, isDatabaseUnreachable } from "../db/client.js";
 
 /** Pelanggaran unique constraint yang punya arti bagi pengguna. */
 const UNIQUE_VIOLATIONS: Record<string, [ErrorCode, string]> = {
@@ -58,7 +58,13 @@ export function installErrorHandling(app: FastifyInstance) {
     if (known) return send(request, reply, known);
     // Rincian hanya ke log; client menerima nomor permintaan untuk dilaporkan.
     request.log.error({ err: error }, "kesalahan tak terduga");
-    return send(request, reply, new AppError("INTERNAL_ERROR", "Terjadi kesalahan di server. Hubungi admin."));
+    return send(
+      request,
+      reply,
+      isDatabaseUnreachable(error)
+        ? new AppError("SERVICE_UNAVAILABLE", "Server sedang tidak bisa membuka data. Coba lagi beberapa saat.")
+        : new AppError("INTERNAL_ERROR", "Terjadi kesalahan di server. Hubungi admin."),
+    );
   });
 
   app.setNotFoundHandler((request, reply) =>

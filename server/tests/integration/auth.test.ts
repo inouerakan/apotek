@@ -121,6 +121,7 @@ describe("kata sandi sementara", () => {
     const created = await admin.post("/users", { username: "apoteker.baru", displayName: "Apoteker Uji", roles: ["PHARMACIST"] });
     expect(created.status).toBe(201);
     const temporary = created.body.data.temporary_password as string;
+    expect(temporary).toMatch(/^[A-HJ-NP-Za-km-np-z2-9]{16}$/);
 
     const { access_token } = (await login("apoteker.baru", temporary)).body.data;
     const headers = { authorization: `Bearer ${access_token}` };

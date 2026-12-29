@@ -14,6 +14,7 @@ const healthy: Health = {
   violations: 0,
   diskUsedPercent: 40,
   memoryUsedPercent: 60,
+  cpuLoadPercent: 30,
   connectionsUsedPercent: 10,
 };
 const codes = (change: Partial<Health>) => alertsFor({ ...healthy, ...change }).map((alert) => `${alert.level}:${alert.code}`);
@@ -34,6 +35,7 @@ describe("peringatan sistem", () => {
     [{ diskUsedPercent: 71 }, ["warning:DISK_HIGH"]],
     [{ diskUsedPercent: 86 }, ["critical:DISK_FULL"]],
     [{ memoryUsedPercent: 91 }, ["warning:MEMORY_HIGH"]],
+    [{ cpuLoadPercent: 91 }, ["warning:CPU_HIGH"]],
     [{ connectionsUsedPercent: 81 }, ["warning:CONNECTIONS_HIGH"]],
   ] as [Partial<Health>, string[]][])("%o → %o", (change, expected) => expect(codes(change)).toEqual(expected));
 });

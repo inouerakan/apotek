@@ -25,7 +25,7 @@ function cellValue(cell: Cell, kind: CellKind): string | number | Date | null {
 const wibText = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "long", timeStyle: "short" });
 
 function writeTable(workbook: ExcelJS.stream.xlsx.WorkbookWriter, report: Report, table: Table) {
-  const heading = [report.pharmacy, `${report.title} — ${table.name}`, ...report.subtitle];
+  const heading = [report.pharmacy, `${report.title}: ${table.name}`, ...report.subtitle];
   heading.push(`Dibuat ${wibText.format(new Date(report.generatedAt))} WIB oleh ${report.generatedBy}`);
   const headerRow = heading.length + 2;
   const lastColumn = table.columns.length;

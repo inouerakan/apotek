@@ -53,10 +53,10 @@ export const sales = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    index("sales_sold_at_idx").on(t.soldAt.desc()),
+    index("sales_sold_at_idx").on(t.soldAt),
     index("sales_patient_idx").on(t.patientId),
     index("sales_prescription_idx").on(t.prescriptionId),
-    index("sales_cashier_idx").on(t.cashierUserId, t.soldAt.desc()),
+    index("sales_cashier_idx").on(t.cashierUserId, t.soldAt),
     check(
       "sales_totals",
       sql`${t.subtotal} >= 0 and ${t.consultationFee} >= 0

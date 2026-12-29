@@ -97,6 +97,17 @@ describe("obat", () => {
     expect((await create("250 mg")).status).toBe(201);
   });
 
+  it("mengurutkan menurut nama, kecuali barcode yang persis dicari", async () => {
+    const baseUnitId = await unitId(pharmacist);
+    ok(await pharmacist.post("/medicines", { name: "Urut Zeta", baseUnitId }));
+    ok(await pharmacist.post("/medicines", { name: "Urut Alfa", barcode: "8990000999001", baseUnitId }));
+    ok(await pharmacist.post("/medicines", { name: "Urut 8990000999002", baseUnitId }));
+    ok(await pharmacist.post("/medicines", { name: "Urut Beta", barcode: "8990000999002", baseUnitId }));
+    const names = async (search: string) => ok(await pharmacist.get(`/medicines?search=${search}`)).map((row: { name: string }) => row.name);
+    expect(await names("urut")).toEqual(["Urut 8990000999002", "Urut Alfa", "Urut Beta", "Urut Zeta"]);
+    expect(await names("8990000999002")).toEqual(["Urut Beta", "Urut 8990000999002"]);
+  });
+
   it("tidak mengirim harga ke dokter dan tidak mengirim harga pokok ke kasir", async () => {
     const medicine = await createMedicine(pharmacist, { cost: 1_000, price: 1_500 });
     const internal = /purchase_cost|markup|profit|margin|unit_cost/;

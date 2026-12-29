@@ -9,6 +9,13 @@ export const iso = (column: unknown) => sql<string | null>`to_json(${column}) #>
 
 export const totalRows = sql<number>`(count(*) over())::int`;
 
+/**
+ * Pengganti `totalRows` untuk tabel yang terus membesar. `count(*) over()` menyusun semua baris beserta join-nya,
+ * sedangkan ini cukup menghitung, dan halamannya sendiri dibaca lewat indeks. Pakai `left join` di `source`
+ * supaya PostgreSQL bisa melewati tabel yang tidak ikut disaring.
+ */
+export const countOf = (source: SQL, filter: SQL) => sql`(select count(*)::int from ${source} ${filter})`;
+
 export const limitOffset = (query: { page: number; pageSize: number }) =>
   sql`limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`;
 

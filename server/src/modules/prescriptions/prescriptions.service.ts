@@ -75,6 +75,8 @@ function prescriptionDto(ctx: Context, row: repository.PrescriptionRow, items: r
       /** Nama di master saat ini; berbeda dari tulisan dokter bila item manual sudah dihubungkan. */
       catalog_name: item.catalog_name === null ? null : medicineLabel(item.catalog_name, item.catalog_strength),
       unit: item.unit_label_snapshot,
+      /** Jumlah desimal yang diterima satuan ini; null untuk obat yang ditulis manual. */
+      unit_precision: item.unit_precision,
       dosage_instruction: item.dosage_instruction,
       quantity_prescribed: qty(item.quantity_prescribed),
       quantity_dispensed: qty(item.quantity_dispensed),

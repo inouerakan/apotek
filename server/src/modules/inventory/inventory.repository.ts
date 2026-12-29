@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { addDays, withinWibDates } from "../../common/dates.js";
 import type { Executor } from "../../db/client.js";
-import { contains, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { contains, countOf, iso, limitOffset, totalRows, where } from "../../db/sql.js";
 import { isSellable } from "../medicines/medicines.repository.js";
 import type { BatchesQuery, ListAdjustmentsQuery, MovementsQuery, StockQuery } from "./inventory.schemas.js";
 
@@ -154,12 +154,18 @@ export interface MovementRow extends Record<string, unknown> {
 }
 
 export async function listMovements(db: Executor, query: MovementsQuery) {
+  const filter = where([
+    query.medicineId ? sql`sm.medicine_id = ${query.medicineId}` : undefined,
+    query.batchId ? sql`sm.batch_id = ${query.batchId}` : undefined,
+    query.movementType ? sql`sm.movement_type = ${query.movementType}` : undefined,
+    ...withinWibDates(sql`sm.created_at`, query.dateFrom, query.dateTo),
+  ]);
   const result = await db.execute<MovementRow>(sql`
     select sm.id, ${iso(sql`sm.created_at`)} as created_at, sm.medicine_id, m.name as medicine_name, m.strength,
       u.code as unit, sm.batch_id, b.batch_no, b.expiry_date::text as expiry_date, sm.movement_type, sm.quantity_delta,
       sm.unit_cost_snapshot, sm.reference_type, sm.reference_id,
       coalesce(pi.invoice_no, sl.receipt_no, ia.adjustment_no) as reference_no, sm.reversal_of_id, sm.reason,
-      a.display_name as actor_name, ${totalRows} as total
+      a.display_name as actor_name, ${countOf(sql`stock_movements sm`, filter)} as total
     from stock_movements sm
     join medicines m on m.id = sm.medicine_id
     join units u on u.id = m.base_unit_id
@@ -168,12 +174,7 @@ export async function listMovements(db: Executor, query: MovementsQuery) {
     left join purchase_invoices pi on sm.reference_type = 'PURCHASE_INVOICE' and pi.id = sm.reference_id
     left join sales sl on sm.reference_type = 'SALE' and sl.id = sm.reference_id
     left join inventory_adjustments ia on sm.reference_type = 'ADJUSTMENT' and ia.id = sm.reference_id
-    ${where([
-      query.medicineId ? sql`sm.medicine_id = ${query.medicineId}` : undefined,
-      query.batchId ? sql`sm.batch_id = ${query.batchId}` : undefined,
-      query.movementType ? sql`sm.movement_type = ${query.movementType}` : undefined,
-      ...withinWibDates(sql`sm.created_at`, query.dateFrom, query.dateTo),
-    ])}
+    ${filter}
     order by sm.created_at desc, sm.id
     ${limitOffset(query)}
   `);

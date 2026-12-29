@@ -1,6 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import pdfmake from "pdfmake";
-import roboto from "pdfmake/fonts/Roboto.js";
+import { INK, MUTED, pdfmake } from "../../../common/pdf.ts";
 import type { Cell, CellKind, Column, Report, Table } from "./report.ts";
 
 const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 });
@@ -78,7 +77,7 @@ export function fitColumns(columns: readonly Column[], texts: readonly (readonly
 function tableContent({ name, columns, rows, totals }: Table, isFirst: boolean): object[] {
   const heading = { text: name, style: "section", margin: [0, isFirst ? 6 : 14, 0, 4] };
   if (rows.length === 0) {
-    return [heading, { text: "Tidak ada data pada periode dan saringan ini.", color: "#5C5C61" }];
+    return [heading, { text: "Tidak ada data pada periode dan saringan ini.", color: MUTED }];
   }
   const texts = [
     columns.map((column) => column.header),
@@ -108,13 +107,7 @@ function tableContent({ name, columns, rows, totals }: Table, isFirst: boolean):
   ];
 }
 
-const fontFiles = new Set<string>(Object.values(roboto.Roboto));
-
 export async function renderPdf(report: Report, path: string) {
-  pdfmake.setFonts(roboto);
-  // Dokumen hanya berisi teks: tidak ada alasan membuka URL atau berkas selain fon.
-  pdfmake.setUrlAccessPolicy(() => false);
-  pdfmake.setLocalAccessPolicy((file) => fontFiles.has(file));
   pdfmake.setTableLayouts({
     report: {
       hLineWidth: (index: number, node: { table: { body: unknown[] } }) =>
@@ -135,25 +128,25 @@ export async function renderPdf(report: Report, path: string) {
     pageOrientation: "landscape",
     pageMargins: [MARGIN, 46, MARGIN, 34],
     info: { title: report.title, author: report.pharmacy },
-    defaultStyle: { font: "Roboto", fontSize: FONT_SIZE, color: "#141416" },
+    defaultStyle: { font: "Roboto", fontSize: FONT_SIZE, color: INK },
     styles: { section: { bold: true, fontSize: 9.5 } },
     header: {
       margin: [MARGIN, 20, MARGIN, 0],
       columns: [
         { text: report.pharmacy, bold: true, fontSize: 9 },
-        { text: report.title, alignment: "right", fontSize: 9, color: "#5C5C61" },
+        { text: report.title, alignment: "right", fontSize: 9, color: MUTED },
       ],
     },
     footer: (page: number, pages: number) => ({
       margin: [MARGIN, 8, MARGIN, 0],
       columns: [
-        { text: generated, color: "#5C5C61" },
-        { text: `Halaman ${page} dari ${pages}`, alignment: "right", color: "#5C5C61" },
+        { text: generated, color: MUTED },
+        { text: `Halaman ${page} dari ${pages}`, alignment: "right", color: MUTED },
       ],
     }),
     content: [
       { text: report.title, bold: true, fontSize: 14 },
-      ...report.subtitle.map((text) => ({ text, fontSize: 8.5, color: "#5C5C61", margin: [0, 2, 0, 0] })),
+      ...report.subtitle.map((text) => ({ text, fontSize: 8.5, color: MUTED, margin: [0, 2, 0, 0] })),
       ...report.tables.flatMap((table, index) => tableContent(table, index === 0)),
     ],
   });

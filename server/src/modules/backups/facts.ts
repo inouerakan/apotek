@@ -31,7 +31,8 @@ const VIOLATIONS = `
       ) d on d.prescription_item_id = i.id
       where i.quantity_dispensed <> coalesce(d.qty, 0))::int as prescriptions_off_dispensing,
     (select count(*) from sales s
-      where s.subtotal <> (select coalesce(sum(line_total), 0) from sale_items si where si.sale_id = s.id))::int as sales_off_items
+      left join (select sale_id, sum(line_total) as total from sale_items group by sale_id) i on i.sale_id = s.id
+      where s.subtotal <> coalesce(i.total, 0))::int as sales_off_items
 `;
 
 export async function databaseFacts(client: pg.ClientBase): Promise<DatabaseFacts> {

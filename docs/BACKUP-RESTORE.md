@@ -1,22 +1,22 @@
 # Backup dan Restore
 
-Panduan untuk pemilik apotek dan pengelola server. Semua perintah dijalankan dari folder `server/`.
+Panduan untuk pemilik apotek dan pengelola server. Perintah `npm run ...` dijalankan dari folder `server/` di komputer sendiri. Perintah `docker compose ...` dijalankan di server, sebagai root di `/opt/apotek`.
 
 ## Cara kerjanya
 
 1. Setiap malam mulai pukul 02.00 WIB server menyalin seluruh database, mengenkripsinya, lalu menyimpannya sebagai satu berkas `.tar`.
 2. Isi database hanya bisa dibuka dengan **private key** yang dipegang pemilik apotek. Server hanya menyimpan public key, jadi server yang dibobol tidak bisa membuka backup lama.
 3. Bila Google Drive aktif, berkas disalin ke sana. Backup baru dicatat berhasil setelah salinannya terbukti sama persis (checksum).
-4. Kegagalan muncul sebagai peringatan di menu Backup dan dicoba lagi tiap jam.
+4. Kegagalan muncul sebagai peringatan di **Pengaturan → Backup** dan dicoba lagi tiap jam.
 
 | Jenis | Kapan dibuat | Disimpan |
 | :-- | :-- | :-- |
 | Harian | Setiap malam | 30 hari |
 | Mingguan | Backup pertama yang berhasil tiap minggu | 8 minggu |
 | Triwulanan | Backup pertama yang berhasil tiap triwulan | 460 hari (minimal 4 triwulan) |
-| Manual | Lewat menu Backup atau `npm run backup` | 90 hari |
+| Manual | Tombol **Backup sekarang**, atau otomatis sebelum tiap rilis | 90 hari |
 
-Arsip lama hanya dihapus setelah backup baru berhasil. Buat backup manual sebelum setiap rilis atau migration.
+Arsip lama hanya dihapus setelah backup baru berhasil.
 
 > **Bila private key hilang, semua backup tidak bisa dibuka oleh siapa pun, termasuk pembuat aplikasi.** Simpan minimal dua salinan di tempat berbeda, misalnya flash disk di brankas dan password manager.
 
@@ -32,18 +32,9 @@ Perintah ini menyimpan private key ke berkas itu dan menampilkan public key (`ag
 
 ## 2. Mengaktifkan backup di server
 
-Isi `server/.env`:
+Server yang dipasang dengan `deploy/siapkan.sh` langsung membuat backup setiap malam. Periksa dengan menekan **Backup sekarang** di **Pengaturan → Backup**.
 
-```ini
-BACKUP_DATABASE_URL=postgresql://apotek_backup:...@127.0.0.1:5432/apotek
-BACKUP_ENCRYPTION_RECIPIENT=age1...
-BACKUP_DIR=/var/lib/apotek/backups
-SCHEDULER_ENABLED=true
-```
-
-`apotek_backup` adalah role database yang hanya bisa membaca. Server perlu `pg_dump` versi 17; image Docker di folder `deploy/` sudah memuatnya. Server menolak menyala bila jadwal aktif tetapi konfigurasinya belum lengkap.
-
-Setelah itu coba `npm run backup`, atau tombol **Backup sekarang** di menu Backup.
+Yang menentukannya ada di `/opt/apotek/api.env`: `BACKUP_ENCRYPTION_RECIPIENT` (public key), `BACKUP_DATABASE_URL` (akun database yang hanya bisa membaca), dan `SCHEDULER_ENABLED`. Server menolak menyala bila jadwal aktif tetapi konfigurasinya belum lengkap.
 
 ## 3. Menyimpan salinan di luar server
 
@@ -61,12 +52,17 @@ Aplikasi hanya diberi akses ke berkas buatannya sendiri, bukan ke seluruh isi Dr
    npm run backup:drive-login -- --client client_secret.json --out google-drive.json
    ```
    Buka alamat yang tampil dan setujui. Perintah ini juga membuat folder "Backup Apotek Mandala Medika" dan mencetak ID-nya.
-5. Pindahkan `google-drive.json` ke server, di luar folder aplikasi, lalu isi:
+5. Kirim `google-drive.json` ke server, lalu simpan di folder data:
+   ```bash
+   install -m 600 -o 1000 -g 1000 google-drive.json /var/lib/apotek/ && rm google-drive.json
+   ```
+6. Ubah tiga baris ini di `/opt/apotek/api.env`, lalu jalankan `docker compose up -d --wait api`:
    ```ini
    GOOGLE_DRIVE_ENABLED=true
    GOOGLE_DRIVE_FOLDER_ID=...
-   GOOGLE_APPLICATION_CREDENTIALS=/etc/apotek/google-drive.json
+   GOOGLE_APPLICATION_CREDENTIALS=/data/google-drive.json
    ```
+7. Tekan **Backup sekarang**, lalu pastikan berkasnya muncul di folder Drive.
 
 ### Cara B: service account (Google Workspace)
 
@@ -74,36 +70,59 @@ Service account tidak punya kuota simpan sendiri, jadi foldernya **harus** berad
 
 ### Cara C: tanpa Google Drive
 
-Unduh berkas dari menu Backup secara berkala dan simpan di luar server. Menu Backup terus menampilkan peringatan selama belum ada salinan otomatis.
+Unduh berkas dari **Pengaturan → Backup** secara berkala dan simpan di luar server. Peringatannya terus tampil selama belum ada salinan otomatis.
 
 ## 4. Uji restore
 
 Lakukan sebelum aplikasi dipakai sungguhan, lalu minimal tiap tiga bulan. Peringatan muncul bila sudah lewat 100 hari.
 
-Siapkan PostgreSQL 17 di komputer lain, jangan di server production. Unduh backup dari menu Backup, lalu:
+Jalankan di komputer lain, jangan di server production. Unduh backup dari **Pengaturan → Backup** dan taruh satu folder dengan private key. Dengan Docker, dari folder itu (terminal Linux, macOS, atau WSL di Windows):
+
+```bash
+docker network create uji-restore
+docker run -d --rm --name pg-uji --network uji-restore -e POSTGRES_PASSWORD=uji postgres:17-alpine
+until docker exec pg-uji pg_isready -q -h 127.0.0.1; do sleep 1; done
+docker run --rm --user root --network uji-restore -v "$PWD:/kerja" \
+  -e ADMIN_DATABASE_URL=postgresql://postgres:uji@pg-uji:5432/postgres apotek-api:0.1.0 \
+  node dist/scripts/restore-check.js --file /kerja/apotek-....tar --identity /kerja/backup-key.txt --report /kerja/hasil.json
+docker stop pg-uji && docker network rm uji-restore
+```
+
+Tanpa Docker, dengan PostgreSQL 17 yang terpasang sendiri:
 
 ```bash
 ADMIN_DATABASE_URL=postgresql://postgres:...@127.0.0.1:5432/postgres \
 npm run restore:check -- --file apotek-....tar --identity D:/kunci-apotek/backup-key.txt --report hasil.json
 ```
 
-Perintah ini memulihkan backup ke database sementara, membandingkan isinya dengan catatan saat backup dibuat, menjalankan aplikasi di atasnya, lalu menghapus database itu. Catat hasilnya di menu Backup → **Catat uji restore** dengan memilih `hasil.json`.
+Perintah ini memulihkan backup ke database sementara, membandingkan isinya dengan catatan saat backup dibuat, menjalankan aplikasi di atasnya, lalu menghapus database itu. Catat hasilnya di **Pengaturan → Backup → Catat uji restore** dengan memilih `hasil.json`.
 
 Yang diperiksa: checksum, dekripsi, versi skema, jumlah baris tiap tabel, total penjualan dan stok, kecocokan stok dengan mutasi, kuota resep dengan penyerahan, serta login dan pembukaan modul utama.
 
 ## 5. Memulihkan setelah bencana
 
-1. Siapkan server dan PostgreSQL 17 baru, lalu pasang aplikasi versi yang sama atau lebih baru (`docs/DEPLOYMENT.md`).
-2. Buat role dan database kosong: isi URL database di `server/.env` dengan nama database baru, lalu `npm run db:provision`.
-3. Salin backup dan private key ke server itu, lalu pulihkan:
+Pemulihan selalu ke database baru yang kosong. Database yang sudah berisi tabel ditolak, jadi data yang sedang dipakai tidak bisa tertimpa.
+
+1. Tentukan tempatnya:
+   - **Server baru:** ikuti `docs/DEPLOYMENT.md` bagian 2 dan 3, muat image-nya, salin folder `deploy`, lalu jalankan `./siapkan.sh`. Jangan menjalankan `./rilis.sh` dulu.
+   - **Server yang sama**, misalnya datanya rusak: hentikan API dan arahkan konfigurasi ke nama database baru. Database lama tetap utuh.
+     ```bash
+     docker compose stop api
+     sed -i 's#:5432/apotek$#:5432/apotek_pulih#' api.env migrate.env
+     ```
+2. Salin berkas backup dan private key ke `/root/pulih/`.
+3. Buat database kosong, pulihkan, lalu nyalakan aplikasi. Pakai versi aplikasi yang sama dengan saat backup dibuat, atau yang lebih baru:
    ```bash
-   npm run restore -- --file apotek-....tar --identity backup-key.txt --target postgresql://apotek_owner:...@127.0.0.1:5432/apotek_baru
+   sed -i 's/^RILIS=.*/RILIS=0.1.0/' .env
+   docker compose run --rm migrate node dist/scripts/db-provision.js
+   docker compose run --rm --user root -v /root/pulih:/pulih:ro migrate \
+     node dist/scripts/restore.js --file /pulih/apotek-....tar --identity /pulih/backup-key.txt
+   docker compose run --rm migrate        # memasang hak akses, dan menaikkan skema bila perlu
+   docker compose up -d --wait api
    ```
-   Database yang sudah berisi tabel ditolak, jadi data yang sedang dipakai tidak bisa tertimpa.
-4. Pasang hak akses: `npm run db:migrate`.
-5. Nyalakan aplikasi, masuk, lalu periksa pasien, resep, transaksi, dan stok terakhir.
-6. Arahkan domain ke server baru **setelah pemilik apotek menyetujui**.
-7. **Hapus private key dari server.**
+4. Masuk ke aplikasi, lalu periksa pasien, resep, transaksi, dan stok terakhir.
+5. **Setelah pemilik apotek menyetujui**, arahkan domain ke server baru (`docs/DEPLOYMENT.md` bagian 5).
+6. **Hapus private key dari server:** `rm -r /root/pulih`.
 
 Transaksi yang dibuat setelah backup terakhir tidak ikut pulih. Bandingkan dengan struk kertas, lalu catat ulang.
 

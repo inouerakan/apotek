@@ -44,7 +44,7 @@ export const exportJobs = pgTable(
     completedAt: instant("completed_at"),
     errorMessage: text("error_message"),
   },
-  (t) => [index("export_jobs_requested_idx").on(t.requestedBy, t.createdAt.desc())],
+  (t) => [index("export_jobs_requested_idx").on(t.requestedBy, t.createdAt)],
 );
 
 export const backupRuns = pgTable(
@@ -69,7 +69,7 @@ export const backupRuns = pgTable(
     /** Saat berkas dihapus oleh kebijakan retensi. */
     prunedAt: instant("pruned_at"),
   },
-  (t) => [index("backup_runs_started_idx").on(t.startedAt.desc())],
+  (t) => [index("backup_runs_started_idx").on(t.startedAt)],
 );
 
 export const restoreDrills = pgTable("restore_drills", {

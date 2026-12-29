@@ -1,6 +1,6 @@
 /**
  * Centralized lightweight Motion presets for Apotek v2.
- * GPU-friendly only (`opacity`, `scale`, `x`, `y`, `layoutId`) — zero SVG filters.
+ * GPU-friendly only (`opacity`, `scale`, `x`, `y`, `layoutId`), no SVG filters.
  */
 
 export const TACTILE_SPRING = {

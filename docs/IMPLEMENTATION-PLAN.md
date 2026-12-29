@@ -1,4 +1,4 @@
-# Rencana Implementasi — Apotek Mandala Medika
+# Rencana Implementasi: Apotek Mandala Medika
 
 Sumber kebutuhan: [SDD-BACKEND.md](SDD-BACKEND.md). Keputusan dan asumsi: [DECISIONS.md](DECISIONS.md). Kontrak data: [DATA_CONTRACT.md](DATA_CONTRACT.md).
 
@@ -24,19 +24,19 @@ Branch kerja: `feature/backend-pharmacy-system` (dari `main` @ `d882ed1`). Tidak
 | # | Temuan | Ditangani di |
 | :-- | :-- | :-- |
 | 1 | Belum ada backend, tes, linter, maupun CI | Phase 1 |
-| 2 | Identitas apotek contoh (alamat, SIA, SIPA, apoteker) di `src/services/config.js` ikut tercetak di dokumen | Phase 3 dan 9 — server menjadi sumber; contoh hanya untuk MOCK |
-| 3 | Nama petugas berupa teks bebas dari client | Phase 2 dan 9 — diambil dari akun login |
-| 4 | Pasien dikenali lewat NIK (wajib) | Phase 3 dan 9 — No. RM menjadi identitas utama, NIK opsional |
-| 5 | Status resep `EXHAUSTED` tidak cocok dengan status SDD | Phase 5 dan 9 — UI memakai status SDD |
-| 6 | Salinan resep memakai `created_at` sebagai tanggal resep | Phase 5 — memakai `prescription_date` |
+| 2 | Identitas apotek contoh (alamat, SIA, SIPA, apoteker) di `src/services/config.js` ikut tercetak di dokumen | Phase 3 dan 9: server menjadi sumber; contoh hanya untuk MOCK |
+| 3 | Nama petugas berupa teks bebas dari client | Phase 2 dan 9: diambil dari akun login |
+| 4 | Pasien dikenali lewat NIK (wajib) | Phase 3 dan 9: No. RM menjadi identitas utama, NIK opsional |
+| 5 | Status resep `EXHAUSTED` tidak cocok dengan status SDD | Phase 5 dan 9: UI memakai status SDD |
+| 6 | Salinan resep memakai `created_at` sebagai tanggal resep | Phase 5: memakai `prescription_date` |
 | 7 | Pembelian hanya satu obat per submit, tanpa supplier/batch/kedaluwarsa | Phase 4 dan 9 |
 | 8 | Stok hanya satu angka; tidak ada batch, ledger, atau FEFO | Phase 4 |
-| 9 | Jumlah obat hanya bilangan bulat | Phase 9 — mengikuti presisi satuan |
+| 9 | Jumlah obat hanya bilangan bulat | Phase 9: mengikuti presisi satuan |
 | 10 | Belum ada harga, POS, struk, maupun biaya konsultasi | Phase 3 dan 6 |
 | 11 | `apiClient.js` belum menangani token, 401/403/429, dan `Idempotency-Key` | Phase 9 |
 | 12 | Ekspor CSV belum terlindung dari formula injection | Phase 7 dan 9 |
 | 13 | Tauri: `csp: null`, command `greet` sisa template, belum ada penyimpanan rahasia dan proyek Android | Phase 9 |
-| 14 | Origin dev adalah port **1420**, bukan 5173 seperti contoh SDD | Phase 1 — allowlist CORS dari env |
+| 14 | Origin dev adalah port **1420**, bukan 5173 seperti contoh SDD | Phase 1: allowlist CORS dari env |
 
 ### 1.3 Baseline sebelum perubahan
 
@@ -147,12 +147,12 @@ Aturan struktur yang ditegakkan:
 
 Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah sebenarnya.
 
-### Phase 0 — selesai
+### Phase 0: selesai
 
 - Audit seluruh frontend, dokumen, dan `src-tauri/` selesai; tidak ada kode fitur yang diubah.
 - Baseline build frontend: sukses (lihat 1.3).
 
-### Phase 1 — Fondasi backend: selesai
+### Phase 1, fondasi backend: selesai
 
 | Hal | Hasil aktual |
 | :-- | :-- |
@@ -162,7 +162,7 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Admin pertama | `npm run admin:create` diuji pada database pengembangan |
 | CI | `.github/workflows/ci.yml` ditulis, **belum pernah berjalan** karena branch belum di-push |
 
-### Phase 2 — Auth, pengguna, role, audit: selesai
+### Phase 2, auth, pengguna, role, audit: selesai
 
 | Hal | Hasil aktual |
 | :-- | :-- |
@@ -171,14 +171,14 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Typecheck, lint | Bersih |
 | Bug yang ditemukan tes | Rotasi refresh token menyalin `id` sesi lama (diperbaiki); deteksi pemakaian ulang token terlalu luas (diperbaiki) |
 
-### Phase 3 — Data master dan harga: selesai
+### Phase 3, data master dan harga: selesai
 
 | Hal | Hasil aktual |
 | :-- | :-- |
 | Endpoint | 34: pasien 6, dokter 3, supplier 3, pengaturan apotek 4, obat/kategori/satuan 14, harga 4 |
 | Tes | 103 lulus, 0 gagal (9 berkas). Termasuk 12 pasien didaftarkan bersamaan tanpa No. RM ganda, dan pembuktian bahwa respons untuk dokter tidak memuat harga sama sekali |
 
-### Phase 4 — Pembelian dan persediaan: selesai
+### Phase 4, pembelian dan persediaan: selesai
 
 | Hal | Hasil aktual |
 | :-- | :-- |
@@ -187,7 +187,7 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Skenario kritis yang diuji | Draf tidak mengubah stok; kegagalan di baris kedua membatalkan seluruh faktur; posting ditekan 4 kali bersamaan → stok masuk sekali; dua hasil opname atas saldo yang sama → satu ditolak; batch kedaluwarsa keluar dari stok tepat pada pergantian hari WIB; ledger seimbang dengan batch setelah semua skenario, dan perubahan di luar ledger terdeteksi |
 | Alokasi FEFO | 2.000 kombinasi acak: tidak ada alokasi berlebih, tidak ada baris yang terpenuhi sebagian |
 
-### Phase 5 — Resep dan jadwal bulanan: selesai (backend)
+### Phase 5, resep dan jadwal bulanan: selesai (backend)
 
 | Hal | Hasil aktual |
 | :-- | :-- |
@@ -196,7 +196,7 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Skenario kritis yang diuji | Dokter lain mendapat 404 di setiap jalur (baca, cetak, ubah, batal, lanjutkan) walau tahu UUID-nya; kasir hanya melihat resep yang siap diserahkan dan tanpa catatan dokter; dua perubahan dari versi yang sama → satu ditolak; kedaluwarsa tepat pada pergantian hari WIB; usulan bulan berikutnya tidak membuat resep; 400 akhir periode berturut-turut menghasilkan periode lanjutan yang sah |
 | Belum | Tampilan dokter dikerjakan bersama integrasi frontend (Phase 9) |
 
-### Phase 6 — Kasir, penyerahan, void, dokumen: selesai (backend)
+### Phase 6, kasir, penyerahan, void, dokumen: selesai (backend)
 
 | Hal | Hasil aktual |
 | :-- | :-- |
@@ -209,7 +209,7 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Void | Stok kembali ke batch asal; kuota, status, dan biaya konsultasi resep pulih; void ganda ditolak; void dan penyerahan bersamaan tidak macet |
 | Invarian akhir | Ledger = sisa batch; kuota resep = jumlah penyerahan sah, setelah semua skenario |
 
-### Phase 7 — Ringkasan, laporan, ekspor: selesai (backend)
+### Phase 7, ringkasan, laporan, ekspor: selesai (backend)
 
 | Hal | Hasil aktual |
 | :-- | :-- |
@@ -222,7 +222,7 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Beban | Dibuat di worker thread dari hasil build production: PDF 3.000 baris 1,4 detik, XLSX 50.000 baris 2,0 detik, jeda terlama thread utama 13 ms |
 | Diperbaiki saat pengujian | Label "Total" di kolom waktu menggagalkan PDF; angka dan nomor struk terpotong ke baris berikutnya di PDF |
 
-### Phase 8 — Backup dan restore: selesai (backend)
+### Phase 8, backup dan restore: selesai (backend)
 
 | Hal | Hasil aktual |
 | :-- | :-- |
@@ -238,3 +238,24 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Migration | Database dari versi skema sebelumnya yang sudah berisi data naik ke versi terbaru tanpa perubahan isi |
 | Diperbaiki saat pengujian | `pg_dump` yang gagal dijalankan bisa mematikan server; salinan rusak di Drive tidak pernah bisa pulih; izin Google bisa mati setelah 7 hari bila panduannya tidak menyebut status *In production* |
 | Belum | Halaman Backup di aplikasi (Phase 9) |
+
+### Phase 9, integrasi antarmuka, aplikasi Windows dan Android: selesai
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Antarmuka | Semua halaman memakai API: Kasir, Resep, Pasien, Obat dan stok, Pembelian, Histori, Ringkasan, Laporan, Pengaturan. Mode `MOCK` tinggal untuk demo; build production menolaknya dan tidak memuat data demo (dites) |
+| Endpoint | 110, seluruhnya di [API.md](API.md) yang dibuat dari kode |
+| Tes server | 288 lulus, 0 gagal (24 berkas) |
+| Tes antarmuka | 59 lulus (6 berkas); ESLint bersih di kedua proyek |
+| E2E browser | 40 lulus dengan build production, server sungguhan, PostgreSQL sungguhan, dan perangkat berzona waktu WIT: sesi, hak akses, POS, resep sampai penyerahan bertahap, dua perangkat berebut sisa yang sama, void, faktur, resep bulanan, dokumen, ekspor, jaringan putus |
+| Kepastian transaksi | Server mati di tengah pembayaran: tidak ada transaksi tercatat. Jawaban hilang: dikirim ulang dengan kunci yang sama dan tercatat satu kali. Koneksi database putus saat menyimpan: dinyatakan belum pasti, bukan gagal |
+| Lebar layar dan aksesibilitas | 18 pasangan akun dan halaman di 360, 390, 768, 1280, dan 1440 px: tidak ada yang melebar. axe WCAG 2.2 AA: 0 pelanggaran, termasuk layar masuk dan dialog |
+| Dokumen cetak | Struk 58 dan 80 mm, surat resep, dan salinan resep adalah tiga template terpisah. Surat A4 beberapa halaman: kop ada di tiap halaman, tanda tangan selalu bersama butir terakhir. PDF dari server diperiksa halaman demi halaman |
+| Windows | E2E lulus pada aplikasi yang dipasang dari installer: masuk, berjualan, tetap masuk setelah dibuka ulang, server lain ditolak CSP, keluar. Installer 2,43 MiB, tanpa hak admin; pemasangan dan pencopotan senyap bersih |
+| Android | E2E APK debug lulus di emulator Android 17: masuk, berjualan, jaringan putus, tetap masuk setelah dibuka ulang, keluar. APK rilis (R8 aktif) diuji lewat sentuhan: PDF struk tersimpan ke Downloads, sesi bertahan setelah ditutup paksa, mode pesawat menjadi mode baca lalu pulih |
+| APK rilis | ARM 32 dan 64-bit, 14,1 MB, target Android 17, minimal Android 7. Izin hanya internet dan status jaringan. Tidak bisa di-debug, tanpa cadangan otomatis, tanpa HTTP polos, selaras halaman memori 16 KB |
+| Volume | Dengan 100.116 transaksi, 30.022 resep, dan 20.028 pasien: ringkasan 7 hari 31 ms, daftar transaksi, resep, dan penyerahan paling lama 11 ms, laporan laba setahun 209 ms (median) |
+| Diperbaiki saat pengujian | Ketukan Bayar hilang saat keyboard ponsel terbuka; koneksi database putus dijawab 500 sehingga pengulangan bisa mencatat ganda; index urutan yang tidak pernah dipakai PostgreSQL; pustaka Android belum selaras 16 KB; tombol status 32 px di ponsel |
+| Belum diuji | Ponsel fisik, printer struk dan pemindai barcode sungguhan, CI di GitHub (branch belum di-push), dan installer dari toolchain MSVC. Komputer pengembangan tidak punya Visual Studio Build Tools, jadi `.exe` dibangun dengan toolchain GNU |
+
+Laporan gerbang mutu antarmuka: [UI-QUALITY-GATE.md](UI-QUALITY-GATE.md).

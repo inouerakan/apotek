@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { migrateDatabase, roleOf } from "../../src/db/migrate.js";
 import { createTestApp, ORIGIN, type Session, type TestApp } from "../helpers/app.js";
 
@@ -37,6 +38,28 @@ describe("server", () => {
     await t.owner.query("ALTER TABLE audit_logs_hilang RENAME TO audit_logs");
     expect(broken).toMatchObject({ status: 500, body: { ok: false, code: "INTERNAL_ERROR" } });
     expect(JSON.stringify(broken.body)).not.toMatch(/select|audit_logs|\.ts|node_modules/i);
+  });
+
+  it("menjawab 503 bila koneksi database putus di tengah perintah, lalu pulih sendiri", async () => {
+    const holder = await t.owner.connect();
+    await holder.query("BEGIN; LOCK TABLE audit_logs IN ACCESS EXCLUSIVE MODE");
+    const superuser = new pg.Client({ connectionString: t.urls.admin });
+    await superuser.connect();
+    const waiting = admin.get("/audit-logs");
+    await vi.waitFor(async () => {
+      const { rowCount } = await superuser.query(
+        "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+      );
+      expect(rowCount).toBeGreaterThan(0);
+    });
+    await superuser.end();
+    await holder.query("ROLLBACK");
+    holder.release();
+
+    const cut = await waiting;
+    expect(cut).toMatchObject({ status: 503, body: { ok: false, code: "SERVICE_UNAVAILABLE" } });
+    expect(JSON.stringify(cut.body)).not.toMatch(/select|audit_logs|terminat/i);
+    expect((await admin.get("/audit-logs")).status).toBe(200);
   });
 
   it("hanya mengizinkan origin yang terdaftar", async () => {

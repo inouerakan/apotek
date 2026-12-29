@@ -69,9 +69,9 @@ export const prescriptions = pgTable(
     updatedBy: uuid("updated_by").references(() => users.id),
   },
   (t) => [
-    index("prescriptions_patient_idx").on(t.patientId, t.prescriptionDate.desc()),
-    index("prescriptions_doctor_idx").on(t.doctorId, t.prescriptionDate.desc()),
-    index("prescriptions_date_idx").on(t.prescriptionDate.desc()),
+    index("prescriptions_patient_idx").on(t.patientId, t.prescriptionDate),
+    index("prescriptions_doctor_idx").on(t.doctorId, t.prescriptionDate),
+    index("prescriptions_date_idx").on(t.prescriptionDate),
     index("prescriptions_period_end_idx").on(t.periodEnd).where(sql`${t.repeatSchedule} = 'MONTHLY'`),
     index("prescriptions_parent_idx").on(t.parentPrescriptionId),
     check("prescriptions_fee_nonneg", sql`${t.consultationFeeSnapshot} >= 0`),
@@ -160,7 +160,7 @@ export const dispensingEvents = pgTable(
   },
   (t) => [
     unique("dispensing_events_no_uq").on(t.prescriptionId, t.eventNo),
-    index("dispensing_events_date_idx").on(t.dispensedAt.desc()),
+    index("dispensing_events_date_idx").on(t.dispensedAt),
     // Jaminan database: hanya satu penyerahan sah yang menagih konsultasi per resep.
     uniqueIndex("dispensing_events_fee_once_uq")
       .on(t.prescriptionId)

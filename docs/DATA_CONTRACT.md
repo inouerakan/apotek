@@ -1,4 +1,4 @@
-# Kontrak Data v3 — Frontend ↔ Backend
+# Kontrak Data v3: Frontend ↔ Backend
 
 Kontrak resmi antara React (`src/services/`) dan REST API (`server/`). Menggantikan v2.1; versi lama ada di riwayat git. Daftar endpoint lengkap beserta permission-nya: [API.md](API.md).
 
@@ -56,7 +56,8 @@ Kontrak resmi antara React (`src/services/`) dan REST API (`server/`). Mengganti
 | `CONFLICT` | 409 | Bentrok lain; pesan menjelaskan |
 | `RATE_LIMITED` | 429 | Terlalu banyak percobaan; tunggu |
 | `INTERNAL_ERROR` | 500 | Kesalahan server; sebutkan `requestId` ke admin |
-| `NETWORK_ERROR` | — | Dibuat client: server tidak terjangkau |
+| `SERVICE_UNAVAILABLE` | 503 | Database tidak terjangkau. Client memperlakukannya seperti `NETWORK_ERROR`: mode baca, dan hasil transaksi belum pasti |
+| `NETWORK_ERROR` | - | Dibuat client: server tidak terjangkau |
 
 ### Idempotency
 
@@ -118,7 +119,7 @@ Dokter hanya menerima resep miliknya. Kasir hanya menerima resep yang siap diser
 | `consultation_fee`, `consultation_fee_status` | `UNBILLED`, `BILLED`, `REVERSED`, `WAIVED` |
 | `status` | Lihat di bawah |
 | `version` | Kirim balik sebagai `expectedVersion` saat mengubah atau menyerahkan |
-| `items[]` | `id`, `medicine_id`, `medicine_name`, `unit`, `dosage_instruction`, `quantity_prescribed`, `quantity_dispensed`, `quantity_remaining`, `notes` |
+| `items[]` | `id`, `medicine_id`, `medicine_name`, `unit`, `unit_precision` (kosong untuk obat tanpa master), `dosage_instruction`, `quantity_prescribed`, `quantity_dispensed`, `quantity_remaining`, `notes` |
 
 | Status | Label UI | Bisa diserahkan |
 | :-- | :-- | :-: |
@@ -182,7 +183,7 @@ laba per obat     belum dikurangi diskon transaksi; selisihnya = transaction_dis
 
 Hanya untuk izin `backup.*` (admin). Tidak ada endpoint restore; lihat `BACKUP-RESTORE.md`.
 
-- `GET /admin/system-status` → `alerts[{level: critical|warning, code, message}]`, `database`, `disk`, `memory`, `backup{configured, scheduler_enabled, offsite_enabled, last_status, last_success_at, last_restore_drill_at}`. Tampilkan `alerts` apa adanya; pesannya sudah siap dibaca.
+- `GET /admin/system-status` → `alerts[{level: critical|warning, code, message}]`, `database`, `disk`, `memory`, `cpu`, `backup{configured, scheduler_enabled, offsite_enabled, last_status, last_success_at, last_restore_drill_at}`. Tampilkan `alerts` apa adanya; pesannya sudah siap dibaca.
 - `POST /admin/backups` → `202` dengan status `RUNNING`; pantau lewat `GET /admin/backups/:id`. `CONFLICT` bila masih ada yang berjalan atau server belum dikonfigurasi.
 - Baris backup: `type` `DAILY|WEEKLY|QUARTERLY|MANUAL`, `status` `RUNNING|SUCCESS|FAILED`, `offsite_status` `DISABLED|PENDING|UPLOADED|FAILED`, `can_download`, `error_message`.
 - `GET /admin/backups/:id/download` → berkas `.tar` terenkripsi.
@@ -190,7 +191,7 @@ Hanya untuk izin `backup.*` (admin). Tidak ada endpoint restore; lihat `BACKUP-R
 
 ## 4. Contoh request
 
-### Penjualan retail — `POST /sales`
+### Penjualan retail: `POST /sales`
 
 ```json
 {
@@ -201,7 +202,7 @@ Hanya untuk izin `backup.*` (admin). Tidak ada endpoint restore; lihat `BACKUP-R
 }
 ```
 
-### Penyerahan resep — `POST /prescriptions/:id/dispense`
+### Penyerahan resep: `POST /prescriptions/:id/dispense`
 
 ```json
 {
@@ -212,7 +213,7 @@ Hanya untuk izin `backup.*` (admin). Tidak ada endpoint restore; lihat `BACKUP-R
 }
 ```
 
-### Void — `POST /sales/:id/void`
+### Void: `POST /sales/:id/void`
 
 ```json
 { "reason": "Salah input jumlah obat" }

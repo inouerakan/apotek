@@ -35,6 +35,6 @@ export function healthRoutes(app: FastifyInstance) {
     } catch (error) {
       request.log.error({ err: error }, "database tidak siap");
     }
-    return reply.code(503).send({ ok: false, code: "INTERNAL_ERROR", error: "Server belum siap." });
+    return reply.code(503).send({ ok: false, code: "SERVICE_UNAVAILABLE", error: "Server belum siap." });
   });
 }

@@ -4,7 +4,7 @@ Dibuat otomatis dari kode dengan `npm run docs:api` di folder `server`. Jangan d
 
 Bentuk respons, kode error, dan aturan umum ada di [DATA_CONTRACT.md](DATA_CONTRACT.md).
 
-Jumlah endpoint: 107, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
+Jumlah endpoint: 110, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
 
 ## Autentikasi
 
@@ -871,6 +871,9 @@ Query `GET /api/v1/dispensing-events`
 
 | Endpoint | Izin | Keterangan |
 | --- | --- | --- |
+| `GET /api/v1/sales/:id/receipt-pdf` | `sales.read` | Struk sebagai PDF kertas gulung |
+| `GET /api/v1/dispensing-events/:id/apograph-pdf` | `dispensing.read` | Salinan resep sebagai PDF A4 |
+| `GET /api/v1/prescriptions/:id/print-pdf` | `prescriptions.read.all` atau `prescriptions.read.own` | Surat resep sebagai PDF A4 |
 | `POST /api/v1/document-prints` | `sales.read` atau `dispensing.read` atau `prescriptions.read.all` atau `prescriptions.read.own` | Mencatat pencetakan dokumen, sebagai penanda cetak ulang |
 
 Body `POST /api/v1/document-prints`

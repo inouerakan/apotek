@@ -94,6 +94,15 @@ export function TooltipButton({
   );
 }
 
+const SCREEN_MARGIN = 8;
+
+/** Panel rata kanan bisa keluar dari tepi kiri layar sempit; geser secukupnya. */
+function keepOnScreen(panel) {
+  if (!panel) return;
+  const hidden = SCREEN_MARGIN - (panel.parentElement.getBoundingClientRect().right - panel.offsetWidth);
+  if (hidden > 0) panel.style.right = `${-hidden}px`;
+}
+
 /**
  * Lightweight GPU-only Popover / Dropdown (zero SVG filters, zero ResizeObserver).
  * Automatically cleans up `mousedown` and `keydown` listeners on close/unmount.
@@ -143,6 +152,7 @@ export function Popover({
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={isRight ? keepOnScreen : undefined}
             role="menu"
             initial={
               prefersReduced

@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { withinWibDates } from "../../common/dates.js";
 import type { Executor } from "../../db/client.js";
-import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { contains, countOf, inIds, iso, limitOffset, where } from "../../db/sql.js";
 import type { ListSalesQuery, SaleFilter } from "./sales.schemas.js";
 
 export interface SaleRow extends Record<string, unknown> {
@@ -56,17 +56,19 @@ export interface SalePaymentRow extends Record<string, unknown> {
   reference_no: string | null;
 }
 
-const select = sql`
+const source = sql`sales s
+  left join prescriptions p on p.id = s.prescription_id
+  left join dispensing_events de on de.sale_id = s.id
+  left join users v on v.id = s.voided_by`;
+
+const select = (total: SQL) => sql`
   select s.id, s.receipt_no, s.sale_type, s.status, s.payment_status, ${iso(sql`s.sold_at`)} as sold_at,
     s.cashier_user_id as cashier_id, s.cashier_name_snapshot as cashier_name, s.patient_id,
     s.patient_name_snapshot as patient_name, s.medical_record_no_snapshot as medical_record_no, s.prescription_id,
     p.prescription_no, de.id as dispensing_event_id, de.event_no as dispensing_event_no, s.subtotal, s.discount_total,
     s.consultation_fee, s.grand_total, s.amount_paid, s.change_amount, s.notes, s.void_reason,
-    ${iso(sql`s.voided_at`)} as voided_at, v.display_name as voided_by_name, ${totalRows} as total
-  from sales s
-  left join prescriptions p on p.id = s.prescription_id
-  left join dispensing_events de on de.sale_id = s.id
-  left join users v on v.id = s.voided_by
+    ${iso(sql`s.voided_at`)} as voided_at, v.display_name as voided_by_name, ${total} as total
+  from ${source}
 `;
 
 /** Syarat SQL atas `sales s left join prescriptions p`; dipakai daftar, laporan, dan ekspor. */
@@ -96,8 +98,9 @@ export function saleConditions(filter: SaleFilter): (SQL | undefined)[] {
 }
 
 export async function listSales(db: Executor, query: ListSalesQuery) {
+  const filter = where(saleConditions(query));
   const result = await db.execute<SaleRow>(sql`
-    ${select} ${where(saleConditions(query))}
+    ${select(countOf(source, filter))} ${filter}
     order by s.sold_at desc, s.receipt_no desc
     ${limitOffset(query)}
   `);
@@ -105,7 +108,7 @@ export async function listSales(db: Executor, query: ListSalesQuery) {
 }
 
 export async function findSale(db: Executor, id: string) {
-  const result = await db.execute<SaleRow>(sql`${select} where s.id = ${id}`);
+  const result = await db.execute<SaleRow>(sql`${select(sql`1`)} where s.id = ${id}`);
   return result.rows[0];
 }
 

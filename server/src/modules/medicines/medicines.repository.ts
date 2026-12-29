@@ -83,7 +83,7 @@ export async function listMedicines(db: Executor, today: string, query: ListMedi
         : undefined,
       AVAILABILITY_FILTER[query.availability],
     ])}
-    order by (m.barcode is not null and m.barcode = ${query.search ?? null}) desc nulls last, lower(m.name),
+    order by (m.barcode is not distinct from ${query.search ?? ""}) desc, lower(m.name),
       lower(coalesce(m.strength, '')), m.id
     ${limitOffset(query)}
   `);

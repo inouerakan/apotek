@@ -1,107 +1,58 @@
 import React from "react";
+import { formatNumber } from "../../utils/format";
 import { Card, CardActionCircle } from "../ui";
 
 const SEGMENTS = [
-  { key: "ACTIVE", label: "Aktif", color: "#A85010" },
-  { key: "EXHAUSTED", label: "Habis", color: "#E07028" },
-  { key: "EXPIRED", label: "Kedaluwarsa", color: "#F8A870" },
+  { key: "active", label: "Aktif", color: "#A85010" },
+  { key: "partially_dispensed", label: "Diambil sebagian", color: "#E07028" },
+  { key: "completed", label: "Selesai", color: "#F8A870" },
+  { key: "expired", label: "Lewat masa berlaku", color: "#8E8E93" },
+];
+const OTHERS = [
+  ["draft", "draf"],
+  ["cancelled", "dibatalkan"],
+  ["archived", "diarsipkan"],
 ];
 
-/**
- * PrescriptionStatusCard — Matches "Order Status" hatched segmented bar in 01-layout-fullpage.png.
- */
-export function PrescriptionStatusCard({
-  breakdown = { ACTIVE: 0, EXHAUSTED: 0, EXPIRED: 0, ARCHIVED: 0 },
-  totalPrescriptions = 0,
-  onNavigatePrescriptions,
-}) {
-  const activeCount = Number(breakdown.ACTIVE) || 0;
-  const exhaustedCount = Number(breakdown.EXHAUSTED) || 0;
-  const expiredCount = Number(breakdown.EXPIRED) || 0;
-  const archivedCount = Number(breakdown.ARCHIVED) || 0;
-
-  const mainTotal = activeCount + exhaustedCount + expiredCount;
+/** Batang arsir "Order Status" dari 01-layout-fullpage.png. counts: bagian `prescriptions` dari ringkasan server. */
+export function PrescriptionStatusCard({ counts, onOpen }) {
+  const shown = SEGMENTS.filter(({ key }) => counts[key] > 0);
+  const others = OTHERS.filter(([key]) => counts[key] > 0).map(([key, label]) => `${formatNumber(counts[key])} ${label}`);
 
   return (
     <Card className="p-5 md:p-6 flex flex-col justify-between gap-5 h-full">
       <div className="space-y-4">
-        <h2 className="text-[18px] font-medium tracking-[-0.015em] text-[#141416]">
-          Status Resep
-        </h2>
-
-        {/* Soft callout pill matching "New Orders: 120 ↗" */}
-        <div className="rounded-full bg-[#F9F9F9] border border-[#EFEFEF] pl-5 pr-2 py-2 flex items-center justify-between gap-3">
-          <div className="text-[14px] text-[#5C5C60]">
-            Total Resep:{" "}
-            <strong className="font-mono text-[16px] font-semibold text-[#141416] tabular-nums ml-1">
-              {totalPrescriptions}
-            </strong>
-          </div>
-          <CardActionCircle
-            title="Buka Halaman Resep"
-            variant="white"
-            onClick={onNavigatePrescriptions}
-          />
+        <h2 className="text-[18px] font-medium tracking-[-0.015em]">Status resep</h2>
+        <div className="rounded-full bg-[#F9F9F9] border border-[#EFEFEF] pl-5 pr-2 py-2 flex items-center justify-between gap-3 text-[14px] text-[#5C5C60]">
+          <span>
+            Total resep <strong className="font-mono text-[16px] font-semibold text-[#141416] ml-1">{formatNumber(counts.total)}</strong>
+          </span>
+          <CardActionCircle title="Buka halaman resep" variant="white" onClick={onOpen} />
         </div>
       </div>
 
-      {/* Hatched Segmented Bar (Terracotta scale) */}
       <div className="space-y-4">
-        {mainTotal > 0 ? (
-          <div className="flex items-stretch gap-1.5 h-[88px] md:h-[104px]">
-            {SEGMENTS.map((seg) => {
-              const count = Number(breakdown[seg.key]) || 0;
-              if (count <= 0) return null;
-              const pct = Math.round((count / mainTotal) * 100);
-              return (
-                <div
-                  key={seg.key}
-                  style={{
-                    flexGrow: count,
-                    flexBasis: 0,
-                    backgroundColor: seg.color,
-                  }}
-                  title={`${seg.label}: ${count} resep (${pct}%)`}
-                  className="bg-hatch-accent rounded-[18px] min-w-[24px] transition-all duration-300"
-                />
-              );
-            })}
+        {shown.length > 0 ? (
+          <div className="flex items-stretch gap-1.5 h-[88px] md:h-[104px]" aria-hidden="true">
+            {shown.map(({ key, color }) => (
+              <div key={key} style={{ flexGrow: counts[key], flexBasis: 0, backgroundColor: color }} className="bg-hatch-accent rounded-[18px] min-w-[20px]" />
+            ))}
           </div>
         ) : (
-          <div className="h-[88px] rounded-[18px] bg-hatch-muted flex items-center justify-center text-xs text-[#8E8E93]">
-            Belum ada data resep aktif
-          </div>
+          <div className="h-[88px] rounded-[18px] bg-hatch-muted flex items-center justify-center text-[12.5px] text-[#5C5C60]">Belum ada resep</div>
         )}
-
-        {/* Legend Row */}
-        <div className="grid grid-cols-3 gap-3 pt-1">
-          {SEGMENTS.map((seg) => {
-            const count = Number(breakdown[seg.key]) || 0;
-            return (
-              <div key={seg.key} className="space-y-1 min-w-0">
-                <div className="flex items-center gap-1.5 text-[11.5px] text-[#5C5C60]">
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: seg.color }}
-                  />
-                  <span className="truncate">{seg.label}</span>
-                </div>
-                <div className="font-mono text-[20px] font-medium text-[#141416] tabular-nums leading-none">
-                  {count}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {archivedCount > 0 && (
-          <div className="pt-2.5 border-t border-[#EFEFEF] flex items-center justify-between text-[12px] text-[#8E8E93]">
-            <span>Diarsipkan (nonaktif)</span>
-            <span className="font-mono font-medium text-[#5C5C60] tabular-nums">
-              {archivedCount} resep
-            </span>
-          </div>
-        )}
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-3.5">
+          {SEGMENTS.map(({ key, label, color }) => (
+            <div key={key} className="space-y-1 min-w-0">
+              <dt className="flex items-center gap-1.5 text-[12px] text-[#5C5C60]">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                {label}
+              </dt>
+              <dd className="font-mono text-[20px] font-medium leading-none">{formatNumber(counts[key])}</dd>
+            </div>
+          ))}
+        </dl>
+        {others.length > 0 && <p className="pt-2.5 border-t border-[#EFEFEF] text-[12.5px] text-[#5C5C60]">Di luar itu: {others.join(", ")}.</p>}
       </div>
     </Card>
   );

@@ -2,7 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { can, type Context } from "../../common/context.js";
 import { AppError } from "../../common/errors.js";
 import type { Executor } from "../../db/client.js";
-import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { contains, countOf, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
 import type { PrescriptionStatus } from "./prescriptions.rules.js";
 import type { ListPrescriptionsQuery } from "./prescriptions.schemas.js";
 
@@ -42,6 +42,7 @@ export interface PrescriptionItemRow extends Record<string, unknown> {
   catalog_name: string | null;
   catalog_strength: string | null;
   unit_label_snapshot: string;
+  unit_precision: number | null;
   dosage_instruction: string | null;
   quantity_prescribed: string;
   quantity_dispensed: string;
@@ -74,7 +75,13 @@ export function visibleTo(ctx: Context): SQL {
 export const unlinkedDoctor = () =>
   new AppError("CONFLICT", "Akun Anda belum terhubung ke profil dokter. Hubungi admin.");
 
-const select = (today: string) => sql`
+const source = sql`prescriptions p
+  left join patients pt on pt.id = p.patient_id
+  left join doctors d on d.id = p.doctor_id
+  left join users u on u.id = p.created_by
+  left join prescriptions parent on parent.id = p.parent_prescription_id`;
+
+const select = (today: string, total: SQL) => sql`
   select p.id, p.prescription_no, p.patient_id, pt.name as patient_name, pt.medical_record_no, p.doctor_id,
     d.name as doctor_name, p.prescription_date::text as prescription_date, ${iso(sql`p.recorded_at`)} as recorded_at,
     p.valid_until::text as valid_until, p.repeat_schedule, p.period_start::text as period_start,
@@ -82,38 +89,34 @@ const select = (today: string) => sql`
     exists (select 1 from prescriptions c where c.parent_prescription_id = p.id and c.status <> 'CANCELLED')
       as has_continuation,
     p.consultation_fee_snapshot, p.consultation_fee_status, p.notes, ${statusSql(today)} as status, p.cancel_reason,
-    p.version, u.display_name as created_by_name, ${iso(sql`p.updated_at`)} as updated_at, ${totalRows} as total
-  from prescriptions p
-  join patients pt on pt.id = p.patient_id
-  join doctors d on d.id = p.doctor_id
-  join users u on u.id = p.created_by
-  left join prescriptions parent on parent.id = p.parent_prescription_id
+    p.version, u.display_name as created_by_name, ${iso(sql`p.updated_at`)} as updated_at, ${total} as total
+  from ${source}
 `;
 
 export async function listPrescriptions(ctx: Context, query: ListPrescriptionsQuery) {
   const pattern = query.search ? contains(query.search) : null;
   const { today } = ctx;
+  const filter = where([
+    visibleTo(ctx),
+    query.status === "OPEN" && isOpen(today),
+    query.status && query.status !== "OPEN" ? sql`${statusSql(today)} = ${query.status}` : undefined,
+    query.patientId ? sql`p.patient_id = ${query.patientId}` : undefined,
+    query.doctorId ? sql`p.doctor_id = ${query.doctorId}` : undefined,
+    query.dateFrom ? sql`p.prescription_date >= ${query.dateFrom}` : undefined,
+    query.dateTo ? sql`p.prescription_date <= ${query.dateTo}` : undefined,
+    query.repeatSchedule ? sql`p.repeat_schedule = ${query.repeatSchedule}` : undefined,
+    query.periodEndFrom ? sql`p.period_end >= ${query.periodEndFrom}` : undefined,
+    query.periodEndTo ? sql`p.period_end <= ${query.periodEndTo}` : undefined,
+    query.needsContinuation && needsContinuation,
+    pattern
+      ? sql`(p.prescription_no ilike ${pattern} or pt.name ilike ${pattern} or pt.medical_record_no ilike ${pattern}
+          or d.name ilike ${pattern} or exists (
+            select 1 from prescription_items i
+            where i.prescription_id = p.id and i.removed_at is null and i.medicine_name_snapshot ilike ${pattern}))`
+      : undefined,
+  ]);
   const result = await ctx.db.execute<PrescriptionRow>(sql`
-    ${select(today)}
-    ${where([
-      visibleTo(ctx),
-      query.status === "OPEN" && isOpen(today),
-      query.status && query.status !== "OPEN" ? sql`${statusSql(today)} = ${query.status}` : undefined,
-      query.patientId ? sql`p.patient_id = ${query.patientId}` : undefined,
-      query.doctorId ? sql`p.doctor_id = ${query.doctorId}` : undefined,
-      query.dateFrom ? sql`p.prescription_date >= ${query.dateFrom}` : undefined,
-      query.dateTo ? sql`p.prescription_date <= ${query.dateTo}` : undefined,
-      query.repeatSchedule ? sql`p.repeat_schedule = ${query.repeatSchedule}` : undefined,
-      query.periodEndFrom ? sql`p.period_end >= ${query.periodEndFrom}` : undefined,
-      query.periodEndTo ? sql`p.period_end <= ${query.periodEndTo}` : undefined,
-      query.needsContinuation && needsContinuation,
-      pattern
-        ? sql`(p.prescription_no ilike ${pattern} or pt.name ilike ${pattern} or pt.medical_record_no ilike ${pattern}
-            or d.name ilike ${pattern} or exists (
-              select 1 from prescription_items i
-              where i.prescription_id = p.id and i.removed_at is null and i.medicine_name_snapshot ilike ${pattern}))`
-        : undefined,
-    ])}
+    ${select(today, countOf(source, filter))} ${filter}
     order by p.prescription_date desc, p.recorded_at desc, p.id
     ${limitOffset(query)}
   `);
@@ -121,7 +124,7 @@ export async function listPrescriptions(ctx: Context, query: ListPrescriptionsQu
 }
 
 export async function findPrescription(ctx: Context, db: Executor, id: string) {
-  const result = await db.execute<PrescriptionRow>(sql`${select(ctx.today)} where p.id = ${id} and ${visibleTo(ctx)}`);
+  const result = await db.execute<PrescriptionRow>(sql`${select(ctx.today, sql`1`)} where p.id = ${id} and ${visibleTo(ctx)}`);
   return result.rows[0];
 }
 
@@ -171,7 +174,7 @@ export async function countByDay(ctx: Context, from: string, until: string) {
 /** Resep bulanan pasien yang sama sampai periode tertentu, terbaru lebih dulu. */
 export async function monthlyHistory(ctx: Context, patientId: string, untilPeriodStart: string) {
   const result = await ctx.db.execute<PrescriptionRow>(sql`
-    ${select(ctx.today)}
+    ${select(ctx.today, sql`1`)}
     ${where([
       visibleTo(ctx),
       sql`p.patient_id = ${patientId}`,
@@ -189,10 +192,12 @@ export async function listItems(db: Executor, prescriptionIds: readonly string[]
   if (prescriptionIds.length === 0) return [];
   const result = await db.execute<PrescriptionItemRow>(sql`
     select i.id, i.prescription_id, i.medicine_id, i.medicine_name_snapshot, m.name as catalog_name,
-      m.strength as catalog_strength, i.unit_label_snapshot, i.dosage_instruction, i.quantity_prescribed,
+      m.strength as catalog_strength, i.unit_label_snapshot, u.precision_scale as unit_precision,
+      i.dosage_instruction, i.quantity_prescribed,
       i.quantity_dispensed, i.quantity_remaining, i.notes
     from prescription_items i
     left join medicines m on m.id = i.medicine_id
+    left join units u on u.id = i.unit_id
     where i.removed_at is null and ${inIds(sql`i.prescription_id`, prescriptionIds)}
     order by i.sort_order, i.id
   `);

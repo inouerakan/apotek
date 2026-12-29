@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { dueBackup, expiredRuns, type BackupType, type PastRun } from "../../src/modules/backups/schedule.js";
-import { alertsFor, type Health } from "../../src/modules/backups/system-status.js";
 
 let sequence = 0;
 const run = (startedAt: string, backupType: BackupType, extra: Partial<PastRun> = {}): PastRun => ({
@@ -77,36 +76,5 @@ describe("Masa simpan", () => {
     const only = run("2025-01-01T02:00:00+07:00", "DAILY");
     const unsent = run("2025-01-02T02:00:00+07:00", "DAILY", { status: "FAILED" });
     expect(expiredRuns([only, unsent], at("2026-06-16"))).toEqual([unsent]);
-  });
-});
-
-describe("Peringatan server", () => {
-  const healthy: Health = {
-    now: at("2026-06-16", "10:00"),
-    backupConfigured: true,
-    schedulerEnabled: true,
-    offsiteEnabled: true,
-    lastRunFailed: false,
-    lastSuccessAt: at("2026-06-16"),
-    lastDrillAt: at("2026-06-01"),
-    violations: 0,
-    diskUsedPercent: 40,
-    memoryUsedPercent: 60,
-    connectionsUsedPercent: 10,
-  };
-  const codes = (change: Partial<Health>) => alertsFor({ ...healthy, ...change }).map((alert) => alert.code);
-
-  it("diam saat semuanya sehat", () => expect(codes({})).toEqual([]));
-  it("memberi tahu backup yang gagal, terlambat, atau tidak punya salinan di luar server", () => {
-    expect(codes({ lastRunFailed: true })).toEqual(["BACKUP_FAILED"]);
-    expect(codes({ lastSuccessAt: at("2026-06-15", "02:00") })).toEqual(["BACKUP_STALE"]);
-    expect(codes({ lastSuccessAt: null })).toEqual(["BACKUP_STALE"]);
-    expect(codes({ offsiteEnabled: false })).toEqual(["OFFSITE_DISABLED"]);
-    expect(codes({ lastDrillAt: null })).toEqual(["RESTORE_UNTESTED"]);
-  });
-  it("memberi tahu disk, memori, dan data yang tidak cocok", () => {
-    expect(codes({ diskUsedPercent: 71 })).toEqual(["DISK_HIGH"]);
-    expect(codes({ diskUsedPercent: 90, memoryUsedPercent: 95 })).toEqual(["DISK_FULL", "MEMORY_HIGH"]);
-    expect(codes({ violations: 1 })).toEqual(["DATA_MISMATCH"]);
   });
 });

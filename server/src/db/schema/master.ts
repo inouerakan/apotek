@@ -149,7 +149,7 @@ export const medicinePrices = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("medicine_prices_history_idx").on(t.medicineId, t.effectiveFrom.desc()),
+    index("medicine_prices_history_idx").on(t.medicineId, t.effectiveFrom),
     uniqueIndex("medicine_prices_current_uq").on(t.medicineId).where(sql`${t.effectiveTo} is null`),
     check("medicine_prices_nonneg", sql`${t.purchaseCost} >= 0 and ${t.sellingPrice} >= 0 and ${t.markupValue} >= 0`),
     check(

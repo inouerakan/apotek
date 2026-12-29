@@ -1,175 +1,150 @@
 import React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Lock, Pill } from "lucide-react";
-import { QuotaBadge, Stepper } from "../ui";
-import { LIQUID_SPRING, TACTILE_SPRING } from "../../utils/motion";
-import { cn } from "../../utils/format";
+import { Link2, Lock, Pill } from "lucide-react";
+import { LIQUID_SPRING } from "../../utils/motion";
+import { cn, formatNumber, formatQty, formatRupiah } from "../../utils/format";
+import { Button, QuotaBadge, Stepper } from "../ui";
 
 /**
- * QuotaItemCard — Tactile remaining-limit card + dispensing Stepper for one medicine item.
- * Progress bar animates smoothly with LIQUID_SPRING (no SVG filter — 60fps).
+ * Sisa satu obat pada resep. Dengan `onQtyChange`, jumlah yang diserahkan bisa diatur.
+ * `offer` ({ price, stock }) berasal dari server; `problem` adalah pesan server untuk jumlah yang dipilih.
  */
-export function QuotaItemCard({
-  item,
-  qty = 0,
-  onQtyChange,
-  prescriptionLocked = false,
-  lockReason = "Resep Terkunci",
-}) {
+export function QuotaItemCard({ item, qty = 0, onQtyChange, offer, locked = false, problem, onLink }) {
   const prefersReduced = useReducedMotion();
-  const initial = Number(item?.initial_limit) || 0;
-  const remaining = Number(item?.remaining_limit) || 0;
-  const qtyNum = Number(qty) || 0;
-
-  const isItemEmpty = remaining <= 0;
-  const isDisabled = prescriptionLocked || isItemEmpty;
-  const isOverLimit = !isDisabled && qtyNum > remaining;
-  const remainingAfter = Math.max(0, remaining - qtyNum);
-
-  const remainingPct = initial > 0 ? Math.min(100, Math.round((remaining / initial) * 100)) : 0;
-  const isLow = !isItemEmpty && remainingPct <= 25;
+  const { quantity_prescribed: prescribed, quantity_remaining: remaining, unit } = item;
+  const isDone = remaining <= 0;
+  const isManual = !item.medicine_id;
+  const isQuiet = isDone || locked;
+  const percent = prescribed > 0 ? Math.min(100, Math.round((remaining / prescribed) * 100)) : 0;
+  const isLow = !isDone && percent <= 25;
+  const canTake = Boolean(onQtyChange) && !isDone && !isManual;
 
   return (
-    <div
+    <li
       className={cn(
-        "rounded-[20px] border p-4 md:p-5 transition-colors duration-150",
-        isItemEmpty || prescriptionLocked
+        "@container rounded-[20px] border p-4 md:p-5 transition-colors duration-150",
+        isQuiet
           ? "bg-[#F9F9F9] border-[#EFEFEF]"
-          : isOverLimit
+          : problem
           ? "bg-[#FEECEC]/40 border-[#B91C1C]/30"
-          : qtyNum > 0
+          : qty > 0
           ? "bg-white border-[#18181A]/20 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
           : "bg-white border-[#EFEFEF]"
       )}
     >
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        {/* Left: Medicine info + Remaining quota bar */}
+      <div className="flex flex-col @lg:flex-row @lg:items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-start gap-2.5 min-w-0">
               <div
                 className={cn(
                   "w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5",
-                  isItemEmpty || prescriptionLocked
-                    ? "bg-[#EFEFEF] text-[#8E8E93]"
-                    : "bg-[#FFF3EB] text-[#E07028]"
+                  isQuiet ? "bg-[#EFEFEF] text-[#5C5C60]" : "bg-[#FFF3EB] text-[#A85010]"
                 )}
               >
-                {isItemEmpty ? (
-                  <Lock className="w-4 h-4" strokeWidth={1.85} />
+                {isDone ? (
+                  <Lock className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 ) : (
-                  <Pill className="w-4 h-4" strokeWidth={1.85} />
+                  <Pill className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
                 )}
               </div>
               <div className="min-w-0">
-                <h4
-                  className={cn(
-                    "text-[15px] font-semibold leading-snug break-words",
-                    isItemEmpty ? "text-[#5C5C60]" : "text-[#141416]"
-                  )}
-                >
-                  {item.medicine_name}
-                </h4>
-                <div className="text-[12px] text-[#8E8E93] mt-0.5 leading-snug">
-                  {item.dosage_notes ? item.dosage_notes : `Satuan: ${item.unit}`}
-                  {item.dosage_notes ? ` · ${item.unit}` : ""}
-                </div>
+                <h4 className="text-[15px] font-semibold leading-snug break-words">{item.medicine_name}</h4>
+                {item.catalog_name && item.catalog_name !== item.medicine_name && (
+                  <p className="text-[12.5px] text-[#5C5C60]">Di master: {item.catalog_name}</p>
+                )}
+                <p className="text-[13px] text-[#141416] mt-0.5 leading-snug">{item.dosage_instruction || "Aturan pakai tidak ditulis"}</p>
+                {item.notes && <p className="text-[12.5px] text-[#5C5C60] mt-0.5 leading-snug">{item.notes}</p>}
               </div>
             </div>
-
-            <QuotaBadge remaining={remaining} initial={initial} unit={item.unit} />
+            <QuotaBadge className="@max-sm:hidden" remaining={formatNumber(remaining)} initial={formatNumber(prescribed)} unit={unit} />
           </div>
 
-          {/* Remaining Metric + Animated Hatched Progress Bar */}
           <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="flex items-baseline gap-1.5">
                 <span
                   className={cn(
                     "font-mono text-[26px] font-semibold tracking-tight tabular-nums leading-none",
-                    isItemEmpty
-                      ? "text-[#8E8E93]"
-                      : isLow
-                      ? "text-[#A85010]"
-                      : "text-[#141416]"
+                    isDone ? "text-[#5C5C60]" : isLow ? "text-[#A85010]" : "text-[#141416]"
                   )}
                 >
-                  {remaining}
+                  {formatNumber(remaining)}
                 </span>
-                <span className="text-[12px] font-mono text-[#8E8E93] tabular-nums">
-                  / {initial} {item.unit} tersisa
+                <span className="text-[12px] font-mono text-[#5C5C60] tabular-nums">
+                  / {formatNumber(prescribed)} {unit} tersisa
                 </span>
               </div>
-
-              {isLow && !prescriptionLocked && (
-                <span className="text-[11px] font-medium text-[#A85010] bg-[#FFF3EB] px-2 py-0.5 rounded-full">
-                  Hampir Habis
+              {offer && !isDone && (
+                <span className="font-mono text-[12px] text-[#5C5C60] tabular-nums">
+                  {offer.stock > 0 ? `${formatRupiah(offer.price)} / ${unit}, stok ${formatNumber(offer.stock)}` : <span className="text-[#B91C1C]">Stok habis</span>}
                 </span>
               )}
             </div>
-
-            <div className="h-2.5 w-full rounded-full bg-hatch-muted overflow-hidden">
+            <div className="h-2.5 w-full rounded-full bg-hatch-muted overflow-hidden" aria-hidden="true">
               <motion.div
                 initial={false}
-                animate={{ scaleX: remainingPct / 100 }}
+                animate={{ scaleX: percent / 100 }}
                 transition={prefersReduced ? { duration: 0 } : LIQUID_SPRING}
                 style={{ transformOrigin: "left center", willChange: "transform" }}
                 className={cn(
                   "h-full w-full rounded-full",
-                  isItemEmpty
-                    ? "bg-transparent"
-                    : prescriptionLocked
-                    ? "bg-[#A1A1AA]"
-                    : isLow
-                    ? "bg-[#A85010] bg-hatch-accent"
-                    : "bg-[#E07028] bg-hatch-accent"
+                  isQuiet ? "bg-[#A1A1AA]" : isLow ? "bg-[#A85010] bg-hatch-accent" : "bg-[#E07028] bg-hatch-accent"
                 )}
               />
             </div>
           </div>
-        </div>
 
-        {/* Right (Desktop) / Bottom (Mobile): Dispensing Stepper */}
-        <div className="sm:w-[176px] shrink-0 flex flex-col sm:items-end justify-between gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#EFEFEF]">
-          <div className="flex items-center sm:flex-col sm:items-end justify-between gap-2 w-full">
-            <span className="text-[11.5px] font-medium text-[#5C5C60] sm:text-right">
-              Jumlah Diambil
-            </span>
-
-            <Stepper
-              value={qtyNum}
-              onChange={(val) => onQtyChange?.(item.id, val)}
-              min={0}
-              max={remaining}
-              unit={item.unit}
-              disabled={isDisabled}
-              lockedLabel={isItemEmpty ? "Limit Habis — Terkunci" : lockReason}
-              label={`Jumlah diambil ${item.medicine_name}`}
-            />
-          </div>
-
-          {!isDisabled && (
-            <div className="flex items-center justify-between sm:justify-end gap-2 w-full flex-wrap">
-              {qtyNum > 0 && !isOverLimit && (
-                <span className="text-[11.5px] font-mono text-[#A85010] tabular-nums">
-                  Sisa nanti: <strong>{remainingAfter}</strong> {item.unit}
-                </span>
-              )}
-              {qtyNum !== remaining && (
-                <motion.button
-                  type="button"
-                  whileTap={prefersReduced ? undefined : { scale: 0.94 }}
-                  transition={TACTILE_SPRING}
-                  onClick={() => onQtyChange?.(item.id, remaining)}
-                  className="tap-clean min-h-[44px] sm:min-h-0 px-3.5 sm:px-2.5 sm:py-1 text-[12px] sm:text-[11.5px] font-medium text-[#5C5C60] hover:text-[#141416] bg-[#F1F1F1] hover:bg-[#E8E8E8] rounded-full transition-colors cursor-pointer"
-                >
-                  Ambil Semua ({remaining})
-                </motion.button>
+          {isManual && !isDone && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[#A85010]">
+              <span>Ditulis manual dan belum terhubung ke master obat, jadi belum bisa diserahkan.</span>
+              {onLink && (
+                <Button variant="soft" size="sm" write onClick={onLink}>
+                  <Link2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  Hubungkan
+                </Button>
               )}
             </div>
           )}
+          {problem && (
+            <p role="alert" className="text-[12.5px] text-[#B91C1C]">
+              {problem}
+            </p>
+          )}
         </div>
+
+        {canTake && (
+          <div className="@lg:w-[176px] shrink-0 flex flex-col @lg:items-end justify-between gap-2 pt-3 @lg:pt-0 border-t @lg:border-t-0 border-[#EFEFEF]">
+            <div className="flex items-center @lg:flex-col @lg:items-end justify-between gap-2 w-full">
+              <span className="text-[12px] font-medium text-[#5C5C60] @lg:text-right">Diserahkan</span>
+              <Stepper
+                value={qty}
+                onChange={onQtyChange}
+                max={remaining}
+                precision={item.unit_precision ?? 0}
+                unit={unit}
+                disabled={locked}
+                lockedLabel="Terkunci"
+                label={`Jumlah ${item.medicine_name} yang diserahkan`}
+              />
+            </div>
+            {!locked && (
+              <div className="flex items-center justify-between @lg:justify-end gap-2 w-full flex-wrap">
+                {qty > 0 && qty <= remaining && (
+                  <span className="text-[12px] font-mono text-[#A85010] tabular-nums">
+                    Sisa nanti {formatQty(Number((remaining - qty).toFixed(3)), unit)}
+                  </span>
+                )}
+                {qty !== remaining && (
+                  <Button variant="soft" size="sm" onClick={() => onQtyChange(remaining)}>
+                    Ambil semua
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </li>
   );
 }

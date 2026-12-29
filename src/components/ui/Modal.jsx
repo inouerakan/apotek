@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { EXIT_EASE, TACTILE_SPRING } from "../../utils/motion";
@@ -37,9 +37,28 @@ function useIsMobileViewport() {
   return isMobile;
 }
 
-function useOverlayBehavior(open, onClose) {
+/** Lapisan yang sedang terbuka; hanya yang teratas yang menanggapi Escape. */
+const openLayers = [];
+
+/**
+ * Setiap lapisan menambah satu entri riwayat, sehingga tombol Kembali (Android, browser) menutup dialog
+ * lebih dulu, bukan meninggalkan halaman.
+ */
+function useOverlayBehavior(open, onClose, panelRef) {
+  const id = useId();
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
+    const layer = { id };
+    openLayers.push(layer);
+    if (window.history.state?.layer !== id) window.history.pushState({ layer: id }, "");
+    const previousFocus = document.activeElement;
+    // Isian dengan autoFocus sudah mengambil fokus lebih dulu; jangan direbut.
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus({ preventScroll: true });
 
     const root = document.body;
     const isScrollable = document.documentElement.scrollHeight > window.innerHeight + 2;
@@ -49,17 +68,46 @@ function useOverlayBehavior(open, onClose) {
     }
 
     function onKey(e) {
-      if (e.key === "Escape") onClose?.();
+      if (openLayers.at(-1) !== layer) return;
+      if (e.key === "Escape") close.current?.();
+      if (e.key === "Tab") keepFocusInside(e, panelRef.current);
+    }
+    function onBack() {
+      if (openLayers.at(-1) === layer && window.history.state?.layer !== id) close.current?.();
     }
     window.addEventListener("keydown", onKey);
+    window.addEventListener("popstate", onBack);
 
     return () => {
+      window.removeEventListener("popstate", onBack);
+      // Ditunda: bila halaman sudah berpindah, atau lapisan yang sama dibuka lagi, riwayatnya dibiarkan.
+      setTimeout(() => {
+        if (window.history.state?.layer === id && !openLayers.some((item) => item.id === id)) window.history.back();
+      });
+      openLayers.splice(openLayers.indexOf(layer), 1);
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
       if (isScrollable) {
         root.style.overflow = prevOverflow;
       }
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [open, panelRef, id]);
+}
+
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]';
+
+function keepFocusInside(event, panel) {
+  const items = [...(panel?.querySelectorAll(FOCUSABLE) ?? [])].filter((item) => item.offsetParent !== null);
+  if (items.length === 0) return;
+  const [first, last] = [items[0], items.at(-1)];
+  const outside = !panel.contains(document.activeElement);
+  if (event.shiftKey && (outside || document.activeElement === first || document.activeElement === panel)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (outside || document.activeElement === last)) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function SheetHandle() {
@@ -70,9 +118,14 @@ function SheetHandle() {
   );
 }
 
+/**
+ * `dismissible={false}` untuk form panjang dan transaksi berjalan: klik di luar tidak menutupnya, sehingga
+ * isian tidak hilang karena salah sentuh. Tombol Tutup dan Escape tetap berfungsi.
+ */
 export function Modal({
   open,
   onClose,
+  dismissible = true,
   title,
   subtitle,
   children,
@@ -81,7 +134,9 @@ export function Modal({
   overlayClassName = "z-50",
   className = "",
 }) {
-  useOverlayBehavior(open, onClose);
+  const panelRef = useRef(null);
+  const titleId = useId();
+  useOverlayBehavior(open, onClose, panelRef);
   const isMobile = useIsMobileViewport();
   const prefersReduced = useReducedMotion();
 
@@ -113,14 +168,14 @@ export function Modal({
             overlayClassName
           )}
         >
-          {/* Sibling Backdrop (flat dim scrim — zero backdrop-blur resampling lag!) */}
+          {/* Sibling Backdrop: flat dim scrim, no backdrop-blur to resample every frame */}
           <motion.div
             key="modal-scrim"
             aria-hidden="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: SCRIM_ENTER }}
             exit={{ opacity: 0, transition: SCRIM_EXIT }}
-            onMouseDown={() => onClose?.()}
+            onMouseDown={() => dismissible && onClose?.()}
             style={{ willChange: "opacity" }}
             className="fixed inset-0 bg-black/30"
           />
@@ -128,8 +183,11 @@ export function Modal({
           {/* Sibling Opaque Dialog Panel (crisp from frame 1, never inherits scrim opacity) */}
           <motion.div
             key="modal-panel"
+            ref={panelRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
+            aria-labelledby={titleId}
             initial={dialogInitial}
             animate={dialogAnimate}
             exit={dialogExit}
@@ -139,7 +197,7 @@ export function Modal({
               backfaceVisibility: "hidden",
             }}
             className={cn(
-              "relative z-10 w-full bg-white rounded-t-[28px] rounded-b-none md:rounded-[24px]",
+              "relative z-10 w-full bg-white outline-none rounded-t-[28px] rounded-b-none md:rounded-[24px]",
               "shadow-[0_-8px_28px_rgba(0,0,0,0.08)] md:shadow-[0_20px_48px_rgba(0,0,0,0.14)]",
               "flex flex-col max-h-[90dvh] md:max-h-[88vh] overflow-hidden",
               maxWidth,
@@ -150,11 +208,11 @@ export function Modal({
 
             <div className="flex items-start justify-between gap-4 px-5 md:px-6 pt-3 md:pt-6 pb-4 border-b border-[#EFEFEF] shrink-0">
               <div className="min-w-0">
-                <h2 className="text-[17px] font-semibold text-[#141416] leading-snug">
+                <h2 id={titleId} className="text-[17px] font-semibold text-[#141416] leading-snug">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="text-[12.5px] text-[#8E8E93] mt-0.5 leading-snug">
+                  <p className="text-[12.5px] text-[#5C5C60] mt-0.5 leading-snug">
                     {subtitle}
                   </p>
                 )}
@@ -197,7 +255,9 @@ export function Drawer({
   widthClass = "md:max-w-[460px]",
   className = "",
 }) {
-  useOverlayBehavior(open, onClose);
+  const panelRef = useRef(null);
+  const titleId = useId();
+  useOverlayBehavior(open, onClose, panelRef);
   const isMobile = useIsMobileViewport();
   const prefersReduced = useReducedMotion();
 
@@ -239,8 +299,11 @@ export function Drawer({
           {/* Sibling Opaque Drawer Panel */}
           <motion.div
             key="drawer-panel"
+            ref={panelRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
+            aria-labelledby={titleId}
             initial={drawerInitial}
             animate={drawerAnimate}
             exit={drawerExit}
@@ -250,7 +313,7 @@ export function Drawer({
               backfaceVisibility: "hidden",
             }}
             className={cn(
-              "relative z-10 w-full h-auto max-h-[92dvh] md:h-full md:max-h-none bg-white",
+              "relative z-10 w-full h-auto max-h-[92dvh] md:h-full md:max-h-none bg-white outline-none",
               "rounded-t-[28px] rounded-b-none md:rounded-[24px]",
               "shadow-[0_-8px_28px_rgba(0,0,0,0.08)] md:shadow-[0_20px_48px_rgba(0,0,0,0.14)]",
               "flex flex-col overflow-hidden",
@@ -262,11 +325,11 @@ export function Drawer({
 
             <div className="flex items-start justify-between gap-4 px-5 md:px-6 pt-3 md:pt-6 pb-4 border-b border-[#EFEFEF] shrink-0">
               <div className="min-w-0">
-                <h2 className="text-[17px] font-semibold text-[#141416] leading-snug">
+                <h2 id={titleId} className="text-[17px] font-semibold text-[#141416] leading-snug">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="text-[12.5px] text-[#8E8E93] mt-0.5 leading-snug">
+                  <p className="text-[12.5px] text-[#5C5C60] mt-0.5 leading-snug">
                     {subtitle}
                   </p>
                 )}

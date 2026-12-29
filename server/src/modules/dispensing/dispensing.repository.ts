@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { withinWibDates } from "../../common/dates.js";
 import type { Executor } from "../../db/client.js";
-import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { contains, countOf, inIds, iso, limitOffset, where } from "../../db/sql.js";
 import type { ListEventsQuery } from "./dispensing.schemas.js";
 
 export interface EventRow extends Record<string, unknown> {
@@ -36,34 +36,36 @@ export interface EventItemRow extends Record<string, unknown> {
   remaining_after: string;
 }
 
-const select = sql`
+const source = sql`dispensing_events de
+  left join prescriptions p on p.id = de.prescription_id
+  left join sales s on s.id = de.sale_id
+  left join users v on v.id = de.voided_by`;
+
+const select = (total: SQL) => sql`
   select de.id, de.event_no, de.prescription_id, p.prescription_no, de.sale_id, s.receipt_no, p.patient_id,
     s.patient_name_snapshot as patient_name, s.medical_record_no_snapshot as medical_record_no,
     p.doctor_name_snapshot as doctor_name, ${iso(sql`de.dispensed_at`)} as dispensed_at, de.dispensed_by_name,
     de.consultation_fee_billed, s.grand_total, de.notes, de.status, de.void_reason,
-    ${iso(sql`de.voided_at`)} as voided_at, v.display_name as voided_by_name, ${totalRows} as total
-  from dispensing_events de
-  join prescriptions p on p.id = de.prescription_id
-  join sales s on s.id = de.sale_id
-  left join users v on v.id = de.voided_by
+    ${iso(sql`de.voided_at`)} as voided_at, v.display_name as voided_by_name, ${total} as total
+  from ${source}
 `;
 
 export async function listEvents(db: Executor, query: ListEventsQuery) {
   const pattern = query.search ? contains(query.search) : null;
+  const filter = where([
+    query.prescriptionId ? sql`de.prescription_id = ${query.prescriptionId}` : undefined,
+    query.patientId ? sql`p.patient_id = ${query.patientId}` : undefined,
+    query.status ? sql`de.status = ${query.status}` : undefined,
+    pattern
+      ? sql`(s.receipt_no ilike ${pattern} or p.prescription_no ilike ${pattern} or s.patient_name_snapshot ilike ${pattern}
+          or s.medical_record_no_snapshot ilike ${pattern} or exists (
+            select 1 from dispensing_event_items i
+            where i.dispensing_event_id = de.id and i.medicine_name_snapshot ilike ${pattern}))`
+      : undefined,
+    ...withinWibDates(sql`de.dispensed_at`, query.dateFrom, query.dateTo),
+  ]);
   const result = await db.execute<EventRow>(sql`
-    ${select}
-    ${where([
-      query.prescriptionId ? sql`de.prescription_id = ${query.prescriptionId}` : undefined,
-      query.patientId ? sql`p.patient_id = ${query.patientId}` : undefined,
-      query.status ? sql`de.status = ${query.status}` : undefined,
-      pattern
-        ? sql`(s.receipt_no ilike ${pattern} or p.prescription_no ilike ${pattern} or s.patient_name_snapshot ilike ${pattern}
-            or s.medical_record_no_snapshot ilike ${pattern} or exists (
-              select 1 from dispensing_event_items i
-              where i.dispensing_event_id = de.id and i.medicine_name_snapshot ilike ${pattern}))`
-        : undefined,
-      ...withinWibDates(sql`de.dispensed_at`, query.dateFrom, query.dateTo),
-    ])}
+    ${select(countOf(source, filter))} ${filter}
     order by de.dispensed_at desc, de.id
     ${limitOffset(query)}
   `);
@@ -71,7 +73,7 @@ export async function listEvents(db: Executor, query: ListEventsQuery) {
 }
 
 export async function findEvent(db: Executor, id: string) {
-  const result = await db.execute<EventRow>(sql`${select} where de.id = ${id}`);
+  const result = await db.execute<EventRow>(sql`${select(sql`1`)} where de.id = ${id}`);
   return result.rows[0];
 }
 

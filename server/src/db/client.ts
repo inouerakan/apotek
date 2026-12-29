@@ -36,6 +36,18 @@ export function databaseError(error: unknown): pg.DatabaseError | null {
   return null;
 }
 
+const UNREACHABLE = /^(08|57P0|53300|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EPIPE|EHOSTUNREACH)/;
+const DISCONNECTED = /^(Connection terminated|timeout exceeded when trying to connect|Client has encountered a connection error)/;
+
+/** Database mati atau koneksinya putus di tengah perintah, jadi hasil perintah terakhir tidak diketahui. */
+export function isDatabaseUnreachable(error: unknown): boolean {
+  for (let current = error, depth = 0; current instanceof Error && depth < 5; current = current.cause, depth++) {
+    const { code = "" } = current as { code?: string };
+    if (UNREACHABLE.test(code) || DISCONNECTED.test(current.message)) return true;
+  }
+  return false;
+}
+
 const SERIALIZATION_FAILURE = "40001";
 const DEADLOCK_DETECTED = "40P01";
 const MAX_ATTEMPTS = 3;

@@ -152,4 +152,13 @@ describe("pengelolaan pengguna", () => {
     expect(limited.some((row) => ["user", "role", "backup"].includes(row.entity_type))).toBe(false);
     expect(JSON.stringify(all.data)).not.toContain("temporary_password");
   });
+
+  it("menyebut nama objek di jejak audit yang tidak punya isi", async () => {
+    const user = (await sessions.ADMIN.post("/users", { username: "akan.keluar", displayName: "Uji Label" })).body.data;
+    await sessions.ADMIN.post(`/users/${user.id}/deactivate`);
+    await sessions.ADMIN.put("/roles/CASHIER/permissions", { permissions: ["dashboard.read"] });
+    const label = async (action: string) => (await sessions.ADMIN.get(`/audit-logs?action=${action}`)).body.data[0].entity_label;
+    expect(await label("user.deactivate")).toBe("akan.keluar");
+    expect(await label("role.permissions_changed")).toBe("CASHIER");
+  });
 });
