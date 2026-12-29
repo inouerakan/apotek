@@ -1,0 +1,242 @@
+# APK untuk UAT di ponsel fisik (docs/UAT-ANDROID.md). Alamat server diisi di aplikasi, jadi APK ini tidak memuat alamat,
+# kata sandi, atau data apa pun.
+name: Gladi UAT
+on:
+  workflow_dispatch:
+  push:
+    tags: ["uat-android-*"]
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # Alur UAT di emulator, dengan API dan PostgreSQL sungguhan. Tes ponsel fisik tetap dilakukan pemilik.
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: "34", nama: "alur-1", tes: "uat --workers=1 --repeat-each=6", run: "" }
+          - { api: "34", nama: "alur-2", tes: "uat --workers=1 --repeat-each=6", run: "" }
+          - { api: "34", nama: "alur-3", tes: "uat --workers=1 --repeat-each=6", run: "" }
+          - { api: "34", nama: "alur-4", tes: "uat --workers=1 --repeat-each=6", run: "" }
+          - { api: "37.0", nama: "alur-1", tes: "uat --workers=1 --repeat-each=6", run: "" }
+          - { api: "37.0", nama: "alur-2", tes: "uat --workers=1 --repeat-each=6", run: "" }
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      UAT_APP: mandala-medika-uat.apk
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v7
+        with:
+          name: mandala-medika-uat
+          run-id: 52590912637
+          github-token: ${{ github.token }}
+      - run: bash e2e/emulator.sh
+        env:
+          ANDROID_API: ${{ matrix.api }}
+      - run: npx playwright test ${{ matrix.tes }}
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: bukti-${{ matrix.api }}-${{ matrix.nama }}
+          path: e2e/.artifacts/results*
+          include-hidden-files: true
+          retention-days: 30
+
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services: &postgres
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      PG_BIN_DIR: /usr/lib/postgresql/17/bin
+    steps:
+      # Tes backup memakai pg_dump sungguhan, yang versinya tidak boleh lebih lama dari database.
+      - name: Pasang pg_dump 17
+        working-directory: /
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_DATA_DRIVER: HTTP
+          VITE_API_BASE_URL: https://api.invalid/api/v1
+
+  # Build production sungguhan di Chromium, dengan API dan database sungguhan berisi data contoh.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services: *postgres
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: hasil-e2e
+          path: e2e/.artifacts/results
+          include-hidden-files: true
+          retention-days: 7
+
+  # Image server dan skrip di deploy/, dengan urutan DEPLOYMENT.md, sampai uji restore dari backup yang dibuatnya.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KERJA: ${{ github.workspace }}/uji-restore
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t apotek-api:ci server
+      - name: Pasang staging berisi data contoh
+        working-directory: deploy
+        run: |
+          mkdir -m 777 "$KERJA"
+          docker run --rm -v "$KERJA:/kerja" apotek-api:ci node dist/scripts/backup-keygen.js --out /kerja/backup-key.txt
+          sudo ./siapkan.sh staging.uji.test "$(sudo grep -o 'age1[a-z0-9]*' "$KERJA/backup-key.txt")" apotek_staging
+          sudo ./rilis.sh ci
+          sudo docker compose run --rm api node dist/db/seed.js
+      - name: Rilis berikutnya, yang membuat backup lebih dulu
+        working-directory: deploy
+        run: |
+          sudo ./rilis.sh ci
+          curl --fail --silent http://127.0.0.1:8081/health/ready
+          sudo sh -c 'cp "$(ls -t /var/lib/apotek_staging/backups/*.tar | head -1)" "$0/backup.tar"' "$KERJA"
+      - name: Uji restore ke server database terpisah
+        run: |
+          docker network create uji-restore
+          docker run -d --rm --name pg-uji --network uji-restore -e POSTGRES_PASSWORD=uji postgres:17-alpine
+          until docker exec pg-uji pg_isready -q -h 127.0.0.1; do sleep 1; done
+          docker run --rm --user root --network uji-restore -v "$KERJA:/kerja" \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:uji@pg-uji:5432/postgres apotek-api:ci \
+            node dist/scripts/restore-check.js --file /kerja/backup.tar --identity /kerja/backup-key.txt
+
+  # Installer Windows sungguhan (MSVC): dibangun, dipasang, lalu aplikasinya dites.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm run tauri -- build --ci
+      - name: Pasang dari installer
+        run: |
+          Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) -ArgumentList '/S' -Wait
+          "DESKTOP_APP=$(Get-Item "$env:LOCALAPPDATA/Mandala Medika/apotek.exe")" >> $env:GITHUB_ENV
+      - name: Nyalakan PostgreSQL bawaan runner
+        run: |
+          & "$env:PGBIN/initdb" -D "$env:RUNNER_TEMP/pg" -U postgres -A trust --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+          & "$env:PGBIN/pg_ctl" -D "$env:RUNNER_TEMP/pg" -l "$env:RUNNER_TEMP/pg.log" -o "-p 55432" -w start
+      # Runner bekerja sebagai administrator. Di sana WebView2 mengabaikan WEBVIEW2_* dan hanya menuruti kebijakan HKLM.
+      - name: Buka port debug WebView2
+        run: |
+          $kunci = New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-ItemProperty -Path $kunci.PSPath -Name apotek.exe -Value '--remote-debugging-port=9333'
+      - run: npx playwright test desktop
+
+  # APK debug di emulator Android 17.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *postgres
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: rustup target add x86_64-linux-android
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: NDK_HOME="$ANDROID_NDK_HOME" npm run tauri -- android build --debug --apk --target x86_64 --ci
+      - run: bash e2e/emulator.sh
+      - run: npx playwright test android
+        env:
+          ANDROID_APP: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
