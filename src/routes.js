@@ -22,7 +22,7 @@ const PAGES = [
   { id: "kasir", label: "Kasir", icon: ShoppingCart, permission: "sales.create" },
   { id: "pasien", label: "Pasien", icon: Users, permission: "patients.read" },
   { id: "obat", label: "Obat", icon: Pill, permission: "medicines.read" },
-  { id: "pembelian", label: "Pembelian", icon: PackagePlus, permission: ["purchases.read", "suppliers.read"] },
+  { id: "pembelian", label: "Pembelian", icon: PackagePlus, permission: ["purchases.read", "purchase_orders.read", "suppliers.read"] },
   { id: "histori", label: "Histori", icon: ReceiptText, permission: ["sales.read", "dispensing.read"] },
   { id: "ringkasan", label: "Ringkasan", icon: LayoutGrid, permission: "dashboard.read" },
   {

@@ -4,6 +4,7 @@ import { useCan, useQuery } from "../../hooks/useApp";
 import { archiveMedicine, getMedicine, getPricing, listPriceHistory, restoreMedicine } from "../../services";
 import { formatDateWIB, formatTimestampWIB } from "../../utils/dates";
 import { formatPercent, formatQty, formatRupiah } from "../../utils/format";
+import { ORDER_TYPES } from "../../utils/labels";
 import { notify, notifyResult } from "../../utils/notify";
 import { ConfirmDialog, Facts, QueryView, Section, medicineLabel } from "../common";
 import { Button, Drawer } from "../ui";
@@ -177,6 +178,7 @@ export function MedicineDrawer({ id, onClose, onChanged }) {
                   items={[
                     ["Nama generik", detail.generic_name || "-"],
                     ["Merek", detail.brand_name || "-"],
+                    ...(allow("purchase_orders.read") ? [["Golongan surat pesanan", ORDER_TYPES[detail.purchase_order_type] ?? "Belum ditetapkan"]] : []),
                     ["SKU", detail.sku || "-"],
                     ["Barcode", detail.barcode || "-"],
                   ]}

@@ -12,6 +12,12 @@ export const formatPercent = (value) => (value === null || value === undefined ?
 /** Jumlah obat beserta satuannya: "12,5 mL". */
 export const formatQty = (value, unit) => `${formatNumber(value)}${unit ? ` ${unit}` : ""}`;
 
+/** Sebagian jumlah sebuah baris surat pesanan: dalam satuan yang dipesan bila pas, selain itu dalam satuan stok. */
+export function inOrderUnit(item, baseQty) {
+  const packs = baseQty / item.to_base_factor;
+  return Number.isInteger(packs) ? formatQty(packs, item.unit) : formatQty(baseQty, item.base_unit);
+}
+
 /** "Rp 1,2jt" untuk sumbu grafik dan ruang sempit. */
 export function formatRupiahCompact(value) {
   const amount = Number(value) || 0;

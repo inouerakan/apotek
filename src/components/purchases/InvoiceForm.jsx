@@ -1,7 +1,7 @@
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useCan, useForm, useQuery } from "../../hooks/useApp";
-import { createPurchaseInvoice, getMedicine, updatePurchaseInvoice } from "../../services";
+import { useCan, useForm } from "../../hooks/useApp";
+import { createPurchaseInvoice, updatePurchaseInvoice } from "../../services";
 import { getWibTodayISO } from "../../utils/dates";
 import { formatQty, formatRupiah, fromQtyInput, toQtyInput } from "../../utils/format";
 import { multiplyQty, perUnit } from "../../utils/money";
@@ -9,9 +9,22 @@ import { notify } from "../../utils/notify";
 import { FormError, MedicinePicker, SupplierPicker } from "../common";
 import { Button, Card, DateField, MoneyInput, PillInput, QtyInput, SelectInput } from "../ui";
 import { SupplierFormModal } from "./SupplierFormModal";
+import { useMedicineUnits } from "./useMedicineUnits";
 
 let nextKey = 0;
-const emptyLine = () => ({ key: ++nextKey, medicine: null, unitId: "", quantity: "", unitCost: null, lineDiscount: null, batchNo: "", expiryDate: "" });
+/** `orderItemId`: baris surat pesanan yang dipenuhi baris faktur ini. */
+const emptyLine = () => ({
+  key: ++nextKey,
+  medicine: null,
+  unitId: "",
+  quantity: "",
+  unitCost: null,
+  lineDiscount: null,
+  batchNo: "",
+  expiryDate: "",
+  orderItemId: null,
+  orderNo: "",
+});
 const lineOf = (item) => ({
   key: ++nextKey,
   medicine: { id: item.medicine_id, name: item.medicine_name },
@@ -21,21 +34,44 @@ const lineOf = (item) => ({
   lineDiscount: item.line_discount || null,
   batchNo: item.batch_no ?? "",
   expiryDate: item.expiry_date ?? "",
+  orderItemId: item.purchase_order_item_id,
+  orderNo: item.purchase_order_no ?? "",
 });
+/** Baris yang diisi dengan sisa pesanan; satuannya mengikuti surat bila sisanya pas. */
+const lineFromOrder = (order) => (item) => {
+  const packs = item.remaining_base_qty / item.to_base_factor;
+  const isWhole = Number.isInteger(packs);
+  return {
+    ...emptyLine(),
+    medicine: { id: item.medicine_id, name: item.medicine_name },
+    unitId: isWhole ? item.unit_id : "",
+    quantity: toQtyInput(isWhole ? packs : item.remaining_base_qty),
+    orderItemId: item.id,
+    orderNo: order.order_no,
+  };
+};
 
 const lineTotal = (line) => multiplyQty(fromQtyInput(line.quantity || "0", 3), line.unitCost ?? 0) - (line.lineDiscount ?? 0);
 
-/** Faktur baru (`invoice` null) atau draf yang diubah. Total di sini pratinjau; server menghitung ulang semuanya. */
-export function InvoiceForm({ invoice = null, onCancel, onSaved }) {
+/**
+ * Faktur baru (`invoice` null) atau draf yang diubah. Total di sini pratinjau; server menghitung ulang semuanya.
+ * `order`: surat pesanan yang barangnya datang; sisanya langsung terisi dan tertaut.
+ */
+export function InvoiceForm({ invoice = null, order = null, onCancel, onSaved }) {
   const allow = useCan();
   const [addingSupplier, setAddingSupplier] = useState(null);
+  const origin = invoice ?? order;
   const form = useForm({
-    supplier: invoice?.supplier_id ? { id: invoice.supplier_id, name: invoice.supplier_name } : null,
+    supplier: origin?.supplier_id ? { id: origin.supplier_id, name: origin.supplier_name } : null,
     supplierInvoiceNo: invoice?.supplier_invoice_no ?? "",
     purchaseDate: invoice?.purchase_date ?? getWibTodayISO(),
     discountAmount: invoice?.discount_amount || null,
     notes: invoice?.notes ?? "",
-    lines: invoice ? invoice.items.map(lineOf) : [emptyLine()],
+    lines: invoice
+      ? invoice.items.map(lineOf)
+      : order
+        ? order.items.filter((item) => item.remaining_base_qty > 0).map(lineFromOrder(order))
+        : [emptyLine()],
   });
   const { supplier, lines, discountAmount } = form.values;
   const subtotal = lines.reduce((total, line) => total + lineTotal(line), 0);
@@ -58,6 +94,7 @@ export function InvoiceForm({ invoice = null, onCancel, onSaved }) {
           lineDiscount: line.lineDiscount ?? 0,
           batchNo: line.batchNo,
           expiryDate: line.expiryDate,
+          purchaseOrderItemId: line.orderItemId,
         })),
       };
       return invoice ? updatePurchaseInvoice(invoice.id, { ...body, expectedVersion: invoice.version }) : createPurchaseInvoice(body);
@@ -169,14 +206,8 @@ export function InvoiceForm({ invoice = null, onCancel, onSaved }) {
 }
 
 function InvoiceLine({ line, number, errorOf, onChange, onRemove }) {
-  const { medicine } = line;
-  const medicineId = medicine?.id;
-  const load = useCallback(() => getMedicine(medicineId), [medicineId]);
-  const detail = useQuery(medicineId ? load : null, { keepPrevious: false }).data;
-  const units = detail
-    ? [{ unit_id: detail.unit_id, unit: detail.unit, to_base_factor: 1 }, ...detail.conversions]
-    : [];
-  const unit = units.find((item) => item.unit_id === line.unitId) ?? units[0];
+  const { medicine, orderNo } = line;
+  const { detail, units, unit } = useMedicineUnits(medicine?.id, line.unitId);
   const quantity = fromQtyInput(line.quantity || "0", 3);
   const total = lineTotal(line);
   const baseQty = unit ? Number((quantity * unit.to_base_factor).toFixed(3)) : 0;
@@ -189,7 +220,7 @@ function InvoiceLine({ line, number, errorOf, onChange, onRemove }) {
           <MedicinePicker
             label={`Obat ${number}`}
             value={medicine}
-            onSelect={(value) => onChange({ medicine: value, unitId: "" })}
+            onSelect={(value) => onChange({ medicine: value, unitId: "", orderItemId: null, orderNo: "" })}
             requireSelection
             className="flex-1 min-w-0"
           />
@@ -221,6 +252,13 @@ function InvoiceLine({ line, number, errorOf, onChange, onRemove }) {
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px]">
           <span className="text-[#5C5C60]">
+            {/* Di ponsel nama yang panjang terpotong di isiannya, padahal kekuatannya di ujung nama. */}
+            {detail && <span className="block md:hidden">{[detail.dosage_form, detail.strength].filter(Boolean).join(" · ")}</span>}
+            {orderNo && (
+              <span className="block">
+                Dari surat pesanan <span className="font-mono text-[#141416]">{orderNo}</span>
+              </span>
+            )}
             {baseQty > 0 && (
               <>
                 Masuk stok <span className="font-mono text-[#141416]">{formatQty(baseQty, detail.unit)}</span>

@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useForm, useQuery } from "../../hooks/useApp";
 import { createCategory, createMedicine, createUnit, listCategories, listUnits, updateMedicine } from "../../services";
 import { fromQtyInput, toQtyInput } from "../../utils/format";
+import { ORDER_TYPES } from "../../utils/labels";
 import { notify } from "../../utils/notify";
 import { FormModal } from "../common";
 import { Button, PillInput, QtyInput, SelectInput } from "../ui";
@@ -72,11 +73,17 @@ export function MedicineFormModal({ medicine = null, onClose, onSaved }) {
     sku: medicine?.sku ?? "",
     barcode: medicine?.barcode ?? "",
     minStock: toQtyInput(medicine?.min_stock ?? 0),
+    purchaseOrderType: medicine?.purchase_order_type ?? "",
   });
 
   async function save() {
     const result = await form.submit((values) => {
-      const body = { ...values, categoryId: values.categoryId || null, minStock: fromQtyInput(values.minStock || "0", 3) };
+      const body = {
+        ...values,
+        categoryId: values.categoryId || null,
+        minStock: fromQtyInput(values.minStock || "0", 3),
+        purchaseOrderType: values.purchaseOrderType || null,
+      };
       return medicine ? updateMedicine(medicine.id, body) : createMedicine(body);
     });
     if (!result?.ok) return;
@@ -129,6 +136,12 @@ export function MedicineFormModal({ medicine = null, onClose, onSaved }) {
             {...form.field("baseUnitId")}
           />
           <QtyInput label="Batas stok menipis" {...form.field("minStock")} onChange={(minStock) => form.set("minStock", minStock)} />
+          <SelectInput
+            label="Golongan surat pesanan"
+            helper="Ditetapkan apoteker menurut kemasan atau izin edarnya, bukan dari namanya."
+            options={[{ value: "", label: "Belum ditetapkan" }, ...Object.entries(ORDER_TYPES).map(([value, label]) => ({ value, label }))]}
+            {...form.field("purchaseOrderType")}
+          />
           <PillInput label="SKU" helper="Boleh kosong." maxLength={40} inputClassName="font-mono" {...form.field("sku")} />
           <PillInput label="Barcode" helper="Pindai atau ketik. Boleh kosong." maxLength={60} inputClassName="font-mono" {...form.field("barcode")} />
         </div>

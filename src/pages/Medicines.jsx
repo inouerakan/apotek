@@ -10,6 +10,7 @@ import { useCan, useDebounced, useQuery } from "../hooks/useApp";
 import { listCategories, listMedicines } from "../services";
 import { formatDateWIB } from "../utils/dates";
 import { formatNumber, formatQty, formatRupiah } from "../utils/format";
+import { ORDER_TYPES } from "../utils/labels";
 import { navigate } from "../utils/router";
 
 const TABS = [
@@ -49,6 +50,7 @@ function MedicineList() {
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState("ALL");
   const [categoryId, setCategoryId] = useState("");
+  const [orderType, setOrderType] = useState("");
   const [archived, setArchived] = useState("false");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState(null);
@@ -56,8 +58,8 @@ function MedicineList() {
   const term = useDebounced(search.trim());
   const categories = useQuery(listCategories);
   const load = useCallback(
-    () => listMedicines({ search: term, availability, categoryId, archived, page }),
-    [term, availability, categoryId, archived, page]
+    () => listMedicines({ search: term, availability, categoryId, orderType, archived, page }),
+    [term, availability, categoryId, orderType, archived, page]
   );
   const medicines = useQuery(load);
   const filter = (setter) => (value) => {
@@ -140,8 +142,22 @@ function MedicineList() {
             selectClassName="bg-white"
           />
         )}
+        {allow("purchase_orders.read") && (
+          <SelectInput
+            aria-label="Golongan surat pesanan"
+            value={orderType}
+            onChange={(event) => filter(setOrderType)(event.target.value)}
+            options={[
+              { value: "", label: "Semua golongan" },
+              { value: "NONE", label: "Belum ditetapkan" },
+              ...Object.entries(ORDER_TYPES).map(([value, label]) => ({ value, label })),
+            ]}
+            className="col-span-2 sm:w-[190px]"
+            selectClassName="bg-white"
+          />
+        )}
         <div className="col-span-2 flex gap-2.5 [&>*]:flex-1 md:ml-auto sm:[&>*]:flex-none">
-          {archived === "false" && <ExportButton choices={[{ type: "STOCK", filters: { search: term, availability, categoryId } }]} />}
+          {archived === "false" && <ExportButton choices={[{ type: "STOCK", filters: { search: term, availability, categoryId, orderType } }]} />}
           {allow("medicines.create") && (
             <Button write onClick={() => setCreating(true)}>
               <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />

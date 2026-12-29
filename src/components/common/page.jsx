@@ -8,7 +8,7 @@ import { QueryView, Skeleton } from "./states";
 export function PageHeader({ title, count, children }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-      <div className="flex items-baseline gap-3 min-w-0">
+      <div className="flex flex-wrap items-baseline gap-x-3 min-w-0">
         <h1 className="text-[26px] md:text-[30px] font-medium tracking-[-0.025em] text-[#141416] leading-tight">{title}</h1>
         {count && <span className="text-[12.5px] font-mono text-[#5C5C60] tabular-nums whitespace-nowrap">{count}</span>}
       </div>

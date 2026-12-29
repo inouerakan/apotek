@@ -16,6 +16,28 @@ export const PURCHASE_STATUS = {
   VOIDED: { label: "Dibatalkan", tone: "danger" },
 };
 
+/** Jenis surat pesanan, sekaligus golongan yang ditetapkan apoteker untuk setiap obat. */
+export const ORDER_TYPES = {
+  REGULAR: "Reguler",
+  PSYCHOTROPIC: "Psikotropika",
+  OOT: "Obat-obat tertentu",
+  PRECURSOR: "Prekursor farmasi",
+};
+
+export const ORDER_SOURCES = { DIGITAL: "Digital", MANUAL: "Manual" };
+
+export const ORDER_STATUS = {
+  DRAFT: { label: "Draf", tone: "neutral" },
+  IN_REVIEW: { label: "Perlu disahkan", tone: "warning" },
+  APPROVED: { label: "Disahkan", tone: "success" },
+  RECORDED: { label: "Dicatat", tone: "neutral" },
+  VERIFIED: { label: "Terverifikasi", tone: "success" },
+  ORDERED: { label: "Sudah dipesan", tone: "warning" },
+  PARTIALLY_RECEIVED: { label: "Diterima sebagian", tone: "warning" },
+  RECEIVED: { label: "Diterima lengkap", tone: "success" },
+  CANCELLED: { label: "Dibatalkan", tone: "danger" },
+};
+
 export const ADJUSTMENT_STATUS = {
   DRAFT: { label: "Draf", tone: "neutral" },
   POSTED: { label: "Diterapkan", tone: "success" },

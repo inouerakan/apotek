@@ -8,8 +8,8 @@ export const canPrint = () => typeof window.print === "function" && !(isTauriRun
 /**
  * Mencetak satu dokumen. Salinannya diletakkan di #print-portal-root, dan CSS print menyembunyikan yang lain.
  *
- * - `paper: "A4"`: margin halaman 0, supaya browser tidak punya tempat untuk mencetak tanggal, judul, dan alamat
- *   aplikasi. Jarak tepinya ada di .print-letter; bagian <thead> dokumen berulang di setiap halaman.
+ * - `paper: "A4"` atau `"A4 landscape"`: margin halaman 0, supaya browser tidak punya tempat untuk mencetak tanggal,
+ *   judul, dan alamat aplikasi. Jarak tepinya ada di .print-letter; bagian <thead> dokumen berulang di setiap halaman.
  * - `paper: 58 | 80`: kertas gulung selebar itu (mm), dengan tinggi mengikuti isi struk.
  */
 export function printDocument(node, paper) {
@@ -19,8 +19,8 @@ export function printDocument(node, paper) {
 
   const pageRule = document.createElement("style");
   pageRule.textContent =
-    paper === "A4"
-      ? "@page { size: A4 portrait; margin: 0; }"
+    typeof paper === "string"
+      ? `@page { size: ${paper}; margin: 0; }`
       : `@page { size: ${paper}mm ${Math.ceil(node.offsetHeight * PX_TO_MM) + 6}mm; margin: 0; }`;
 
   document.body.append(portal);

@@ -7,3 +7,5 @@ export const updatePurchaseInvoice = (id, body) => patch(`/purchase-invoices/${i
 export const postPurchaseInvoice = (id, idempotencyKey) =>
   post(`/purchase-invoices/${id}/post`, undefined, { idempotencyKey });
 export const voidPurchaseInvoice = (id, reason) => post(`/purchase-invoices/${id}/void`, { reason });
+/** links: [{ invoiceItemId, purchaseOrderItemId }]; null melepas tautannya. */
+export const linkPurchaseOrders = (id, body) => post(`/purchase-invoices/${id}/order-links`, body);

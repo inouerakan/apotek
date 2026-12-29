@@ -8,6 +8,17 @@ import { canPrint, printDocument } from "../../utils/print";
 import { QueryView, Skeleton } from "../common";
 import { Button, Modal, SegmentedControl } from "../ui";
 import { ApographDocument, PrescriptionDocument, ReceiptDocument, apographText } from "./documents";
+import { OrderLetter } from "./OrderLetter";
+
+const ORDER_LETTER = {
+  label: "Surat pesanan",
+  permission: "purchase_orders.read",
+  View: OrderLetter,
+  paper: (letter) => `A4 ${letter.orientation}`,
+  maxWidth: "max-w-5xl",
+  scrolls: true,
+  countsPrints: false,
+};
 
 const TYPES = {
   RECEIPT: { label: "Struk", permission: "sales.read", View: ReceiptDocument, paper: (data) => data.pharmacy.receipt_paper_width },
@@ -18,11 +29,13 @@ const TYPES = {
     View: PrescriptionDocument,
     paper: () => "A4",
   },
+  ORDER_LETTER,
+  ORDER_SAMPLE: ORDER_LETTER,
 };
 
 /**
  * Pratinjau, cetak, dan PDF untuk satu atau beberapa dokumen dari kejadian yang sama.
- * documents: [{ type: "RECEIPT" | "APOGRAPH" | "PRESCRIPTION", id }]. Yang tidak boleh dibaca pengguna dilewati.
+ * documents: [{ type, id, label? }] dengan `type` dari TYPES. Yang tidak boleh dibaca pengguna dilewati.
  */
 export function DocumentDialog({ documents, onClose, ...props }) {
   const allow = useCan();
@@ -34,7 +47,7 @@ export function DocumentDialog({ documents, onClose, ...props }) {
 function DialogBody({ documents, onClose, title, subtitle, banner, actions, closeLabel = "Tutup" }) {
   const [index, setIndex] = useState(0);
   const { type, id } = documents[index];
-  const { View, paper, toText, label } = TYPES[type];
+  const { View, paper, toText, label, maxWidth = "max-w-2xl", scrolls = false, countsPrints = true } = TYPES[type];
   const viewRef = useRef(null);
   const [busy, setBusy] = useState("");
   const load = useCallback(() => getDocument(type, id), [type, id]);
@@ -48,6 +61,7 @@ function DialogBody({ documents, onClose, title, subtitle, banner, actions, clos
   }
 
   async function finish() {
+    if (!countsPrints) return;
     const recorded = await recordPrint(type, id);
     if (recorded.ok) await query.reload();
     else notify("Dokumen dibuat, tetapi pencetakannya belum tercatat di server.", "error");
@@ -81,7 +95,7 @@ function DialogBody({ documents, onClose, title, subtitle, banner, actions, clos
       onClose={onClose}
       title={title ?? label}
       subtitle={subtitle}
-      maxWidth="max-w-2xl"
+      maxWidth={maxWidth}
       footer={
         <div className="w-full flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -118,10 +132,13 @@ function DialogBody({ documents, onClose, title, subtitle, banner, actions, clos
             label="Dokumen"
             value={index}
             onChange={setIndex}
-            options={documents.map((document, position) => ({ value: position, label: TYPES[document.type].label }))}
+            options={documents.map((document, position) => ({ value: position, label: document.label ?? TYPES[document.type].label }))}
           />
         )}
-        <div className="overflow-x-auto rounded-[20px] bg-[#F0F0F0] p-2 sm:p-4">
+        <div
+          {...(scrolls && { role: "region", "aria-label": "Pratinjau surat, bisa digeser", tabIndex: 0 })}
+          className="overflow-x-auto rounded-[20px] bg-[#F0F0F0] p-2 sm:p-4"
+        >
           <QueryView query={query} skeleton={<Skeleton rows={3} className="h-24" />}>
             {(data) => <View ref={viewRef} data={data} />}
           </QueryView>
