@@ -21,7 +21,11 @@ if (args.includes("build") && !args.includes("--help")) {
   if (!api) throw new Error("VITE_API_BASE_URL wajib diisi, misalnya https://api.example.com/api/v1.");
   const connect = `${config.app.security.csp["connect-src"]} ${api}`;
   const override = { app: { security: { csp: { "connect-src": connect } } } };
-  if (isUat) override.build = { beforeBuildCommand: `${config.build.beforeBuildCommand} -- --mode uat` };
+  if (isUat) {
+    override.build = { beforeBuildCommand: `${config.build.beforeBuildCommand} -- --mode uat` };
+    // Terpasang berdampingan dengan aplikasi resmi, bukan menggantikannya.
+    override.bundle = { android: { debugApplicationIdSuffix: ".uat" } };
+  }
   args.push("--config", JSON.stringify(override));
 }
 const cli = createRequire(import.meta.url).resolve("@tauri-apps/cli/tauri.js");
