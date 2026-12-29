@@ -55,7 +55,7 @@ export async function connectWebView(port, prepare = () => undefined) {
 }
 
 /** Emulator atau ponsel Android yang tersambung. Isi ADB dengan letak adb bila tidak ada di PATH. */
-export const adb = (...args) => execFileSync(process.env.ADB ?? "adb", args, { encoding: "utf8" }).trim();
+export const adb = (...args) => execFileSync(process.env.ADB ?? "adb", args, { encoding: "utf8", maxBuffer: 2 ** 26 }).trim();
 
 /** Membuka ulang aplikasi Android dari keadaan mati. */
 export function launchAndroid(packageName) {

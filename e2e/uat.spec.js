@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { writeFileSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import process from "node:process";
 import { API_ORIGIN } from "./settings.js";
@@ -190,6 +191,8 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
     });
   } finally {
     screenshot("akhir");
+    // Bila aplikasi tertutup sendiri, alasannya ada di sini.
+    writeFileSync(test.info().outputPath("android.log"), `${adb("shell", "dumpsys", "activity", "exit-info", PACKAGE)}\n${adb("logcat", "-d")}`);
     airplaneMode("disable");
     adb("shell", "am", "force-stop", PACKAGE);
     await closed;
