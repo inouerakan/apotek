@@ -27,8 +27,10 @@ APK-nya ada di `server/var/uat/mandala-medika-uat.apk`. Bila belum ada, unduh da
 **Cara A, dari browser ponsel**
 
 1. Sambungkan ponsel ke Wi-Fi yang sama dengan laptop.
-2. Buka `http://<alamat laptop>:8081/apk` di Chrome. Bila muncul peringatan unduhan, pilih **Simpan** atau **Tetap download**.
-3. Buka berkasnya, izinkan Chrome memasang aplikasi, lalu tekan **Instal**. Bila Play Protect bertanya, pilih tetap memasang.
+2. Buka `http://<alamat laptop>:8081/apk` di Chrome. Bila muncul "File tidak dapat didownload dengan aman", tekan **Tetap Download**.
+3. Setelah terunduh, tekan **Buka**. Saat ponsel berkata Chrome belum boleh memasang aplikasi, tekan **Setelan**, nyalakan **Izinkan dari sumber ini**, lalu tekan **Instal**. Bila Play Protect bertanya, pilih tetap memasang.
+
+Nama tombolnya bisa sedikit berbeda menurut merek ponsel.
 
 Bila unduhannya gagal, salin APK ke ponsel lewat kabel USB atau Google Drive, lalu buka dari aplikasi pengelola file.
 
@@ -59,19 +61,20 @@ Kolom **Emulator** adalah hasil tes otomatis pada APK yang sama di Android 17 da
 
 | No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
 | :-- | :-- | :-- | :-- | :-- |
-| 1 | Pasang APK dari browser ponsel | Ikon Mandala Medika UAT muncul dan aplikasinya terbuka | Lulus, dipasang lewat `adb` | PENDING OWNER UAT |
+| 1 | Pasang APK dari browser ponsel | Ikon Mandala Medika UAT muncul dan aplikasinya terbuka | Lulus, diunduh dan dipasang lewat Chrome | PENDING OWNER UAT |
 | 2 | Isi alamat laptop, lalu masuk dengan keempat akun bergantian | Tulisan "Server: (alamat)" tampil, dan setiap akun membuka halamannya | Lulus | PENDING OWNER UAT |
 | 3 | Sebagai kasir, buka **Obat** dan **Pasien** | 25 obat dan 28 pasien | Lulus sebagai dokter; jumlahnya dicocokkan lewat API | PENDING OWNER UAT |
 | 4 | Di desktop sebagai admin, tambahkan pasien baru | Pasien itu bisa dicari di ponsel | Lulus | PENDING OWNER UAT |
 | 5 | Di ponsel sebagai dokter, **Resep → Resep baru** untuk pasien tadi: Cetirizine 10 mg, jumlah 10 | Resep tersimpan dan mendapat nomor RX | Lulus | PENDING OWNER UAT |
 | 6 | Masih sebagai dokter, buka semua menu | Tidak ada harga beli, markup, laba, atau menu Kasir | Lulus | PENDING OWNER UAT |
 | 7 | Sebagai kasir, buka resep itu, **Isi semua sisa → Bayar dan serahkan → Uang pas → Selesaikan** | Struk tampil: obat Rp7.000, konsultasi Rp25.000, total Rp32.000 | Lulus | PENDING OWNER UAT |
-| 8 | Di layar struk, tekan **PDF → Simpan**, lalu buka berkasnya dari folder Download | Isinya sama dengan di layar | Lulus: berkasnya tersimpan utuh, isinya belum dilihat | PENDING OWNER UAT |
+| 8 | Di layar struk, tekan **PDF → Simpan**, lalu buka berkasnya dari folder Download | Isinya sama dengan di layar | Lulus | PENDING OWNER UAT |
 | 9 | Di desktop, buka **Histori** dan **Obat** | Transaksi tadi ada satu, dan stok Cetirizine berkurang 10 | Lulus | PENDING OWNER UAT |
 | 10 | Matikan Wi-Fi ponsel, lalu coba membayar | Muncul "Server tidak terjangkau, mode baca saja" dan tombol bayar mati. Pulih sendiri setelah Wi-Fi menyala | Lulus, dengan mode pesawat | PENDING OWNER UAT |
 | 11 | Buat transaksi lain. Tekan **Selesaikan**, lalu langsung matikan Wi-Fi. Nyalakan lagi, dan tekan **Coba lagi** bila diminta | Struk tampil. Di Histori hanya ada satu transaksi, dan stok berkurang sekali | Lulus, jawaban server sengaja diputus | PENDING OWNER UAT |
-| 12 | Tutup aplikasi dari daftar aplikasi, lalu buka lagi | Masih masuk, dan alamatnya masih tersimpan | Lulus | PENDING OWNER UAT |
-| 13 | Isi formulir dengan keyboard ponsel, putar layar, dan tekan tombol Kembali | Kolom yang diisi tetap terlihat. Tombol Kembali menutup dialog dulu, baru berpindah halaman | Sebagian | PENDING OWNER UAT |
+| 12 | Tutup aplikasi dari daftar aplikasi, lalu langsung buka lagi | Masih masuk, dan alamatnya masih tersimpan | Lulus | PENDING OWNER UAT |
+| 13 | Isi formulir dengan papan ketik ponsel, lalu tekan tombol Kembali | Kolom yang diisi tetap terlihat. Tombol Kembali menutup dialog dulu, baru berpindah halaman. Dari halaman pertama, aplikasinya tersembunyi, dan isinya masih ada saat dibuka lagi | Sebagian: papan ketik baru dicoba di halaman Masuk | PENDING OWNER UAT |
+| 14 | Saat keranjang atau resep sedang diisi, putar layar dan ubah ukuran huruf ponsel. Bila ada, colokkan pemindai barcode dan pindai satu obat | Isian tidak hilang, dan obat yang dipindai masuk keranjang | Lulus, dengan pemindai tiruan | PENDING OWNER UAT |
 
 Uji yang lebih lengkap untuk semua peran ada di [UAT-CHECKLIST.md](UAT-CHECKLIST.md).
 
@@ -83,8 +86,10 @@ Uji yang lebih lengkap untuk semua peran ada di [UAT-CHECKLIST.md](UAT-CHECKLIST
 | Chrome di Android 17 tidak bisa membuka alamat laptop | [Izin jaringan lokal](https://developer.android.com/privacy-and-security/local-network-permission) juga berlaku untuk browser: **Setelan → Aplikasi → Chrome → Izin → Perangkat di sekitar → Izinkan** |
 | Browser ponsel bisa membuka, aplikasi tidak | **Setelan → Aplikasi → Mandala Medika UAT → Izin → Perangkat di sekitar → Izinkan** |
 | Tadi bisa, sekarang tidak | Laptop tidur atau alamatnya berubah. Lihat alamat di layar laptop, lalu tekan **Ganti alamat** di halaman Masuk |
+| Ponsel Samsung menolak memasang APK, juga lewat kabel USB | Matikan sementara [**Pemblokir Otomatis**](https://www.samsung.com/id/support/mobile-devices/lindungi-perangkat-galaxy-anda-dengan-fitur-pemblokir-otomatis-baru/) di **Setelan → Keamanan dan privasi**, pasang APK-nya, lalu nyalakan lagi |
 | "Aplikasi tidak terinstal" saat memasang APK baru | Copot dulu Mandala Medika UAT yang lama. Setiap build memakai kunci uji yang berbeda |
-| Layar kosong atau berantakan | Perbarui **Android System WebView** dan **Chrome** di Play Store |
+| Layar kosong atau berantakan, atau aplikasi tiba-tiba memuat ulang | Perbarui **Android System WebView** dan **Chrome** di Play Store. Dengan WebView di bawah versi 118 (sebelum Oktober 2023), aplikasi memuat ulang setiap kali Layanan Google Play dimulai ulang, dan isian yang belum disimpan hilang |
+| Aplikasi tertutup atau memuat ulang sebelum struk tampil | Cari transaksinya di **Histori** dulu. Ulangi hanya bila tidak ada |
 
 ## 6. Setelah selesai
 
