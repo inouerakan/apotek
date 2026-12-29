@@ -52,6 +52,8 @@ function screenshot(name) {
   adb("pull", "/sdcard/layar.png", test.info().outputPath(`${name}.png`));
 }
 
+const airplaneMode = (state) => adb("shell", "cmd", "connectivity", "airplane-mode", state);
+
 async function logOut(page) {
   await page.getByRole("button", { name: "Lainnya" }).click();
   await dialog(page).getByRole("button", { name: "Keluar" }).click();
@@ -81,6 +83,11 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await connect.click();
       await expect(page.getByText(`Server: ${HOST}`)).toBeVisible();
       screenshot("masuk");
+      for (const username of ["admin.demo", "apoteker.demo"]) {
+        await logIn(page, username);
+        await expect(page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
+        await logOut(page);
+      }
     });
 
     await test.step("pasien yang ditambahkan di desktop terlihat oleh dokter di ponsel, yang lalu menulis resepnya", async () => {
@@ -114,17 +121,28 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await logOut(page);
     });
 
-    let receiptNo;
-    const [{ id: patientId }] = await admin.get(`/patients?search=${encodeURIComponent(patient)}`);
-    const sales = () => admin.get(`/sales?patientId=${patientId}`);
-    await test.step("jawaban pembayaran hilang di jalan: Coba lagi menampilkan struk tanpa mencatat dua kali", async () => {
+    await test.step("Wi-Fi ponsel mati: tidak bisa membayar, lalu pulih sendiri", async () => {
       await logIn(page, "kasir.demo");
       await go(page, "resep");
       await page.getByLabel("Cari resep").fill(patient);
       await visible(page.getByRole("button", { name: new RegExp(patient) })).first().click();
       // Cetirizine 10 x 700, ditambah biaya konsultasi 25.000.
       await page.getByRole("button", { name: "Isi semua sisa" }).click();
-      await page.getByRole("button", { name: "Bayar dan serahkan Rp 32.000" }).click();
+      const pay = page.getByRole("button", { name: "Bayar dan serahkan Rp 32.000" });
+      const banner = page.getByText("Server tidak terjangkau, mode baca saja");
+      airplaneMode("enable");
+      await expect(banner).toBeVisible({ timeout: 30_000 });
+      await expect(pay).toBeDisabled();
+      screenshot("luring");
+      airplaneMode("disable");
+      await expect(banner).toHaveCount(0, { timeout: 60_000 });
+      await pay.click();
+    });
+
+    let receiptNo;
+    const [{ id: patientId }] = await admin.get(`/patients?search=${encodeURIComponent(patient)}`);
+    const sales = () => admin.get(`/sales?patientId=${patientId}`);
+    await test.step("jawaban pembayaran hilang di jalan: Coba lagi menampilkan struk tanpa mencatat dua kali", async () => {
       await dialog(page).getByRole("button", { name: "Uang pas" }).click();
       link.cut = true;
       await dialog(page).getByRole("button", { name: "Selesaikan" }).click();
@@ -156,6 +174,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await expect(page.getByText(`Server: ${HOST}`)).toBeVisible();
     });
   } finally {
+    airplaneMode("disable");
     adb("shell", "am", "force-stop", PACKAGE);
     await closed;
     link.close();

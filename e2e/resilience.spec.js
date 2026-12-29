@@ -105,7 +105,8 @@ test("semua jawaban hilang: hasilnya dinyatakan belum pasti, dan Coba lagi tidak
   await page.unroute("**/api/v1/sales");
   page.on("request", (request) => isSale(request) && keys.add(request.headers()["idempotency-key"]));
   const retry = visible(page.getByRole("button", { name: "Coba lagi" })).first();
-  await expect(retry).toBeEnabled();
+  // Spanduk yang hilang saat koneksi pulih menggeser tombolnya.
+  await expect(page.getByText("mode baca saja")).toHaveCount(0);
   await retry.click();
   await expect(receipt(page)).toBeVisible();
   expect(keys.size).toBe(1);

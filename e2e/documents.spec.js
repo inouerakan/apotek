@@ -56,6 +56,7 @@ test("struk, salinan resep, dan surat resep adalah tiga dokumen dengan ukuran ke
   expect(await savePdf(page)).toMatch(/^salinan-resep-.*\.pdf$/);
 
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await go(page, `resep/${rx.id}`);
   await page.getByRole("button", { name: "Surat resep" }).click();
   await expect(dialog(page).getByText("2 x 1 sesudah makan")).toBeVisible();

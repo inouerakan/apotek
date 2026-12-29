@@ -77,11 +77,12 @@ jobs:
         working-directory: server
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: hasil-e2e
           path: e2e/.artifacts/results
+          include-hidden-files: true
           retention-days: 7
 
   # Image server dan skrip di deploy/, dengan urutan DEPLOYMENT.md, sampai uji restore dari backup yang dibuatnya.
