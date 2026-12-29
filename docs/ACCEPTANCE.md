@@ -27,7 +27,7 @@ Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | Hanya ada satu server | Selama server mati, semua perangkat hanya bisa membaca | Ikuti pemulihan di `BACKUP-RESTORE.md` bagian 5 |
 | Retur sebagian belum ada | Pembatalan hanya untuk satu transaksi penuh | Putuskan kebijakan retur |
 | Installer tidak bertanda tangan | Windows menampilkan peringatan SmartScreen saat pemasangan | Beli sertifikat, atau beri tahu petugas |
-| Repository tersambung ke Vercel | Setiap push memicu deployment di sana, termasuk push ke `main`. Versi ini gagal dibangun di Vercel karena alamat API belum diisi, jadi versi demo yang lama tetap tampil | Putuskan sambungannya, karena web apotek dipasang di VPS menurut `DEPLOYMENT.md` |
+| Repository tersambung ke Vercel | Setiap push memicu deployment di sana, termasuk push ke `main`. Deployment versi ini gagal, kemungkinan besar karena alamat API belum diisi, jadi situs demo yang lama tetap tampil | Putuskan sambungannya, karena web apotek dipasang di VPS menurut `DEPLOYMENT.md` |
 
 Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md).
 
