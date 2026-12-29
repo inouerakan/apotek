@@ -34,16 +34,20 @@ async function openLink() {
   return link;
 }
 
-/** Menekan "Izinkan" di dialog Android, yang berada di luar jangkauan WebView. */
-async function allowLocalNetwork() {
-  if (Number(adb("shell", "getprop", "ro.build.version.sdk")) < 37) return;
+/** Menekan tombol di dialog milik Android, yang berada di luar jangkauan WebView. */
+async function tapInAndroid(id, name) {
+  const pattern = new RegExp(`${id}"[^>]*enabled="true"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`);
   await expect(() => {
     adb("shell", "uiautomator", "dump", "/sdcard/layar.xml");
-    const button = /permission_allow_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(adb("shell", "cat", "/sdcard/layar.xml"));
-    const [left, top, right, bottom] = button.slice(1).map(Number);
-    screenshot("izin");
+    const [left, top, right, bottom] = pattern.exec(adb("shell", "cat", "/sdcard/layar.xml")).slice(1).map(Number);
+    screenshot(name);
     adb("shell", "input", "tap", String((left + right) >> 1), String((top + bottom) >> 1));
   }).toPass({ timeout: 60_000 });
+}
+
+async function allowLocalNetwork() {
+  if (Number(adb("shell", "getprop", "ro.build.version.sdk")) < 37) return;
+  await tapInAndroid("permission_allow_button", "izin");
   await expect.poll(() => adb("shell", "dumpsys", "package", PACKAGE)).toContain("ACCESS_LOCAL_NETWORK: granted=true");
 }
 
@@ -159,6 +163,15 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       [receiptNo] = /TRX-\d+-\d+/.exec(await receipt.innerText());
       expect(await sales()).toHaveLength(1);
       expect(await stockOf(admin, "OBT-0015")).toBe(stock - 10);
+    });
+
+    await test.step("struk disimpan sebagai PDF lewat dialog simpan Android", async () => {
+      const find = () => adb("shell", `find /sdcard -name 'struk-${receiptNo}*' 2>/dev/null || true`);
+      await dialog(page).getByRole("button", { name: "PDF", exact: true }).click();
+      await tapInAndroid("android:id/button1", "simpan-pdf");
+      await expect.poll(find, { timeout: 30_000 }).toMatch(new RegExp(`/struk-${receiptNo}\\.pdf$`));
+      await expect.poll(() => adb("shell", "cat", find()), { timeout: 30_000 }).toMatch(/^%PDF-[^]*%%EOF$/);
+      adb("shell", "rm", find());
     });
 
     await test.step("desktop melihat transaksi yang sama", async () => {
