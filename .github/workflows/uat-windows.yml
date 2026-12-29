@@ -1,0 +1,81 @@
+# Installer Windows untuk UAT (docs/UAT-ANDROID.md). Seperti APK UAT, alamat server diisi di aplikasi, jadi installer ini
+# tidak memuat alamat, kata sandi, atau data apa pun. Dibangun di GitHub karena drive C laptop hampir penuh.
+name: Installer UAT Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["uat-windows-*"]
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      APOTEK_UAT: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run tauri -- build --ci
+      - name: Catat isi installer
+        run: |
+          Copy-Item (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) mandala-medika-uat-setup.exe
+          $berkas = Get-Item mandala-medika-uat-setup.exe
+          $hash = (Get-FileHash $berkas -Algorithm SHA256).Hash
+          "SHA-256 $hash" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Ukuran $($berkas.Length) byte" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mandala-medika-uat-windows
+          path: mandala-medika-uat-setup.exe
+          retention-days: 30
+
+  # Pasang seperti pemakai, lalu jalankan alur UAT: alamat diisi di aplikasi, masuk, dan menjual.
+  uji:
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - uses: actions/download-artifact@v7
+        with:
+          name: mandala-medika-uat-windows
+      - name: Pasang installer UAT
+        run: |
+          Start-Process (Get-Item mandala-medika-uat-setup.exe) -ArgumentList '/S' -Wait
+          $exe = Get-Item "$env:LOCALAPPDATA/Mandala Medika UAT/apotek.exe"
+          "UAT_DESKTOP_APP=$exe" >> $env:GITHUB_ENV
+      - name: Nyalakan PostgreSQL bawaan runner
+        run: |
+          & "$env:PGBIN/initdb" -D "$env:RUNNER_TEMP/pg" -U postgres -A trust --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+          & "$env:PGBIN/pg_ctl" -D "$env:RUNNER_TEMP/pg" -l "$env:RUNNER_TEMP/pg.log" -o "-p 55432" -w start
+      # Runner bekerja sebagai administrator. Di sana WebView2 mengabaikan WEBVIEW2_* dan hanya menuruti kebijakan HKLM.
+      - name: Buka port debug WebView2
+        run: |
+          $kunci = New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-ItemProperty -Path $kunci.PSPath -Name apotek.exe -Value '--remote-debugging-port=9333'
+      - run: npx playwright test uat-windows
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: hasil-uji-windows
+          path: e2e/.artifacts/results
+          include-hidden-files: true
+          retention-days: 30

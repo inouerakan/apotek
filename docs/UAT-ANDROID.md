@@ -40,6 +40,12 @@ Aplikasinya bernama **Mandala Medika UAT** dan terpasang terpisah dari aplikasi 
 
 > Google sedang mewajibkan verifikasi pengembang, termasuk di Indonesia. Per Desember 2026 aturan itu [belum berlaku untuk APK yang dipasang langsung](https://developer.android.com/developer-verification/guides/faq), tetapi [diperluas mulai Januari 2027](https://developer.android.com/blog/posts/android-developer-verification-2027.md.txt). Pemasangan lewat `adb` (cara B) tidak terkena aturan itu.
 
+### Versi Windows
+
+Di laptop yang sama dengan server, pasang `mandala-medika-uat-setup.exe` dari run **Installer UAT Windows** di tab Actions (artifact `mandala-medika-uat-windows`). Aplikasinya bernama **Mandala Medika UAT** dan terpasang berdampingan dengan aplikasi resmi. Buka, isi alamat laptop di layar **Alamat server UAT** seperti di ponsel, lalu masuk dengan akun yang sama.
+
+Langkah 2, 3, 4 sampai 7, 9, dan 15 sampai 19 juga dijalankan di aplikasi Windows. Langkah 1, 8, 10 sampai 14 khusus ponsel. Hasilnya dicatat di kolom Ponsel dengan tambahan "Windows" di catatannya.
+
 ## 3. Sambungkan dan masuk
 
 1. Buka aplikasi. Di Android 17 ke atas, tekan **Izinkan** saat diminta akses ke perangkat di sekitar.
