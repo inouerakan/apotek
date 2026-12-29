@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { addDays, withinWibDates } from "../../common/dates.js";
 import type { Executor } from "../../db/client.js";
 import { contains, countOf, iso, limitOffset, totalRows, where } from "../../db/sql.js";
-import { isSellable } from "../medicines/medicines.repository.js";
+import { isSellable, orderTypeIs } from "../medicines/medicines.repository.js";
 import type { BatchesQuery, ListAdjustmentsQuery, MovementsQuery, StockQuery } from "./inventory.schemas.js";
 
 const onDate = (date: string) => sql`${date}::date`;
@@ -54,6 +54,7 @@ export async function listStock(db: Executor, today: string, query: StockQuery) 
     ${where([
       sql`m.is_active`,
       query.categoryId ? sql`m.category_id = ${query.categoryId}` : undefined,
+      orderTypeIs(query.orderType),
       pattern ? sql`(m.name ilike ${pattern} or m.generic_name ilike ${pattern} or m.sku ilike ${pattern})` : undefined,
       query.availability === "AVAILABLE" && sql`s.available_qty > 0`,
       query.availability === "OUT_OF_STOCK" && sql`s.available_qty = 0`,

@@ -257,6 +257,7 @@ Query `GET /api/v1/medicines`
   search?: string
   availability?: "ALL" | "AVAILABLE" | "OUT_OF_STOCK" | "LOW_STOCK" | "EXPIRED"  // bawaan "ALL"
   categoryId?: uuid
+  orderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | "NONE"
   archived?: "true" | "false"
 }
 ```
@@ -706,6 +707,7 @@ Query `GET /api/v1/inventory/stock`
   expiry?: "ALL" | "SOON" | "EXPIRED"  // bawaan "ALL"
   withinDays?: integer  // bawaan 90
   categoryId?: uuid
+  orderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | "NONE"
 }
 ```
 
@@ -1202,6 +1204,7 @@ Body `POST /api/v1/exports`
     expiry?: "ALL" | "SOON" | "EXPIRED"  // bawaan "ALL"
     withinDays?: integer  // bawaan 90
     categoryId?: uuid
+    orderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | "NONE"
   }
 } | {
   type: "STOCK_MOVEMENTS"

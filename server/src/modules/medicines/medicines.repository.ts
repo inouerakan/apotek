@@ -64,6 +64,9 @@ const select = (today: string) => sql`
   cross join lateral (${stockSummary(today, sql`m.id`)}) s
 `;
 
+export const orderTypeIs = (value: ListMedicinesQuery["orderType"]) =>
+  value && (value === "NONE" ? sql`m.purchase_order_type is null` : sql`m.purchase_order_type = ${value}`);
+
 const AVAILABILITY_FILTER: Record<ListMedicinesQuery["availability"], SQL | undefined> = {
   ALL: undefined,
   AVAILABLE: sql`s.available_qty > 0`,
@@ -79,6 +82,7 @@ export async function listMedicines(db: Executor, today: string, query: ListMedi
     ${where([
       sql`m.is_active = ${!query.archived}`,
       query.categoryId ? sql`m.category_id = ${query.categoryId}` : undefined,
+      orderTypeIs(query.orderType),
       pattern
         ? sql`(m.name ilike ${pattern} or m.generic_name ilike ${pattern} or m.brand_name ilike ${pattern}
             or m.sku ilike ${pattern} or m.barcode = ${query.search})`

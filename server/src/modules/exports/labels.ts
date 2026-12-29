@@ -19,7 +19,7 @@ export const ORDER_TYPE: Record<string, string> = {
 };
 export const ORDER_STATUS: Record<string, string> = {
   DRAFT: "Draf",
-  IN_REVIEW: "Menunggu pengesahan",
+  IN_REVIEW: "Perlu disahkan",
   APPROVED: "Disahkan",
   RECORDED: "Dicatat",
   VERIFIED: "Terverifikasi",

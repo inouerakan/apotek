@@ -86,7 +86,7 @@ const itemsOf = (db: Executor, invoiceId: string) =>
     .where(eq(purchaseInvoiceItems.purchaseInvoiceId, invoiceId))
     .orderBy(asc(purchaseInvoiceItems.sortOrder));
 
-function invoiceDto(invoice: Invoice, supplierName: string | null, extra: Record<string, unknown> = {}) {
+function invoiceDto<Extra extends object>(invoice: Invoice, supplierName: string | null, extra: Extra) {
   return {
     id: invoice.id,
     invoice_no: invoice.invoiceNo,
@@ -381,7 +381,8 @@ export async function linkOrders(ctx: Context, id: string, { expectedVersion, li
     }));
     const isChanged = (_: Item, index: number) => before[index]!.purchaseOrderItemId !== after[index]!.purchaseOrderItemId;
     const [removed, added] = [before.filter(isChanged), after.filter(isChanged)];
-    if (removed.length === 0) return readInvoice(tx, id);
+    const previous = await readInvoice(tx, id);
+    if (removed.length === 0) return previous;
 
     if (invoice.status === "POSTED") {
       const ids = orderItemIds([...removed, ...added]);
@@ -402,14 +403,16 @@ export async function linkOrders(ctx: Context, id: string, { expectedVersion, li
       .update(purchaseInvoices)
       .set({ version: invoice.version + 1, updatedAt: ctx.now, updatedBy: ctx.actor.userId })
       .where(eq(purchaseInvoices.id, id));
-    const linksOf = (items: readonly Item[]) => items.map(({ id: itemId, purchaseOrderItemId }) => ({ itemId, purchaseOrderItemId }));
+    const current = await readInvoice(tx, id);
+    const linksOf = ({ items }: typeof current) =>
+      items.map(({ medicine_name, purchase_order_no, purchase_order_item_id }) => ({ medicine_name, purchase_order_no, purchase_order_item_id }));
     await audit(tx, ctx, {
       action: "purchase.link",
       entityType: "purchase_invoice",
       entityId: id,
-      before: { links: linksOf(removed) },
-      after: { links: linksOf(added) },
+      before: { links: linksOf(previous) },
+      after: { links: linksOf(current) },
     });
-    return readInvoice(tx, id);
+    return current;
   });
 }

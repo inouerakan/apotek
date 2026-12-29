@@ -137,7 +137,11 @@ describe("surat digital", () => {
       expect(await send(unclassified.id, type)).toMatchObject({ status: 409, body: { error: expect.stringContaining("belum punya golongan") } });
     }
     expect(await send(medicine.id, "PSYCHOTROPIC")).toMatchObject({ status: 409, body: { error: expect.stringContaining("bergolongan Reguler") } });
+    const listed = async (orderType: string) =>
+      (ok(await pharmacist.get(`/medicines?orderType=${orderType}&search=${encodeURIComponent(unclassified.name)}`)) as unknown[]).length;
+    expect([await listed("NONE"), await listed("PSYCHOTROPIC")]).toEqual([1, 0]);
     ok(await pharmacist.patch(`/medicines/${unclassified.id}`, { purchaseOrderType: "PSYCHOTROPIC" }));
+    expect([await listed("NONE"), await listed("PSYCHOTROPIC")]).toEqual([0, 1]);
     expect((await send(unclassified.id, "PSYCHOTROPIC")).status).toBe(201);
   });
 

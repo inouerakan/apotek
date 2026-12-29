@@ -12,7 +12,7 @@ import {
   uuid,
 } from "../../common/validation.js";
 import { movementType } from "../../db/schema/index.js";
-import { AVAILABILITY } from "../medicines/medicines.schemas.js";
+import { AVAILABILITY, orderTypeFilter } from "../medicines/medicines.schemas.js";
 
 /** Status batch seperti yang dilihat pengguna; EXPIRED dan DEPLETED dihitung, tidak disimpan. */
 export const BATCH_STATUS = ["ACTIVE", "EXPIRED", "QUARANTINED", "DEPLETED", "VOIDED"] as const;
@@ -24,6 +24,7 @@ export const stockFilters = {
   expiry: z.enum(["ALL", "SOON", "EXPIRED"]).default("ALL"),
   withinDays: z.coerce.number().int().min(1).max(730).default(90),
   categoryId: uuid.optional(),
+  orderType: orderTypeFilter,
 };
 export const stockQuery = z.strictObject({ ...pagination, ...stockFilters });
 
