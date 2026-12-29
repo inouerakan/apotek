@@ -53,11 +53,16 @@ jobs:
           grep -q 'android:usesCleartextTraffic="false"' "$manifest"
           ! grep -E 'ACCESS_LOCAL_NETWORK|android:debuggable|UAT' "$manifest"
 
-  # Alur UAT di emulator Android 17, dengan API dan PostgreSQL sungguhan. Tes ponsel fisik tetap dilakukan pemilik.
+  # Alur UAT di emulator, dengan API dan PostgreSQL sungguhan. Tes ponsel fisik tetap dilakukan pemilik.
   uji:
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 17 (API 37) meminta izin jaringan lokal. Android 14 mewakili ponsel lama, dengan WebView 113.
+        api: ["37.0", "34"]
     services:
       postgres:
         image: postgres:17-alpine
@@ -86,6 +91,8 @@ jobs:
         with:
           name: mandala-medika-uat
       - run: bash e2e/emulator.sh
+        env:
+          ANDROID_API: ${{ matrix.api }}
       - run: npx playwright test uat
       # Ponsel memakai pustaka ARM64; emulator bisa menjalankannya lewat penerjemah.
       - run: npx playwright test uat --output e2e/.artifacts/results-arm64
@@ -95,7 +102,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
-          name: hasil-uji
+          name: hasil-uji-api-${{ matrix.api }}
           path: e2e/.artifacts/results*
           include-hidden-files: true
           retention-days: 30
