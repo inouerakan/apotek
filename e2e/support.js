@@ -25,6 +25,9 @@ export async function signIn(page, username, password) {
 
 /** Pindah halaman lewat alamat, seperti tombol menu. */
 export async function go(page, path) {
+  // Dialog yang baru ditutup masih menarik entri riwayatnya, dan itu membatalkan perpindahan halaman. Dialog yang
+  // sengaja dibiarkan terbuka tidak ditunggu lebih lama.
+  await page.waitForFunction(() => !window.history.state?.layer, null, { timeout: 1_000 }).catch(() => undefined);
   await page.evaluate((to) => { window.location.hash = `#/${to}`; }, path);
 }
 
