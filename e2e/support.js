@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { chromium, expect, test as base } from "@playwright/test";
 import { getWibTodayISO } from "../src/utils/dates.js";
@@ -71,6 +72,47 @@ export function launchAndroid(packageName, close = ["am", "force-stop", packageN
   );
 }
 
+export function screenshot(name) {
+  adb("shell", "screencap", "-p", "/sdcard/layar.png");
+  adb("pull", "/sdcard/layar.png", test.info().outputPath(`${name}.png`));
+}
+
+/** Menekan tombol atau tulisan di layar milik Android, yang berada di luar jangkauan WebView. */
+export async function tapInAndroid(id, name) {
+  const pattern = new RegExp(`${id}"[^>]*enabled="true"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`);
+  await expect(() => {
+    adb("shell", "uiautomator", "dump", "/sdcard/layar.xml");
+    screenshot(name);
+    const [left, top, right, bottom] = pattern.exec(adb("shell", "cat", "/sdcard/layar.xml")).slice(1).map(Number);
+    adb("shell", "input", "tap", String((left + right) >> 1), String((top + bottom) >> 1));
+  }).toPass({ timeout: 60_000 });
+}
+
+/** Dialog berkas milik Android. `open` menekan tombol di aplikasi yang membukanya. */
+export const androidFiles = {
+  async pick(name, content, open) {
+    const local = test.info().outputPath(name);
+    const target = `/sdcard/Download/${name}`;
+    writeFileSync(local, content);
+    adb("push", local, target);
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", target);
+    await open();
+    // Namanya juga ada di keterangan ikon pratinjau, yang membuka berkas dan bukan memilihnya.
+    await tapInAndroid(`text="${name}`, `pilih-${name}`);
+  },
+  async save(name, open) {
+    const find = () => adb("shell", `find /sdcard/ -name '${name.replace(/\.\w+$/, "")}*' 2>/dev/null || true`);
+    await open();
+    await tapInAndroid("android:id/button1", `simpan-${name}`);
+    await expect.poll(find, { timeout: 30_000 }).toMatch(new RegExp(`/${name}$`));
+    await expect.poll(() => adb("shell", "cat", find()), { timeout: 30_000 }).toMatch(/%%EOF$/);
+    const local = test.info().outputPath(name);
+    adb("pull", find(), local);
+    adb("shell", "rm", find());
+    return readFileSync(local);
+  },
+};
+
 /** Bagian yang sama untuk aplikasi Windows dan Android: masuk sebagai kasir, lalu menjual satu obat secara tunai. */
 export async function sellInApp(page) {
   await logIn(page, "kasir.demo");
@@ -83,6 +125,74 @@ export async function sellInApp(page) {
   await expect(page.getByRole("article", { name: "Struk pembelian" })).toBeVisible();
   // Token hanya boleh ada di brankas perangkat.
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }) + document.cookie)).not.toMatch(/token|eyJ/i);
+}
+
+/** Satu piksel PNG utuh, sebagai pengganti foto surat. */
+export const PHOTO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+export const confirm = (page, name) => dialog(page).getByRole("button", { name, exact: true }).click();
+export const closed = (page) => expect(page.getByRole("dialog")).toHaveCount(0);
+/** Menekan tombol di halaman surat pesanan, lalu menjawab dialog konfirmasinya. */
+export async function step(page, button, answer, reason) {
+  await page.getByRole("button", { name: button, exact: true }).click();
+  if (reason) await dialog(page).getByLabel(/Alasan|Yang perlu/).fill(reason);
+  await confirm(page, answer);
+  await closed(page);
+}
+export const status = (page, text) => expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+export async function fillOrder(page, medicine, quantity) {
+  await choose(page.getByLabel("PBF tujuan"), "PT Contoh Farma Utama");
+  await choose(page.getByLabel("Obat 1", { exact: true }), medicine);
+  await page.getByLabel("Jumlah", { exact: true }).fill(quantity);
+  await page.getByLabel("Satuan", { exact: true }).selectOption("Box");
+}
+
+/**
+ * Surat pesanan di aplikasi Windows dan Android, dengan bagian yang tidak ada di browser: `files` menyimpan PDF dan
+ * memilih lampiran lewat dialog perangkat. PDF surat yang tersimpan dipakai lagi sebagai lampiran surat manual.
+ */
+export async function orderInApp(page, api, files) {
+  const pharmacist = await api("apoteker.demo");
+  const digital = await makeOrder(pharmacist, "PSYCHOTROPIC", ["submit"]);
+  await logIn(page, "apoteker.demo");
+  await expect(visible(page.getByRole("navigation"))).toBeVisible();
+
+  await go(page, `pembelian/surat/${digital.id}`);
+  await step(page, "Sahkan", "Sahkan");
+  await page.getByRole("button", { name: "Lihat surat" }).click();
+  await expect(dialog(page).getByRole("article", { name: "Surat Pesanan Psikotropika" })).toContainText("5 (lima)");
+  const letter = await files.save(`surat-pesanan-psychotropic-${digital.order_no}.pdf`, () => confirm(page, "PDF"));
+  expect(letter.subarray(0, 5).toString()).toBe("%PDF-");
+  await dialog(page).getByRole("button", { name: "Tutup" }).last().click();
+  await closed(page);
+
+  await go(page, "pembelian/surat/baru/manual");
+  await page.getByLabel("Nomor surat").fill(`${Date.now()}/SP/APP`);
+  await fillOrder(page, "Obat Contoh Reguler", "2");
+  await page.getByRole("button", { name: "Simpan catatan" }).click();
+  await status(page, "Dicatat");
+  const attachments = { "foto-surat.png": PHOTO, "surat-bertanda-tangan.pdf": letter };
+  for (const [name, content] of Object.entries(attachments)) {
+    await page.getByRole("button", { name: "Unggah", exact: true }).click();
+    const input = dialog(page).getByLabel("Foto atau PDF");
+    await files.pick(name, content, () => input.click());
+    await expect.poll(() => input.evaluate((element) => element.files[0]?.name)).toBe(name);
+    await confirm(page, "Unggah");
+    await closed(page);
+  }
+  await page.getByRole("button", { name: "Lihat foto-surat.png" }).click();
+  await expect(dialog(page).getByRole("img", { name: "Lampiran foto-surat.png" })).toHaveJSProperty("naturalWidth", 1);
+  await dialog(page).getByRole("button", { name: "Tutup" }).last().click();
+  await closed(page);
+  await step(page, "Verifikasi", "Sudah cocok, verifikasi");
+  await status(page, "Terverifikasi");
+
+  // Yang sampai di server sama persis dengan berkas di perangkat.
+  const saved = await pharmacist.get(`/purchase-orders/${new URL(page.url()).hash.split("/").pop()}`);
+  const sha256 = (content) => createHash("sha256").update(content).digest("hex");
+  expect(saved.attachments.map(({ file_name: name, sha256: hash }) => [name, hash]).sort()).toEqual(
+    Object.entries(attachments).map(([name, content]) => [name, sha256(content)]).sort()
+  );
 }
 
 export const test = base.extend({
