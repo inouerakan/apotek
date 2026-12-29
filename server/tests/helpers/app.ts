@@ -155,6 +155,8 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     close: async () => {
       await app.close();
       await database.close();
+      // end() selesai sebelum koneksinya benar-benar tertutup, jadi DROP ... FORCE di bawah bisa memutusnya lebih dulu.
+      owner.on("error", () => undefined);
       await owner.end();
       await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
       await admin.end();
