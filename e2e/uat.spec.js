@@ -47,8 +47,10 @@ async function tapInAndroid(id, name) {
   }).toPass({ timeout: 60_000 });
 }
 
+const sdk = () => Number(adb("shell", "getprop", "ro.build.version.sdk"));
+
 async function allowLocalNetwork() {
-  if (Number(adb("shell", "getprop", "ro.build.version.sdk")) < 37) return;
+  if (sdk() < 37) return;
   await tapInAndroid("permission_allow_button", "izin");
   await expect.poll(() => adb("shell", "dumpsys", "package", PACKAGE)).toContain("ACCESS_LOCAL_NETWORK: granted=true");
 }
@@ -59,6 +61,7 @@ function screenshot(name) {
 }
 
 const airplaneMode = (state) => adb("shell", "cmd", "connectivity", "airplane-mode", state);
+const setFontScale = (scale) => adb("shell", "settings", "put", "system", "font_scale", scale);
 
 async function logOut(page) {
   await page.getByRole("button", { name: "Lainnya" }).click();
@@ -76,6 +79,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
   adb("install", "-r", ...(ABI ? ["--abi", ABI] : []), APK);
   if (ABI) expect(adb("shell", "dumpsys", "package", PACKAGE)).toContain(`primaryCpuAbi=${ABI}`);
   adb("shell", "pm", "clear", PACKAGE);
+  const fontScale = adb("shell", "settings", "get", "system", "font_scale").replace("null", "1.0");
   let { page, closed } = await launchAndroid(PACKAGE);
   try {
     await test.step("izin jaringan lokal dan alamat laptop", async () => {
@@ -128,16 +132,30 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await logOut(page);
     });
 
-    await test.step("Wi-Fi ponsel mati: tidak bisa membayar, lalu pulih sendiri", async () => {
+    const pay = page.getByRole("button", { name: "Bayar dan serahkan Rp 32.000" });
+    await test.step("ukuran huruf ponsel diubah di tengah pengisian: isian tidak hilang", async () => {
       await logIn(page, "kasir.demo");
       await go(page, "resep");
       await page.getByLabel("Cari resep").fill(patient);
       await visible(page.getByRole("button", { name: new RegExp(patient) })).first().click();
       // Cetirizine 10 x 700, ditambah biaya konsultasi 25.000.
       await page.getByRole("button", { name: "Isi semua sisa" }).click();
-      const pay = page.getByRole("button", { name: "Bayar dan serahkan Rp 32.000" });
-      const banner = page.getByText("Server tidak terjangkau, mode baca saja");
+      const textArea = () => pay.evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const { width, height } = range.getBoundingClientRect();
+        return width * height;
+      });
+      const usual = await textArea();
+      setFontScale("1.3");
+      await expect.poll(textArea).toBeGreaterThan(usual * 1.2);
+      setFontScale(fontScale);
+      await expect.poll(textArea).toBeLessThan(usual * 1.1);
       await expect(pay).toBeEnabled();
+    });
+
+    await test.step("Wi-Fi ponsel mati: tidak bisa membayar, lalu pulih sendiri", async () => {
+      const banner = page.getByText("Server tidak terjangkau, mode baca saja");
       airplaneMode("enable");
       await expect(banner).toBeVisible({ timeout: 30_000 });
       await expect(pay).toBeDisabled();
@@ -198,6 +216,19 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       expect(adb("shell", "pidof", PACKAGE)).toBe(running);
     });
 
+    await test.step("jendela dibuat ulang oleh Android: sesi berlanjut dan halaman lama berakhir", async () => {
+      if (sdk() < 33) return;
+      // Arah tulisan tidak ada di configChanges, jadi bahasa Arab lalu kembali ke bahasa ponsel memaksanya dua kali.
+      for (const locales of [["--locales", "ar"], []]) {
+        const old = page;
+        const recreated = page.context().waitForEvent("page");
+        adb("shell", "cmd", "locale", "set-app-locales", PACKAGE, ...locales);
+        page = await recreated;
+        await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+        await expect.poll(() => old.isClosed()).toBe(true);
+      }
+    });
+
     await test.step("dibuka ulang: alamat dan sesi masih tersimpan", async () => {
       ({ page, closed } = await launchAndroid(PACKAGE));
       await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
@@ -209,6 +240,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
     // Bila aplikasi tertutup sendiri, alasannya ada di sini.
     writeFileSync(test.info().outputPath("android.log"), `${adb("shell", "dumpsys", "activity", "exit-info", PACKAGE)}\n${adb("logcat", "-d", "-b", "all")}`);
     airplaneMode("disable");
+    setFontScale(fontScale);
     adb("shell", "am", "force-stop", PACKAGE);
     await closed;
     link.close();

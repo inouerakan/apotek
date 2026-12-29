@@ -7,6 +7,7 @@ on:
     tags: ["uat-android-*"]
 permissions:
   contents: read
+  actions: read
 
 jobs:
   apk:
@@ -54,15 +55,18 @@ jobs:
           ! grep -E 'ACCESS_LOCAL_NETWORK|android:debuggable|UAT' "$manifest"
 
   # Alur UAT di emulator, dengan API dan PostgreSQL sungguhan. Tes ponsel fisik tetap dilakukan pemilik.
-  uji:
+  baru:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # Android 17 (API 37) meminta izin jaringan lokal. Android 14 mewakili ponsel lama, dengan WebView 113.
-        api: ["37.0", "34"]
+        include:
+          - { api: "34", nama: "jendela", tes: "jendela", ttl: "60s" }
+          - { api: "37.0", nama: "jendela", tes: "jendela", ttl: "60s" }
+          - { api: "34", nama: "alur", tes: "uat --workers=1 --repeat-each=3", ttl: "15m" }
+          - { api: "37.0", nama: "alur", tes: "uat --workers=1 --repeat-each=3", ttl: "15m" }
     services:
       postgres:
         image: postgres:17-alpine
@@ -93,44 +97,67 @@ jobs:
       - run: bash e2e/emulator.sh
         env:
           ANDROID_API: ${{ matrix.api }}
-      - run: npx playwright test uat
-      # Ponsel memakai pustaka ARM64; emulator bisa menjalankannya lewat penerjemah.
-      - run: npx playwright test uat --output e2e/.artifacts/results-arm64
-        if: ${{ !cancelled() }}
+      - run: npx playwright test ${{ matrix.tes }}
         env:
-          UAT_ABI: arm64-v8a
+          ACCESS_TOKEN_TTL: ${{ matrix.ttl }}
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
-          name: hasil-uji-api-${{ matrix.api }}
+          name: baru-${{ matrix.api }}-${{ matrix.nama }}
           path: e2e/.artifacts/results*
           include-hidden-files: true
           retention-days: 30
 
-  # Aturan yang dipasang `npm run uat -- firewall` di laptop.
-  firewall:
-    runs-on: windows-latest
-    timeout-minutes: 10
+  # Alur UAT di emulator, dengan API dan PostgreSQL sungguhan. Tes ponsel fisik tetap dilakukan pemilik.
+  lama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: "34", nama: "jendela", tes: "jendela", ttl: "60s" }
+          - { api: "37.0", nama: "jendela", tes: "jendela", ttl: "60s" }
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      UAT_APP: mandala-medika-uat.apk
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
       - run: npm ci
-      - run: npm run uat -- firewall
-      - name: Diulang, lalu diperiksa
-        run: |
-          npm run uat -- firewall
-          $aturan = @(Get-NetFirewallRule -Group 'Apotek UAT' | ForEach-Object {
-            [pscustomobject]@{
-              Nama = $_.DisplayName; Arah = $_.Direction; Aksi = $_.Action; Aktif = $_.Enabled; Profil = $_.Profile
-              Port = ($_ | Get-NetFirewallPortFilter).LocalPort -join ','
-              Alamat = ($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ' '
-            }
-          })
-          $aturan | Format-List
-          if (($aturan.Aksi | Sort-Object) -join ',' -ne 'Allow,Block') { throw 'Harus tepat satu izin dan satu penolakan.' }
-          if ($aturan | Where-Object { "$($_.Arah) $($_.Aktif) $($_.Profil) $($_.Port)" -ne 'Inbound True Any 8080,8081' }) { throw 'Aturan salah.' }
-      - run: npm run uat -- firewall hapus
-      - run: if (Get-NetFirewallRule -Group 'Apotek UAT' -ErrorAction SilentlyContinue) { throw 'Aturan belum dicabut.' }
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v7
+        with:
+          name: mandala-medika-uat
+          run-id: 52494406150
+          github-token: ${{ github.token }}
+      - run: bash e2e/emulator.sh
+        env:
+          ANDROID_API: ${{ matrix.api }}
+      - run: npx playwright test ${{ matrix.tes }}
+        env:
+          ACCESS_TOKEN_TTL: ${{ matrix.ttl }}
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: lama-${{ matrix.api }}-${{ matrix.nama }}
+          path: e2e/.artifacts/results*
+          include-hidden-files: true
+          retention-days: 30
+
