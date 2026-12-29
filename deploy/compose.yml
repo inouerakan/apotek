@@ -1,0 +1,75 @@
+# Database dan API untuk production maupun staging. Nginx dan HTTPS dipasang di server; lihat docs/DEPLOYMENT.md.
+# Ukuran memorinya untuk VPS 2 GB. Naikkan bersama ukuran VPS.
+name: ${PROYEK:-apotek}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?jalankan ./siapkan.sh dulu}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=30"]
+    # Sengaja tanpa `ports`: database hanya terjangkau dari jaringan Docker ini.
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+    shm_size: 128m
+    mem_limit: 640m
+    logging: *logging
+
+  api: &api
+    image: apotek-api:${RILIS:?tentukan versi lewat ./rilis.sh}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: api.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8080"
+      EXPORT_DIR: /data/exports
+      BACKUP_DIR: /data/backups
+      # Nginx di server terlihat dari dalam container sebagai gateway jaringan ini.
+      TRUSTED_PROXIES: ${SUBNET:-172.30.5}.1
+      NODE_OPTIONS: --max-old-space-size=384
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    volumes:
+      - ${DATA_DIR:-/var/lib/apotek}:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    stop_grace_period: 30s
+    logging: *logging
+
+  # Hanya dijalankan sebagai langkah rilis. Kata sandi pemilik database tidak pernah diberikan ke API.
+  migrate:
+    <<: *api
+    profiles: [rilis]
+    restart: "no"
+    env_file: [api.env, migrate.env]
+    ports: []
+    command: ["node", "dist/scripts/migrate.js"]
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SUBNET:-172.30.5}.0/24
+
+volumes:
+  db:

@@ -1,0 +1,9 @@
+# Hanya yang diperlukan untuk membangun API. Rahasia dan data lokal tidak pernah masuk image.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!scripts
+!src
+!assets

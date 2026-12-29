@@ -1,12 +1,12 @@
 import React, { useCallback, useState } from "react";
-import { Archive, ArchiveRestore, Ban, CalendarDays, CalendarPlus, Clock, FileText, Lock, Pencil, Printer, Repeat, Stethoscope } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, CalendarDays, CalendarPlus, CheckCircle2, Clock, FileText, Lock, Pencil, Printer, Repeat, Stethoscope } from "lucide-react";
 import { useCan, useQuery, useSession } from "../../hooks/useApp";
 import { archivePrescription, cancelPrescription, getContinuation, getPrescription, listDispensingEvents, restorePrescription } from "../../services";
 import { formatDateWIB, formatTimestampWIB } from "../../utils/dates";
 import { cn, formatNumber, formatQty, formatRupiah } from "../../utils/format";
 import { notify, notifyResult } from "../../utils/notify";
 import { navigate } from "../../utils/router";
-import { ConfirmDialog, Notice, QueryView, Skeleton } from "../common";
+import { ConfirmDialog, EmptyState, Notice, QueryView, Skeleton } from "../common";
 import { DocumentDialog } from "../documents/DocumentDialog";
 import { MobileDetailHeader } from "../layout/AppShell";
 import { SaleRecordDialog, recordOfEvent } from "../sales/SaleRecordDialog";
@@ -38,6 +38,7 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
   const { user } = useSession();
   const [tab, setTab] = useState("obat");
   const [dialog, setDialog] = useState(null);
+  const [finished, setFinished] = useState(null);
   const close = () => setDialog(null);
   const canReadFull = allow(["prescriptions.read.all", "prescriptions.read.own"]);
 
@@ -55,7 +56,7 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
 
   function handleDispensed(result) {
     setDialog({ type: "receipt", result });
-    // Kasir tidak lagi boleh membaca resep yang sudah selesai; layarnya berpindah setelah struk ditutup.
+    // Kasir tidak lagi boleh membaca resep yang sudah selesai, jadi jangan dimuat ulang.
     if (canReadFull || result.prescription.status !== "COMPLETED") query.reload();
     events.reload();
     onChanged();
@@ -69,9 +70,9 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
   }
 
   function closeReceipt() {
-    const finished = dialog.result.prescription.status === "COMPLETED";
+    // Layar tetap di pasien ini. Bila kembali ke daftar, layar lebar langsung membuka resep pasien lain.
+    if (dialog.result.prescription.status === "COMPLETED" && !canReadFull) setFinished({ name: data.patient_name, no: data.prescription_no });
     close();
-    if (finished && !canReadFull) navigate("resep", { replace: true });
   }
 
   const mayChange = data && (allow("prescriptions.update.any") || (allow("prescriptions.update.own") && data.doctor_id === user.doctor_id));
@@ -124,6 +125,19 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
       )}
     </div>
   );
+
+  if (finished) {
+    return (
+      <>
+        <MobileDetailHeader title={finished.name} subtitle={finished.no} onBack={() => navigate("resep")} />
+        <Card>
+          <EmptyState icon={CheckCircle2} title={`Resep ${finished.name} selesai`}>
+            Semua obatnya sudah diserahkan. Struk dan salinan resepnya ada di Histori.
+          </EmptyState>
+        </Card>
+      </>
+    );
+  }
 
   return (
     <>

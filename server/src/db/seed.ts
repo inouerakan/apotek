@@ -66,7 +66,7 @@ const MEDICINES: MedicineSeed[] = [
   { name: "Obat Batuk Hitam", form: "Sirup 100 mL", unit: "Btl", category: "Saluran napas", cost: 9000, markup: 30, minStock: 10, stock: 24, expiry: -3 },
   { name: "Vitamin C", strength: "500 mg", form: "Tablet", unit: "Tab", category: "Vitamin", cost: 500, markup: 80, minStock: 60, stock: 900, expiry: 340 },
   { name: "Vitamin B Kompleks", form: "Tablet", unit: "Tab", category: "Vitamin", cost: 200, markup: 100, minStock: 60, stock: 1000, expiry: 520 },
-  { name: "Salep Hidrokortison", strength: "2,5%", form: "Krim 5 g", unit: "Tube", category: "Kulit", cost: 6500, markup: 40, minStock: 8, stock: 25, expiry: null },
+  { name: "Salep Hidrokortison", strength: "2,5%", form: "Krim 5 g", unit: "Tube", category: "Kulit", cost: 6500, markup: 40, minStock: 20, stock: 25, expiry: null },
   { name: "Povidone Iodine", strength: "10%", form: "Larutan 30 mL", unit: "Btl", category: "Kulit", cost: 5500, markup: 45, minStock: 8, stock: 0, expiry: null },
   { name: "Kasa Steril", form: "16 x 16 cm", unit: "Box", category: "Alat kesehatan", cost: 8500, markup: 40, minStock: 6, stock: 30, expiry: 900 },
 ];

@@ -259,3 +259,23 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Belum diuji | Ponsel fisik, printer struk dan pemindai barcode sungguhan, CI di GitHub (branch belum di-push), dan installer dari toolchain MSVC. Komputer pengembangan tidak punya Visual Studio Build Tools, jadi `.exe` dibangun dengan toolchain GNU |
 
 Laporan gerbang mutu antarmuka: [UI-QUALITY-GATE.md](UI-QUALITY-GATE.md).
+
+### Phase 10, staging, serah terima, dan kesiapan production: selesai, menunggu UAT
+
+Tidak ada deployment ke server publik. Staging dipasang di Ubuntu 24.04 pada komputer pengembangan (WSL), dengan perintah yang sama persis seperti di [DEPLOYMENT.md](DEPLOYMENT.md). Hasilnya dari image akhir (0.1.5), kecuali yang bertanda ¹: itu diukur pada versi uji sebelumnya dan tidak diulang.
+
+| Hal | Hasil aktual |
+| :-- | :-- |
+| Pemasangan | Seluruh perintah di DEPLOYMENT.md bagian 2 sampai 8 dijalankan. Pemasangan pertama 10 detik. SSH hanya dengan kunci, firewall hanya membuka 22, 80, dan 443 ¹ |
+| HTTPS | HTTP dialihkan, hanya TLS 1.2 dan 1.3, CSP dan header keamanan aktif, cookie `HttpOnly; Secure; SameSite=Strict`, origin asing ditolak, alamat IP palsu diabaikan |
+| Sertifikat | Terbit dan diperbarui dengan certbot terhadap server ACME uji (Pebble); Nginx memuat ulang sendiri |
+| Container | Berjalan sebagai uid 1000, root hanya-baca, tanpa capability, log dibatasi 5 × 10 MB. API tidak memegang akun database istimewa |
+| Tes ulang pada kode akhir | Server 288, antarmuka 59, E2E browser 40, E2E browser di staging 38. Semuanya lulus |
+| Windows dan Android di staging | 4 skenario lulus dengan build rilis: alur lengkap di masing-masing aplikasi, penjualan di satu perangkat terlihat di perangkat lain, dan tidak ada transaksi saat server mati. Sertifikat yang tidak dipercaya ditolak di keduanya |
+| Rilis dan rollback | Rilis versi baru: 2,9 detik tidak terjangkau. Migration gagal: versi lama tidak tersentuh. Versi baru gagal menyala: versi lama dinyalakan lagi, 5,7 detik tidak terjangkau. Kembali ke versi sebelumnya berhasil |
+| Gangguan | Database mati di tengah pembayaran: tepat satu transaksi setelah pulih. API dimatikan paksa: kembali dalam 3 detik. Rahasia server diganti: token lama ditolak dan pengguna bisa masuk lagi. Log tidak memuat kata sandi, token, atau data pasien. Server dinyalakan ulang: pulih dalam 6,7 detik ¹ |
+| Backup dan restore | Uji restore dari backup staging akhir: 9 langkah lulus, 36 tabel dan 1.716 baris sama, 2,0 detik. Pemulihan bencana menurut [BACKUP-RESTORE.md](BACKUP-RESTORE.md) bagian 5: 13 detik di server yang sama, 14 detik ke server baru, isi identik. Data 100.116 transaksi: backup 17,4 detik, restore 22 detik ¹ |
+| Beban di 1 CPU dan 2 GB | 0 permintaan gagal dengan 30 pengguna. Rinciannya di [OPERATIONS.md](OPERATIONS.md) bagian 2 ¹ |
+| Gladi UAT | Bagian 1 sampai 6 di [UAT-CHECKLIST.md](UAT-CHECKLIST.md) dijalankan persis seperti tertulis, kecuali 6.4 dan 6.5 yang butuh Google Drive dan private key pemilik ¹ |
+| Diperbaiki saat pengujian | Setelah obat terakhir diserahkan di desktop, layar kasir berpindah sendiri ke resep pasien lain. Sekarang tetap di pasien itu dan menyatakan resepnya selesai, dijaga tes di `pharmacy.spec`. Contoh stok menipis ditambahkan ke data staging |
+| Belum | VPS, domain, dan sertifikat asli; Google Drive asli; ponsel, printer, dan pemindai fisik; tanda tangan UAT. Daftar lengkap dan risikonya di [ACCEPTANCE.md](ACCEPTANCE.md) |

@@ -22,6 +22,7 @@
 | `DEPLOYMENT.md` | Pemasangan server, HTTPS, web, staging, rilis, rollback, installer Windows, dan APK Android. |
 | `OPERATIONS.md` | Pemeriksaan rutin, ambang peringatan, log, penanganan gangguan, dan penggantian rahasia. |
 | `UAT-CHECKLIST.md` | Daftar uji penerimaan per role yang ditandatangani owner sebelum production. |
+| `ACCEPTANCE.md` | Bukti tiap kriteria penerimaan, yang belum diuji, dan risiko yang tersisa. |
 | `UI-QUALITY-GATE.md` | Hasil pemeriksaan akhir antarmuka: aksesibilitas, ponsel, dan pengujian klik setiap kontrol. |
 | `PROMPTS.md` | Kumpulan prompt **Refactor Bertahap (Tahap 1 s/d 5)** siap salin ke Antigravity agar AI melanjutkan codebase eksisting tanpa merusak desain yang sudah rapi. |
 | `references/01-layout-fullpage.png` | Referensi gaya layout & warna utama (Warm Gray canvas, pill nav, kartu rounded besar, aksen terracotta berarsir). |

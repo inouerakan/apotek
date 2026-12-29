@@ -76,7 +76,7 @@ Unduh berkas dari **Pengaturan → Backup** secara berkala dan simpan di luar se
 
 Lakukan sebelum aplikasi dipakai sungguhan, lalu minimal tiap tiga bulan. Peringatan muncul bila sudah lewat 100 hari.
 
-Jalankan di komputer lain, jangan di server production. Unduh backup dari **Pengaturan → Backup** dan taruh satu folder dengan private key. Dengan Docker, dari folder itu (terminal Linux, macOS, atau WSL di Windows):
+Jalankan di komputer lain, jangan di server production. Unduh backup dari **Pengaturan → Backup** dan taruh satu folder dengan private key. Pada perintah di bawah, ganti `0.1.0` dengan versi yang dipakai server. Dengan Docker, dari folder itu (terminal Linux, macOS, atau WSL di Windows):
 
 ```bash
 docker network create uji-restore
@@ -111,7 +111,7 @@ Pemulihan selalu ke database baru yang kosong. Database yang sudah berisi tabel 
      sed -i 's#:5432/apotek$#:5432/apotek_pulih#' api.env migrate.env
      ```
 2. Salin berkas backup dan private key ke `/root/pulih/`.
-3. Buat database kosong, pulihkan, lalu nyalakan aplikasi. Pakai versi aplikasi yang sama dengan saat backup dibuat, atau yang lebih baru:
+3. Buat database kosong, pulihkan, lalu nyalakan aplikasi. Ganti `0.1.0` dengan versi terakhir yang dirilis. Aplikasi yang lebih lama daripada backup-nya tidak akan siap (`/health/ready` menjawab 503):
    ```bash
    sed -i 's/^RILIS=.*/RILIS=0.1.0/' .env
    docker compose run --rm migrate node dist/scripts/db-provision.js

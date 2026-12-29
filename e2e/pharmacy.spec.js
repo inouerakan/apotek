@@ -71,6 +71,9 @@ test("resep ditulis dokter, diserahkan sebagian oleh kasir, dan biaya konsultasi
   await cashier.getByRole("button", { name: "Bayar dan serahkan Rp 4.200" }).click();
   await payCash(cashier);
   await expect(cashier.getByRole("article", { name: "Struk pembelian" })).not.toContainText("Biaya konsultasi");
+  // Layar kasir tetap di pasien ini, tidak membuka resep pasien lain dengan sendirinya.
+  await dialog(cashier).getByRole("button", { name: "Selesai" }).click();
+  await expect(cashier.getByText("Resep Uji Alur Resep selesai")).toBeVisible();
 
   await doctor.getByRole("button", { name: /memuat ulang data/ }).click();
   await expect(visible(doctor.getByText("Selesai", { exact: true })).first()).toBeVisible();

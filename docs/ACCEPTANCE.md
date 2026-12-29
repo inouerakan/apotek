@@ -1,0 +1,147 @@
+# Kriteria Penerimaan, Bukti, dan Risiko
+
+Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari `SDD-BACKEND.md` bagian 17.
+
+**Kesimpulan:** semua kriteria terpenuhi di lingkungan uji, dan uji restore berhasil. Aplikasi **siap untuk UAT, belum siap production**. Yang masih kurang ada di dua daftar pertama di bawah.
+
+## 1. Belum pernah diuji pada keadaan sungguhan
+
+| Hal | Yang sudah terbukti | Yang belum |
+| :-- | :-- | :-- |
+| Server publik | Panduan pemasangan dijalankan dari awal sampai akhir di Ubuntu 24.04 pada komputer pengembangan | VPS dan domain milik apotek, serta sertifikat Let's Encrypt asli |
+| Google Drive | Unggah, verifikasi checksum, coba ulang, dan pembersihan, dengan server Drive tiruan | Unggahan dengan akun Google asli |
+| Perangkat | Emulator Android 17 dan Windows 11 | Ponsel fisik, printer struk, printer A4, dan pemindai barcode |
+| APK untuk ponsel (ARM) | Berhasil dibangun. Kode yang sama diuji sebagai APK x86_64 | Dijalankan di ponsel |
+| Installer Windows resmi | Aplikasi dan installer dari toolchain GNU | Build dengan toolchain MSVC, dan tanda tangan sertifikat |
+| CI GitHub | Pemeriksaan yang sama lulus di komputer pengembangan (Windows, browser Edge) | Berjalan di GitHub (Linux, Chromium), karena branch belum di-push |
+
+## 2. Risiko yang tersisa
+
+| Risiko | Akibat | Yang perlu dilakukan |
+| :-- | :-- | :-- |
+| Salinan backup di luar server belum aktif | Bila VPS hilang, data ikut hilang. Aplikasi menampilkan peringatan selama Google Drive belum diatur | Atur Google Drive dan buktikan satu unggahan berhasil sebelum memasukkan data asli |
+| Private key backup hilang | Semua backup tidak bisa dibuka oleh siapa pun | Simpan di dua tempat dan lakukan uji restore dengan kunci itu |
+| Kunci penandatanganan APK hilang | Aplikasi di semua ponsel harus dicopot lalu dipasang ulang | Simpan bersama private key backup |
+| Template surat resep dan salinan resep belum disahkan | Belum boleh dipakai sebagai dokumen resmi | Persetujuan apoteker penanggung jawab |
+| Satuan dan stok awal salah saat dimasukkan | Stok dan harga pokok salah sejak hari pertama | Sepakati satuan dasar tiap obat, lalu cocokkan stok awal dengan hitung fisik |
+| Impor data lama belum dibuat | Data lama harus dimasukkan lewat aplikasi | Tentukan sumber dan pemetaannya dulu bila diperlukan |
+| Hanya ada satu server | Selama server mati, semua perangkat hanya bisa membaca | Ikuti pemulihan di `BACKUP-RESTORE.md` bagian 5 |
+| Retur sebagian belum ada | Pembatalan hanya untuk satu transaksi penuh | Putuskan kebijakan retur |
+| Installer tidak bertanda tangan | Windows menampilkan peringatan SmartScreen saat pemasangan | Beli sertifikat, atau beri tahu petugas |
+
+Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md).
+
+## 3. Pengujian pada kode akhir
+
+| Pengujian | Hasil |
+| :-- | :-- |
+| Server, dengan PostgreSQL sungguhan | 288 lulus, 0 gagal |
+| Antarmuka | 59 lulus, 0 gagal |
+| E2E browser, build production | 40 lulus, 0 gagal |
+| E2E browser terhadap staging HTTPS | 38 lulus, 0 gagal |
+| Aplikasi Windows dan Android terhadap staging HTTPS | 4 lulus, 0 gagal |
+| Uji restore dari backup staging | 9 langkah lulus, 36 tabel dan 1.716 baris sama, 2,0 detik |
+
+## 4. Bukti tiap kriteria
+
+Berkas `*.test` ada di `server/tests`, dan `*.spec` di `e2e`. Nama tesnya bisa dicari di berkas tersebut.
+
+### A. Pasien
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| No. RM otomatis atau manual, dan unik | `master-data.test`: berurutan, melewati nomor yang diketik manual, tetap unik saat didaftarkan bersamaan |
+| Pencarian No. RM tepat dan cepat | `master-data.test`: kecocokan persis di urutan pertama. Diukur 19 ms (median) pada 20.028 pasien |
+| No. RM ganda ditolak dengan pesan jelas | `master-data.test`: termasuk beda huruf besar dan kecil |
+| NIK opsional dan dilindungi | `master-data.test`: hanya pengelola data pasien yang melihat NIK lengkap. `reports.test`: NIK tidak ikut di ekspor. `validation.test`: disamarkan di audit |
+
+### B. Obat dan harga
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Data obat diarsipkan, bukan dihapus | `master-data.test`: arsip dan pengembalian |
+| Markup persen dan nominal | `pricing.test`, `master-data.test` |
+| Harga jual dan laba dihitung server dengan tepat | `pricing.test`, `decimal.test`: bilangan bulat, tanpa pecahan biner. Harga kiriman aplikasi ditolak |
+| Riwayat harga, struk lama tidak berubah | `sales.test`, `reports.test`, `pharmacy.spec` |
+| Dokter dan kasir tidak menerima harga pokok dan laba | `master-data.test`, `inventory.test`, `sales.test`. `auth.spec` memeriksa semua jawaban server selama kasir bekerja |
+| Filter tersedia, habis, dan kedaluwarsa | `inventory.test`: menurut hari WIB |
+
+### C. Pembelian dan persediaan
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Satu faktur banyak obat, lengkap dengan jumlah, harga, batch, dan kedaluwarsa | `inventory.test`, `pharmacy.spec` |
+| Draf tidak mengubah stok | `inventory.test`, `pharmacy.spec` |
+| Posting berlaku untuk semua baris atau tidak sama sekali | `inventory.test`: satu baris bermasalah menggagalkan seluruh faktur |
+| FEFO | `fefo.test`: ribuan kombinasi acak. `sales.test` |
+| Stok, batch, dan catatan mutasi cocok | Diperiksa setelah semua skenario di `inventory.test`, `sales.test`, dan `dispensing.test` |
+| Penyesuaian stok wajib beralasan dan tercatat | `inventory.test` |
+
+### D. Resep
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Memakai No. RM pasien | `prescriptions.test`, `pharmacy.spec` |
+| Tanggal boleh mundur, waktu pencatatan tetap dari server | `prescriptions.test`; diulang lewat layar saat gladi UAT |
+| Dokter menulis resep untuk pasien yang dipilih | `prescriptions.test`, `pharmacy.spec` |
+| Jadwal bulanan dan periodenya tersimpan | `prescriptions.test`, `prescription-rules.test`: termasuk akhir bulan dan tahun kabisat |
+| Lanjutan bulan berikutnya dibuat dokter dan tertaut ke resep asal | `prescriptions.test`, `pharmacy.spec` |
+| Aturan pakai berupa teks bebas dengan saran | `prescriptions.test`: teks disimpan persis |
+| Dokter hanya membuka resep yang diizinkan | `prescriptions.test`: di setiap jalur |
+
+### E. Penyerahan dan konsultasi
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Penyerahan sebagian | `dispensing.test`, `pharmacy.spec` |
+| Sisa tidak pernah negatif | `dispensing.test`: dua petugas berebut 5 sisa terakhir, hanya satu yang berhasil |
+| Stok dan sisa resep berubah dalam satu transaksi | `dispensing.test`: seluruhnya ditolak bila satu obat tidak cukup |
+| Konsultasi ditagih sekali saja | `dispensing.test`: termasuk saat banyak perangkat menyerahkan bersamaan |
+| Pembatalan mengembalikan status biaya konsultasi | `dispensing.test`: penyerahan berikutnya menagih lagi |
+| Semua kejadian bisa ditelusuri | `foundation.test`: catatan audit dan mutasi tidak bisa diubah, bahkan oleh pemilik tabel |
+
+### F. Kasir dan dokumen
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Banyak obat, dengan total dan kembalian dari server | `sales.test`, `sales-calc.test`, `pharmacy.spec` |
+| Metode pembayaran tersimpan | `sales.test`, `reports.test` |
+| Nomor struk unik | Batasan unik di database, `sales.test`, `dispensing.test` |
+| Struk merinci tiap obat, tanpa harga beli dan laba | `sales.test`: isi struk dicocokkan persis |
+| Struk, surat resep, dan salinan resep terpisah | `documents.spec`, `documents.test` |
+| Pratinjau rapi di kertas struk dan A4 | `documents.spec` untuk ukuran kertas. PDF 58 mm, 80 mm, dan A4 diperiksa halaman demi halaman |
+
+### G. Keamanan dan keandalan
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Login dan rotasi token | `auth.test`: token lama yang dipakai ulang mengakhiri sesi |
+| Hak akses ditegakkan server | `rbac.test`: empat role di setiap endpoint |
+| Tindakan penting tercatat | Login gagal, harga, stok, penjualan, pembatalan, hak akses, ekspor, dan unduhan backup |
+| Kiriman ulang tidak menggandakan transaksi | `sales.test`, `dispensing.test`, `inventory.test`, `resilience.spec` |
+| Tidak ada penjualan atau penyerahan berlebih | `sales.test`, `dispensing.test`: perangkat berebut stok yang sama |
+| Saat terputus, aplikasi hanya bisa membaca | `resilience.spec`, serta di aplikasi Windows dan Android |
+
+### H. Ekspor dan backup
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Ekspor menurut transaksi dan tanggal | `reports.test` |
+| PDF, XLSX, dan CSV rapi dan terbaca | `export-render.test`: XLSX dibaca ulang, angka terpanjang tidak terpotong |
+| Kolom keuangan dihilangkan bagi yang tidak berhak | `reports.test` |
+| Backup harian | `backup-schedule.test`, `backup-storage.test` |
+| Salinan di Google Drive, atau pemberitahuan bahwa belum diatur | `backup-storage.test`, `system-status.test`. Unggahan asli: lihat bagian 1 |
+| Admin mengunduh backup terenkripsi | `backup.test`; diulang lewat layar di staging |
+| Arsip triwulanan terjadwal | `backup-schedule.test` |
+| Uji restore berhasil dan didokumentasikan | Tabel di bagian 3; caranya di `BACKUP-RESTORE.md` bagian 4 |
+
+### I. Platform dan pemasangan
+
+| Kriteria | Bukti |
+| :-- | :-- |
+| Aplikasi Windows terhubung ke staging | `desktop.spec` terhadap staging HTTPS. Sertifikat yang tidak dipercaya ditolak |
+| APK Android terhubung ke staging | `android.spec` terhadap staging HTTPS. Sertifikat yang tidak dipercaya ditolak |
+| Kedua perangkat melihat data yang sama | Penjualan di Android terlihat di Windows dan sebaliknya; stoknya berkurang tepat dua |
+| Tidak ada transaksi saat server mati | `resilience.spec`. Di kedua aplikasi, tombol Bayar mati dan pulih sendiri 5,3 detik setelah server menyala |
+| Build production menolak mode demo | `build.spec`: build gagal, dan hasil build tidak memuat data demo |
+| Kesehatan server, disk, memori, log, dan umur backup terpantau | `system-status.test`, halaman Pengaturan, dan `OPERATIONS.md` |
