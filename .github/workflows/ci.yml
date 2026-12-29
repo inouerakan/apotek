@@ -145,6 +145,11 @@ jobs:
         run: |
           & "$env:PGBIN/initdb" -D "$env:RUNNER_TEMP/pg" -U postgres -A trust --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
           & "$env:PGBIN/pg_ctl" -D "$env:RUNNER_TEMP/pg" -l "$env:RUNNER_TEMP/pg.log" -o "-p 55432" -w start
+      # Runner bekerja sebagai administrator. Di sana WebView2 mengabaikan WEBVIEW2_* dan hanya menuruti kebijakan HKLM.
+      - name: Buka port debug WebView2
+        run: |
+          $kunci = New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-ItemProperty -Path $kunci.PSPath -Name apotek.exe -Value '--remote-debugging-port=9333'
       - run: npx playwright test desktop
 
   # APK debug di emulator Android 17.
@@ -177,9 +182,13 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$sdk/sdkmanager" emulator platform-tools "$SYSTEM_IMAGE" > /dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd --name uji --package "$SYSTEM_IMAGE" --device pixel_5
+          # Bawaannya 10 GB, dan emulator menolak menyala bila sisa disk runner kurang dari itu.
+          sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=4G/' "$ANDROID_AVD_HOME/uji.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd uji -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' \
+            || { df -h /; cat "$RUNNER_TEMP/emulator.log"; exit 1; }
       - run: ADB="$ANDROID_HOME/platform-tools/adb" npx playwright test android
         env:
           ANDROID_APP: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
