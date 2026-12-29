@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import process from "node:process";
 import { chromium, expect, test as base } from "@playwright/test";
 import { API_URL, PASSWORD } from "./settings.js";
 
@@ -9,11 +11,16 @@ export const DESKTOP = { viewport: { width: 1280, height: 800 } };
 /** Kunjungan pertama selalu mencoba menyambung sesi lama; tanpa cookie jawabannya 401 dan browser mencatatnya. */
 const isExpected = (text) => text.includes("status of 401");
 
-export async function signIn(page, username, password = PASSWORD) {
-  await page.goto("/");
+/** Mengisi halaman Masuk yang sedang tampil. */
+export async function logIn(page, username, password = PASSWORD) {
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Masuk" }).click();
+}
+
+export async function signIn(page, username, password) {
+  await page.goto("/");
+  await logIn(page, username, password);
 }
 
 /** Pindah halaman lewat alamat, seperti tombol menu. */
@@ -46,11 +53,22 @@ export async function connectWebView(port, prepare = () => undefined) {
   return { page, closed: page.context().waitForEvent("close", { timeout: 0 }) };
 }
 
+/** Emulator atau ponsel Android yang tersambung. Isi ADB dengan letak adb bila tidak ada di PATH. */
+export const adb = (...args) => execFileSync(process.env.ADB ?? "adb", args, { encoding: "utf8" }).trim();
+
+/** Membuka ulang aplikasi Android dari keadaan mati. */
+export function launchAndroid(packageName) {
+  const port = 9444;
+  adb("shell", "am", "force-stop", packageName);
+  adb("shell", "am", "start", "-W", "-n", `${packageName}/com.rakkun.apotek.MainActivity`);
+  return connectWebView(port, () =>
+    adb("forward", `tcp:${port}`, `localabstract:webview_devtools_remote_${adb("shell", "pidof", packageName)}`)
+  );
+}
+
 /** Bagian yang sama untuk aplikasi Windows dan Android: masuk sebagai kasir, lalu menjual satu obat secara tunai. */
 export async function sellInApp(page) {
-  await page.getByLabel("Username").fill("kasir.demo");
-  await page.getByLabel("Kata sandi", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Masuk" }).click();
+  await logIn(page, "kasir.demo");
   const field = page.getByRole("combobox", { name: /obat/i }).first();
   await field.fill("8990000000007");
   await field.press("Enter");

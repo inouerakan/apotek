@@ -161,7 +161,6 @@ jobs:
       TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
       ALLOW_LOCAL_API: "1"
       VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
-      SYSTEM_IMAGE: system-images;android-37.0;google_apis;x86_64
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -176,19 +175,7 @@ jobs:
       - run: npm ci
         working-directory: server
       - run: NDK_HOME="$ANDROID_NDK_HOME" npm run tauri -- android build --debug --apk --target x86_64 --ci
-      - name: Nyalakan emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$sdk/sdkmanager" emulator platform-tools "$SYSTEM_IMAGE" > /dev/null
-          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir "$ANDROID_AVD_HOME"
-          echo no | "$sdk/avdmanager" create avd --name uji --package "$SYSTEM_IMAGE" --device pixel_5
-          # Bawaannya 10 GB, dan emulator menolak menyala bila sisa disk runner kurang dari itu.
-          sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=4G/' "$ANDROID_AVD_HOME/uji.avd/config.ini"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd uji -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' \
-            || { df -h /; cat "$RUNNER_TEMP/emulator.log"; exit 1; }
-      - run: ADB="$ANDROID_HOME/platform-tools/adb" npx playwright test android
+      - run: bash e2e/emulator.sh
+      - run: npx playwright test android
         env:
           ANDROID_APP: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk

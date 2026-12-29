@@ -1,17 +1,14 @@
-import { execFileSync } from "node:child_process";
 import process from "node:process";
 import { expect, test } from "@playwright/test";
 import { API_ORIGIN } from "./settings.js";
-import { connectWebView, dialog, sellInApp, visible } from "./support.js";
+import { adb, dialog, launchAndroid, sellInApp, visible } from "./support.js";
 
 /**
  * Menguji APK debug di emulator atau ponsel yang tersambung lewat adb (langkahnya di README.md). Isi
- * ANDROID_APP dengan letak APK, dan ADB dengan letak adb bila tidak ada di PATH. Data aplikasi di perangkat dihapus.
+ * ANDROID_APP dengan letak APK. Data aplikasi di perangkat dihapus.
  */
 const APK = process.env.ANDROID_APP;
 const PACKAGE = "com.rakkun.apotek";
-const PORT = 9444;
-const adb = (...args) => execFileSync(process.env.ADB ?? "adb", args, { encoding: "utf8" }).trim();
 const back = () => adb("shell", "input", "keyevent", "KEYCODE_BACK");
 
 /** Jaringan ponsel dan jalur ke API tes, yang lewat kabel adb, diputus atau disambung bersamaan. */
@@ -22,14 +19,6 @@ function connectNetwork(connected) {
   adb("shell", "cmd", "connectivity", "airplane-mode", connected ? "disable" : "enable");
 }
 
-async function launch() {
-  adb("shell", "am", "force-stop", PACKAGE);
-  adb("shell", "am", "start", "-W", "-n", `${PACKAGE}/.MainActivity`);
-  return connectWebView(PORT, () =>
-    adb("forward", `tcp:${PORT}`, `localabstract:webview_devtools_remote_${adb("shell", "pidof", PACKAGE)}`)
-  );
-}
-
 test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah dibuka ulang, lalu keluar", async () => {
   test.skip(!APK, "ANDROID_APP belum diisi.");
   test.setTimeout(150_000);
@@ -38,7 +27,7 @@ test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah di
   connectNetwork(true);
   let page, closed;
   try {
-    ({ page, closed } = await launch());
+    ({ page, closed } = await launchAndroid(PACKAGE));
     await sellInApp(page);
     // Android tidak bisa mencetak langsung, jadi hanya PDF yang ditawarkan.
     await expect(dialog(page).getByRole("button", { name: "PDF", exact: true })).toBeVisible();
@@ -59,12 +48,12 @@ test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah di
     connectNetwork(true);
     await expect(banner).toHaveCount(0, { timeout: 30_000 });
 
-    ({ page, closed } = await launch());
+    ({ page, closed } = await launchAndroid(PACKAGE));
     await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
     await page.getByRole("button", { name: "Lainnya" }).click();
     await dialog(page).getByRole("button", { name: "Keluar" }).click();
     await expect(page.getByLabel("Username")).toBeVisible();
-    ({ page, closed } = await launch());
+    ({ page, closed } = await launchAndroid(PACKAGE));
     await expect(page.getByLabel("Username")).toBeVisible();
   } finally {
     connectNetwork(true);
