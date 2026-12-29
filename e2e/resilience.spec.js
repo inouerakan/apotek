@@ -30,6 +30,20 @@ test("saat jaringan putus aplikasi hanya bisa dibaca, lalu pulih sendiri", async
   await expect(page.getByRole("button", { name: "Pasien baru" })).toBeEnabled();
 });
 
+test("total yang gagal dihitung tidak bisa dibayar, lalu dihitung lagi sendiri", async ({ device }) => {
+  const page = await device("kasir.demo", PHONE, BREAKS);
+  await addToCart(page, "8990000000001");
+  await expect(payButton(page)).toBeEnabled();
+  await page.route("**/api/v1/sales/quote", (route) => route.abort("connectionreset"));
+  await page.getByLabel(/^Jumlah /).fill("2");
+  await expect(page.getByRole("alert")).toHaveText("Total belum bisa dihitung karena server tidak menjawab.");
+  await expect(payButton(page)).toBeDisabled();
+
+  await page.unroute("**/api/v1/sales/quote");
+  await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 30_000 });
+  await expect(payButton(page)).toBeEnabled();
+});
+
 test("halaman yang gagal diunduh tidak mengosongkan aplikasi", async ({ device }) => {
   const page = await device(null, PHONE, BREAKS);
   await page.route("**/assets/Patients-*.js", (route) => route.abort());

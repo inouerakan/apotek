@@ -137,6 +137,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await page.getByRole("button", { name: "Isi semua sisa" }).click();
       const pay = page.getByRole("button", { name: "Bayar dan serahkan Rp 32.000" });
       const banner = page.getByText("Server tidak terjangkau, mode baca saja");
+      await expect(pay).toBeEnabled();
       airplaneMode("enable");
       await expect(banner).toBeVisible({ timeout: 30_000 });
       await expect(pay).toBeDisabled();
