@@ -27,6 +27,7 @@ android {
     namespace = "com.rakkun.apotek"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         applicationId = "com.rakkun.apotek"
         minSdk = 24
         targetSdk = 37
@@ -46,6 +47,11 @@ android {
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
+            // APK UAT (docs/UAT-ANDROID.md) terpasang berdampingan dengan aplikasi resmi, bukan menggantikannya.
+            if (System.getenv("APOTEK_UAT") == "1") {
+                applicationIdSuffix = ".uat"
+                manifestPlaceholders["appLabel"] = "Mandala Medika UAT"
+            }
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false

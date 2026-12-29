@@ -1,6 +1,7 @@
 package com.rakkun.apotek
 
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.activity.SystemBarStyle
@@ -22,6 +23,12 @@ class MainActivity : TauriActivity() {
       val covered = insets.getInsets(Type.systemBars() or Type.displayCutout() or Type.ime())
       view.setPadding(covered.left, covered.top, covered.right, covered.bottom)
       WindowInsetsCompat.CONSUMED
+    }
+
+    // Mulai Android 17, sambungan ke alamat Wi-Fi ditahan sampai izin ini diberikan. Hanya APK UAT yang memakai server
+    // di jaringan lokal; aplikasi resmi memakai server HTTPS publik dan tidak memintanya.
+    if (BuildConfig.APPLICATION_ID.endsWith(".uat") && Build.VERSION.SDK_INT >= 37) {
+      requestPermissions(arrayOf("android.permission.ACCESS_LOCAL_NETWORK"), 0)
     }
   }
 }

@@ -3,6 +3,7 @@ import { Eye, EyeOff, LockKeyhole, UserRound, WifiOff } from "lucide-react";
 import logoImg from "../assets/images/logo.jpg";
 import { FormError, Notice } from "../components/common";
 import { Button, Card, PillInput } from "../components/ui";
+import { UatServer } from "../components/UatServer";
 import { useConnection, useForm, useSession } from "../hooks/useApp";
 import { changePassword, signIn, signOut } from "../services";
 import { connection } from "../services/connection";
@@ -31,6 +32,8 @@ function AuthLayout({ title, subtitle, children }) {
           </div>
           {children}
         </Card>
+        {/* Ditulis langsung supaya kode UAT dibuang dari build production. */}
+        {import.meta.env.MODE === "uat" && <UatServer />}
       </div>
     </main>
   );

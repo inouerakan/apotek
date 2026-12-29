@@ -5,6 +5,7 @@ import { FormError, Notice } from "./states";
 /**
  * Dialog berisi formulir. Enter mengirim, Escape atau Batal menutup, klik di luar tidak membuang isian.
  * `secondary` ({ label, onSubmit }): cara simpan kedua yang tetap memeriksa isian wajib, misalnya sebagai draf.
+ * `write={false}` untuk formulir yang tetap harus bisa dikirim saat server tidak terjangkau.
  */
 export function FormModal({
   open,
@@ -19,6 +20,7 @@ export function FormModal({
   error,
   disabled = false,
   danger = false,
+  write = true,
   maxWidth = "max-w-lg",
   overlayClassName,
   children,
@@ -52,7 +54,7 @@ export function FormModal({
           <Button
             type="submit"
             form={formId}
-            write
+            write={write}
             loading={pending}
             disabled={disabled}
             className={danger ? "bg-[#B91C1C] hover:bg-[#991B1B]" : ""}
