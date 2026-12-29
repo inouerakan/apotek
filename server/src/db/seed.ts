@@ -4,7 +4,7 @@
  *   npm run db:seed                       kata sandi akun dibuat acak dan dicetak sekali
  *   SEED_PASSWORD=... npm run db:seed     memakai kata sandi sendiri (untuk tes otomatis)
  *
- * Hanya mau berjalan pada database yang namanya memuat dev, demo, staging, atau e2e, dan masih kosong.
+ * Hanya mau berjalan pada database yang namanya memuat dev, demo, staging, uat, atau e2e, dan masih kosong.
  * Semua transaksi dibuat lewat API dengan jam yang dimajukan, jadi stok, ledger, dan audit-nya konsisten.
  */
 import { randomBytes, randomUUID } from "node:crypto";
@@ -99,8 +99,8 @@ interface Row extends Json {
 export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
   const config = loadConfig({ ...source, LOG_LEVEL: "silent", ACCESS_TOKEN_TTL: "90d", REFRESH_TOKEN_TTL: "90d", SCHEDULER_ENABLED: "false" });
   const databaseName = new URL(config.DATABASE_URL).pathname.slice(1);
-  if (!/(dev|demo|staging|e2e)/i.test(databaseName)) {
-    throw new Error(`Database "${databaseName}" bukan database dev, demo, staging, atau e2e. Data contoh tidak dimasukkan.`);
+  if (!/(dev|demo|staging|uat|e2e)/i.test(databaseName)) {
+    throw new Error(`Database "${databaseName}" bukan database dev, demo, staging, uat, atau e2e. Data contoh tidak dimasukkan.`);
   }
   const database = createDatabase(config.DATABASE_URL, { max: 4 });
   const realNow = new Date();

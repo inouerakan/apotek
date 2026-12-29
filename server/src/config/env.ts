@@ -29,6 +29,15 @@ const schema = z.object({
     .transform((value) => value.split(",").map((origin) => origin.trim()).filter(Boolean)),
   /** Alamat reverse proxy tepercaya (mis. "loopback" atau CIDR), dipisah koma. Kosong = koneksi langsung. */
   TRUSTED_PROXIES: optionalText,
+  /**
+   * Jaringan (CIDR IPv4) yang boleh menyambung, dipisah koma. Kosong = semua. Untuk API yang dibuka langsung di Wi-Fi;
+   * di belakang reverse proxy semua sambungan datang dari alamat proxy itu.
+   */
+  ALLOWED_CLIENTS: z
+    .string()
+    .default("")
+    .transform((value) => value.split(",").map((network) => network.trim()).filter(Boolean))
+    .pipe(z.array(z.cidrv4("Gunakan CIDR seperti 192.168.1.0/24"))),
   /** Per alamat IP. Semua perangkat di satu apotek biasanya keluar lewat satu alamat yang sama. */
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(60).default(600),
 

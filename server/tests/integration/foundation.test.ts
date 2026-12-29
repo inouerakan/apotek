@@ -1,3 +1,4 @@
+import { get } from "node:http";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { migrateDatabase, roleOf } from "../../src/db/migrate.js";
@@ -16,6 +17,22 @@ describe("server", () => {
   it("menjawab health check", async () => {
     expect(await t.request("GET", "/health/live")).toMatchObject({ status: 200, body: { ok: true } });
     expect(await t.request("GET", "/health/ready")).toMatchObject({ status: 200, body: { data: { status: "ready" } } });
+  });
+
+  it("memutus sambungan dari luar jaringan yang diizinkan", async () => {
+    const lan = await createTestApp({ ALLOWED_CLIENTS: "127.0.0.1/32" });
+    const { port } = new URL(await lan.app.listen({ port: 0, host: "127.0.0.1" }));
+    const from = (localAddress: string) =>
+      new Promise((resolve, reject) => {
+        const request = get({ host: "127.0.0.1", port, path: "/health/live", localAddress, agent: false }, (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        });
+        request.on("error", reject);
+      });
+    await expect(from("127.0.0.1")).resolves.toBe(200);
+    await expect(from("127.0.0.2")).rejects.toThrow();
+    await lan.close();
   });
 
   it("memakai amplop error yang sama untuk semua kegagalan", async () => {

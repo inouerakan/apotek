@@ -1,10 +1,26 @@
+import { BlockList } from "node:net";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 
+/** Sambungan dari luar jaringan yang diizinkan diputus sebelum permintaannya dibaca. */
+function restrictClients(app: FastifyInstance) {
+  const networks = app.deps.config.ALLOWED_CLIENTS;
+  if (networks.length === 0) return;
+  const allowed = new BlockList();
+  for (const network of networks) {
+    const [address, prefix] = network.split("/") as [string, string];
+    allowed.addSubnet(address, Number(prefix));
+  }
+  app.server.on("connection", (socket) => {
+    if (!allowed.check(socket.remoteAddress ?? "")) socket.destroy();
+  });
+}
+
 export async function installHttpSecurity(app: FastifyInstance) {
+  restrictClients(app);
   await app.register(helmet);
   await app.register(cors, {
     origin: app.deps.config.APP_ORIGIN,

@@ -29,6 +29,12 @@ describe("konfigurasi", () => {
     expect(() => loadConfig({ ...valid, ...override })).toThrow();
   });
 
+  it("membaca daftar jaringan yang boleh menyambung", () => {
+    expect(loadConfig(valid).ALLOWED_CLIENTS).toEqual([]);
+    expect(loadConfig({ ...valid, ALLOWED_CLIENTS: "192.168.1.7/24, 10.0.0.0/8" }).ALLOWED_CLIENTS).toEqual(["192.168.1.7/24", "10.0.0.0/8"]);
+    expect(() => loadConfig({ ...valid, ALLOWED_CLIENTS: "192.168.1.7" })).toThrow(/ALLOWED_CLIENTS/);
+  });
+
   const recipient = `age1${"q".repeat(58)}`;
   const backup = {
     SCHEDULER_ENABLED: "true",
