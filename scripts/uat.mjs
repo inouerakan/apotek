@@ -141,14 +141,14 @@ if (process.argv.includes("firewall")) {
 }
 
 // Bukan fetch: di Windows, process.exit() sesaat setelah fetch membuat Node mencetak "Assertion failed".
-const isReady = () =>
+const health = () =>
   new Promise((resolve) => {
     get(`http://${address}:${API_PORT}/health/ready`, { agent: false }, (response) => {
       response.resume();
-      resolve(response.statusCode === 200);
-    }).on("error", () => resolve(false));
+      resolve(response.statusCode);
+    }).on("error", () => resolve(0));
   });
-if (await isReady()) throw new Error(`Server UAT sudah menyala di jendela lain, di ${address}.`);
+if ((await health()) === 200) throw new Error(`Server UAT sudah menyala di jendela lain, di ${address}.`);
 
 settings = loadSettings();
 const url = (role) => `postgresql://${DATABASE}_${role}:${settings.dbPassword}@127.0.0.1:${DB_PORT}/${DATABASE}`;
@@ -220,7 +220,10 @@ site.httpServer.on("connection", (socket) => allowed.check(socket.remoteAddress 
 
 api = spawn(...node("src/server.ts"), { cwd: server, env, stdio: "inherit" });
 api.on("exit", (code) => stop(code ?? 1));
-while (!(await isReady())) await sleep(300);
+for (let status; (status = await health()) !== 200; await sleep(300)) {
+  if (status !== 503) continue;
+  throw new Error("Data uji ini pernah dibuka dari versi aplikasi yang lebih baru. Jalankan npm run uat -- reset untuk mengulang datanya.");
+}
 
 const hasFirewall = spawnSync("netsh", ["advfirewall", "firewall", "show", "rule", `name=${firewallRule(network)}`], { stdio: "ignore" }).status === 0;
 console.log(`

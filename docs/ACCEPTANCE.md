@@ -1,6 +1,6 @@
 # Kriteria Penerimaan, Bukti, dan Risiko
 
-Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari `SDD-BACKEND.md` bagian 17.
+Keadaan 30 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari `SDD-BACKEND.md` bagian 17.
 
 **Kesimpulan:** semua kriteria terpenuhi di lingkungan uji, dan uji restore berhasil. Aplikasi **siap untuk UAT, belum siap production**. Yang masih kurang ada di dua daftar pertama di bawah.
 
@@ -28,6 +28,7 @@ Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | Retur sebagian belum ada | Pembatalan hanya untuk satu transaksi penuh | Putuskan kebijakan retur |
 | Installer tidak bertanda tangan | Windows menampilkan peringatan SmartScreen saat pemasangan | Beli sertifikat, atau beri tahu petugas |
 | Ponsel memakai Android System WebView di bawah versi 118 (sebelum Oktober 2023) | Aplikasi memuat ulang setiap kali Layanan Google Play dimulai ulang. Data di server aman, tetapi isian yang belum disimpan hilang | Perbarui Android System WebView lewat Play Store di setiap ponsel sebelum dipakai |
+| Di emulator, aplikasi UAT dua kali macet di halaman Masuk. Tidak terulang dalam 489 login sesudahnya, dan sebabnya belum diketahui | Petugas harus menutup dan membuka ulang aplikasi | Catat jam dan perangkatnya bila terjadi di ponsel |
 | Repository tersambung ke Vercel | Setiap push memicu deployment di sana, termasuk push ke `main`. Deployment versi ini gagal, kemungkinan besar karena alamat API belum diisi, jadi situs demo yang lama tetap tampil | Putuskan sambungannya, karena web apotek dipasang di VPS menurut `DEPLOYMENT.md` |
 
 Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md).
@@ -38,8 +39,9 @@ Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md)
 | :-- | :-- |
 | Server, dengan PostgreSQL sungguhan | 290 lulus, 0 gagal |
 | Antarmuka | 62 lulus, 0 gagal |
-| E2E browser, build production | 40 lulus, 0 gagal |
+| E2E browser, build production | 41 lulus, 0 gagal |
 | APK UAT di emulator Android 14 dan 17, masing-masing dengan pustaka x86_64 dan ARM64 | 4 lulus, 0 gagal |
+| APK UAT ditutup dari daftar aplikasi lalu langsung dibuka lagi | 348 percobaan di emulator Android 14 dan 17, 0 gagal. Tanpa perbaikan: 6 gagal dari 186 di Android 14 |
 
 Dijalankan sebelum dukungan UAT di ponsel ditambahkan, dan belum diulang:
 
@@ -49,13 +51,13 @@ Dijalankan sebelum dukungan UAT di ponsel ditambahkan, dan belum diulang:
 | Aplikasi Windows dan Android terhadap staging HTTPS | 4 lulus, 0 gagal |
 | Uji restore dari backup staging | 9 langkah lulus, 36 tabel dan 1.716 baris sama, 2,0 detik |
 
-Yang tidak butuh staging diulang oleh GitHub Actions setiap kali pull request berubah. Hasil pada commit `729fc1f`:
+Yang tidak butuh staging diulang oleh GitHub Actions setiap kali pull request berubah. Hasil pada commit `31cafb0`:
 
 | Job | Yang dijalankan | Hasil |
 | :-- | :-- | :-- |
-| `server` | Tes server dengan PostgreSQL 17, di Linux | 288 lulus, 0 gagal |
-| `frontend` | Tes antarmuka dan build production | 59 lulus, 0 gagal |
-| `e2e` | E2E browser di Chromium, dengan API dan PostgreSQL sungguhan | 40 lulus, 0 gagal |
+| `server` | Tes server dengan PostgreSQL 17, di Linux | 290 lulus, 0 gagal |
+| `frontend` | Tes antarmuka dan build production | 62 lulus, 0 gagal |
+| `e2e` | E2E browser di Chromium, dengan API dan PostgreSQL sungguhan | 41 lulus, 0 gagal |
 | `image` | Image server, pemasangan dan rilis dengan skrip `deploy/`, backup, lalu uji restore | Lulus: 9 langkah, 36 tabel |
 | `windows` | Installer MSVC dibangun dan dipasang, lalu alur lengkap di aplikasinya | 1 skenario lulus |
 | `android` | APK debug dibangun, lalu alur lengkap di emulator Android 17 | 1 skenario lulus |

@@ -17,7 +17,7 @@ Layar menampilkan **alamat laptop**, alamat unduhan APK, dan **kata sandi** akun
 
 | Perintah lain | Gunanya |
 | :-- | :-- |
-| `npm run uat -- reset` | Menyalakan server dengan data dikembalikan seperti awal |
+| `npm run uat -- reset` | Menyalakan server dengan data dikembalikan seperti awal. Perlu juga setelah berpindah ke branch yang lebih lama |
 | `npm run uat -- firewall hapus` | Mencabut aturan firewall setelah UAT selesai |
 
 ## 2. Pasang APK
@@ -89,6 +89,7 @@ Uji yang lebih lengkap untuk semua peran ada di [UAT-CHECKLIST.md](UAT-CHECKLIST
 | Ponsel Samsung menolak memasang APK, juga lewat kabel USB | Matikan sementara [**Pemblokir Otomatis**](https://www.samsung.com/id/support/mobile-devices/lindungi-perangkat-galaxy-anda-dengan-fitur-pemblokir-otomatis-baru/) di **Setelan → Keamanan dan privasi**, pasang APK-nya, lalu nyalakan lagi |
 | "Aplikasi tidak terinstal" saat memasang APK baru | Copot dulu Mandala Medika UAT yang lama. Setiap build memakai kunci uji yang berbeda |
 | Layar kosong atau berantakan, atau aplikasi tiba-tiba memuat ulang | Perbarui **Android System WebView** dan **Chrome** di Play Store. Dengan WebView di bawah versi 118 (sebelum Oktober 2023), aplikasi memuat ulang setiap kali Layanan Google Play dimulai ulang, dan isian yang belum disimpan hilang |
+| Tombol **Masuk** berputar terus | Tutup aplikasi dari daftar aplikasi, buka lagi, lalu catat jam kejadiannya. Dua kali terlihat di emulator dan tidak terulang dalam 489 login sesudahnya; sebabnya belum diketahui |
 | Aplikasi tertutup atau memuat ulang sebelum struk tampil | Cari transaksinya di **Histori** dulu. Ulangi hanya bila tidak ada |
 
 ## 6. Setelah selesai
