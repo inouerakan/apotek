@@ -192,7 +192,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
   } finally {
     screenshot("akhir");
     // Bila aplikasi tertutup sendiri, alasannya ada di sini.
-    writeFileSync(test.info().outputPath("android.log"), `${adb("shell", "dumpsys", "activity", "exit-info", PACKAGE)}\n${adb("logcat", "-d")}`);
+    writeFileSync(test.info().outputPath("android.log"), `${adb("shell", "dumpsys", "activity", "exit-info", PACKAGE)}\n${adb("logcat", "-d", "-b", "all")}`);
     airplaneMode("disable");
     adb("shell", "am", "force-stop", PACKAGE);
     await closed;
