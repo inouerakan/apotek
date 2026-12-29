@@ -184,6 +184,20 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await expect(visible(desktop.getByRole("button", { name: new RegExp(receiptNo) }))).toHaveCount(1);
     });
 
+    await test.step("Kembali sampai keluar, lalu langsung dibuka lagi: aplikasinya tetap hidup", async () => {
+      const isInFront = () => /ResumedActivity.*/.exec(adb("shell", "dumpsys", "activity", "activities"))?.[0].includes(PACKAGE) ?? false;
+      const running = adb("shell", "pidof", PACKAGE);
+      await expect(() => {
+        adb("shell", "input", "keyevent", "KEYCODE_BACK");
+        expect(isInFront()).toBe(false);
+      }).toPass({ timeout: 30_000 });
+      adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1");
+      // Proses yang sedang berakhir masih bisa menampilkan aplikasi beberapa detik.
+      await page.waitForTimeout(6_000);
+      expect(isInFront()).toBe(true);
+      expect(adb("shell", "pidof", PACKAGE)).toBe(running);
+    });
+
     await test.step("dibuka ulang: alamat dan sesi masih tersimpan", async () => {
       ({ page, closed } = await launchAndroid(PACKAGE));
       await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();

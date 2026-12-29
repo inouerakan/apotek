@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.activity.SystemBarStyle
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -12,6 +13,11 @@ import androidx.core.view.WindowInsetsCompat.Type
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Kembali di halaman pertama menyembunyikan aplikasi. Bila layarnya ditutup, prosesnya ikut berakhir beberapa
+    // detik kemudian, dan aplikasi yang sudah telanjur dibuka lagi ikut tertutup. Didaftarkan paling awal supaya
+    // kembali ke halaman sebelumnya tetap didahulukan.
+    onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
+
     // Ikon status bar selalu gelap karena latar aplikasi selalu terang.
     val lightBar = SystemBarStyle.light(Color.TRANSPARENT, Color.argb(0x80, 0x1b, 0x1b, 0x1b))
     enableEdgeToEdge(lightBar, lightBar)
