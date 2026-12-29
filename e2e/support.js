@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test as base } from "@playwright/test";
+import { chromium, expect, test as base } from "@playwright/test";
 import { API_URL, PASSWORD } from "./settings.js";
 
 export { expect };
@@ -28,6 +28,22 @@ export const dialog = (page) => page.getByRole("dialog").last();
 export async function choose(field, text) {
   await field.fill(text);
   await field.page().getByRole("option", { name: new RegExp(text) }).first().click();
+}
+
+/**
+ * Menyambung ke WebView aplikasi Windows atau Android lewat protokol debug. Setelah aplikasinya dimatikan, tunggu
+ * `closed`: WebView menutup diri belakangan, dan Playwright gagal bila tes berakhir di tengahnya.
+ */
+export async function connectWebView(port, prepare = () => undefined) {
+  let page;
+  await expect(async () => {
+    prepare();
+    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+    page = browser.contexts()[0].pages()[0];
+    if (!page) await browser.close();
+    expect(page).toBeTruthy();
+  }).toPass({ timeout: 30_000 });
+  return { page, closed: page.context().waitForEvent("close", { timeout: 0 }) };
 }
 
 /** Bagian yang sama untuk aplikasi Windows dan Android: masuk sebagai kasir, lalu menjual satu obat secara tunai. */

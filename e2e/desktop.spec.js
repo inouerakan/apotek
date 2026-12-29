@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import process from "node:process";
-import { chromium, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { WEB_ORIGIN } from "./settings.js";
-import { sellInApp } from "./support.js";
+import { connectWebView, sellInApp } from "./support.js";
 
 /**
  * Menguji aplikasi Windows yang sudah dibangun, bukan halaman web. Bangun dulu untuk API tes (langkahnya di
@@ -19,14 +19,8 @@ async function launch(profile) {
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
     },
   });
-  const exited = new Promise((resolve) => app.once("exit", resolve));
-  let page;
-  await expect(async () => {
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
-    page = browser.contexts()[0].pages()[0];
-    expect(page).toBeTruthy();
-  }).toPass({ timeout: 30_000 });
-  return { page, close: async () => { app.kill(); await exited; } };
+  const { page, closed } = await connectWebView(PORT);
+  return { page, close: async () => { app.kill(); await closed; } };
 }
 
 test("aplikasi Windows: masuk, berjualan, tetap masuk setelah dibuka ulang, lalu keluar", async () => {

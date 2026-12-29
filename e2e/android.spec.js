@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import process from "node:process";
-import { chromium, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { API_ORIGIN } from "./settings.js";
-import { dialog, sellInApp, visible } from "./support.js";
+import { connectWebView, dialog, sellInApp, visible } from "./support.js";
 
 /**
  * Menguji APK debug di emulator atau ponsel yang tersambung lewat adb (langkahnya di README.md). Isi
@@ -25,14 +25,9 @@ function connectNetwork(connected) {
 async function launch() {
   adb("shell", "am", "force-stop", PACKAGE);
   adb("shell", "am", "start", "-W", "-n", `${PACKAGE}/.MainActivity`);
-  let page;
-  await expect(async () => {
-    adb("forward", `tcp:${PORT}`, `localabstract:webview_devtools_remote_${adb("shell", "pidof", PACKAGE)}`);
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
-    page = browser.contexts()[0].pages()[0];
-    expect(page).toBeTruthy();
-  }).toPass({ timeout: 30_000 });
-  return page;
+  return connectWebView(PORT, () =>
+    adb("forward", `tcp:${PORT}`, `localabstract:webview_devtools_remote_${adb("shell", "pidof", PACKAGE)}`)
+  );
 }
 
 test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah dibuka ulang, lalu keluar", async () => {
@@ -41,8 +36,9 @@ test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah di
   adb("install", "-r", APK);
   adb("shell", "pm", "clear", PACKAGE);
   connectNetwork(true);
+  let page, closed;
   try {
-    let page = await launch();
+    ({ page, closed } = await launch());
     await sellInApp(page);
     // Android tidak bisa mencetak langsung, jadi hanya PDF yang ditawarkan.
     await expect(dialog(page).getByRole("button", { name: "PDF", exact: true })).toBeVisible();
@@ -63,15 +59,16 @@ test("aplikasi Android: masuk, berjualan, jaringan putus, tetap masuk setelah di
     connectNetwork(true);
     await expect(banner).toHaveCount(0, { timeout: 30_000 });
 
-    page = await launch();
+    ({ page, closed } = await launch());
     await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
     await page.getByRole("button", { name: "Lainnya" }).click();
     await dialog(page).getByRole("button", { name: "Keluar" }).click();
     await expect(page.getByLabel("Username")).toBeVisible();
-    page = await launch();
+    ({ page, closed } = await launch());
     await expect(page.getByLabel("Username")).toBeVisible();
   } finally {
     connectNetwork(true);
     adb("shell", "am", "force-stop", PACKAGE);
+    await closed;
   }
 });
