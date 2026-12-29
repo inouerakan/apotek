@@ -1,21 +1,26 @@
 package com.rakkun.apotek
 
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.view.View
+import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
+import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
+  private var page: WebView? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Kembali di halaman pertama menyembunyikan aplikasi. Bila layarnya ditutup, prosesnya ikut berakhir beberapa
-    // detik kemudian, dan aplikasi yang sudah telanjur dibuka lagi ikut tertutup. Didaftarkan paling awal supaya
-    // kembali ke halaman sebelumnya tetap didahulukan.
+    // Kembali di halaman pertama menyembunyikan aplikasi, supaya isian yang belum disimpan masih ada saat dibuka lagi.
+    // Didaftarkan paling awal supaya kembali ke halaman sebelumnya tetap didahulukan.
     onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
 
     // Ikon status bar selalu gelap karena latar aplikasi selalu terang.
@@ -36,5 +41,28 @@ class MainActivity : TauriActivity() {
     if (BuildConfig.APPLICATION_ID.endsWith(".uat") && Build.VERSION.SDK_INT >= 37) {
       requestPermissions(arrayOf("android.permission.ACCESS_LOCAL_NETWORK"), 0)
     }
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    page = webView
+  }
+
+  /** WebView membaca ukuran huruf Android hanya saat dibuat. */
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    page?.settings?.textZoom = (newConfig.fontScale * 100).roundToInt()
+  }
+
+  /**
+   * Jendela ditutup, misalnya digeser dari daftar aplikasi: prosesnya diakhiri seketika. Tauri mengakhirinya selagi
+   * utas lain masih berjalan, jadi ia crash beberapa detik kemudian dan menutup aplikasi yang sudah dibuka lagi.
+   *
+   * Jendela dibuat ulang: halaman lama tetap berjalan sementara jawaban brankas untuknya dikirim ke halaman baru.
+   * Kunci penukaran token yang sedang dipegangnya lalu tidak pernah lepas, dan halaman baru ikut macet.
+   */
+  override fun onDestroy() {
+    if (!isChangingConfigurations) Process.killProcess(Process.myPid())
+    super.onDestroy()
+    page?.destroy()
   }
 }

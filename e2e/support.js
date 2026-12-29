@@ -11,11 +11,12 @@ export const DESKTOP = { viewport: { width: 1280, height: 800 } };
 /** Kunjungan pertama selalu mencoba menyambung sesi lama; tanpa cookie jawabannya 401 dan browser mencatatnya. */
 const isExpected = (text) => text.includes("status of 401");
 
-/** Mengisi halaman Masuk yang sedang tampil. */
+/** Mengisi halaman Masuk yang sedang tampil. Enter, bukan klik: papan ketik ponsel yang menutup menggeser tombolnya. */
 export async function logIn(page, username, password = PASSWORD) {
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Kata sandi", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Masuk" }).click();
+  const secret = page.getByLabel("Kata sandi", { exact: true });
+  await secret.fill(password);
+  await secret.press("Enter");
 }
 
 export async function signIn(page, username, password) {
