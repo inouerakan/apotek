@@ -30,6 +30,8 @@ test("surat digital: disusun, disahkan, dikirim, lalu diterima bertahap lewat du
   const page = await device("apoteker.demo");
   await go(page, "pembelian/surat");
   await page.getByRole("button", { name: "Buat surat" }).click();
+  // Saringan di halaman daftar juga bernama "Jenis surat".
+  await expect(page.getByRole("heading", { level: 1, name: "Surat pesanan baru" })).toBeVisible();
   await page.getByLabel("Jenis surat").selectOption("Psikotropika");
   await fillOrder(page, "Obat Contoh Psikotropika", "5");
   await expect(page.getByText("Sama dengan 500 Tab")).toBeVisible();
