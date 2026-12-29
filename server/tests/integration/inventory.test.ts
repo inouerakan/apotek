@@ -229,6 +229,22 @@ describe("ketersediaan", () => {
     expect(empty.id).toBeTruthy();
   });
 
+  it("menemukan obat dari potongan kata apa pun, termasuk kekuatannya", async () => {
+    const baseUnitId = await unitId(pharmacist);
+    for (const strength of ["250 mg", "500 mg"]) {
+      const { id } = ok(await pharmacist.post("/medicines", { name: "Carisilin", genericName: "Zat Uji", strength, baseUnitId }));
+      await receiveStock(pharmacist, { medicineId: id, qty: 5, batchNo: "CARI-1" });
+    }
+    const found = async (path: string, search: string) =>
+      ok(await pharmacist.get(`${path}?search=${encodeURIComponent(search)}`)).map((row: any) => row.strength ?? row.medicine_name);
+    expect(await found("/medicines", "Carisilin 500 mg")).toEqual(["500 mg"]);
+    expect(await found("/medicines", "cari  500")).toEqual(["500 mg"]);
+    expect(await found("/medicines", "zat carisilin")).toEqual(["250 mg", "500 mg"]);
+    expect(await found("/medicines", "carisilin 100%")).toEqual([]);
+    expect(await found("/inventory/stock", "carisilin 500")).toEqual(["Carisilin 500 mg"]);
+    expect(await found("/inventory/batches", "carisilin 500 cari-1")).toEqual(["Carisilin 500 mg"]);
+  });
+
   it("menyembunyikan harga pokok dan stok kedaluwarsa dari role tanpa haknya", async () => {
     await receiveStock(pharmacist, { medicineId: medicine.id, qty: 5, expiry: "2026-06-15" }, { medicineId: medicine.id, qty: 5 });
     t.setNow("2026-06-16T05:00:00Z");

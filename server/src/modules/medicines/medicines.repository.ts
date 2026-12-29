@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { qtyFromDb, qtyToNumber } from "../../common/decimal.js";
 import type { Executor } from "../../db/client.js";
-import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { hasWords, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
 import type { OrderType } from "./medicines.lookup.js";
 import type { ListMedicinesQuery } from "./medicines.schemas.js";
 
@@ -76,16 +76,15 @@ const AVAILABILITY_FILTER: Record<ListMedicinesQuery["availability"], SQL | unde
 };
 
 export async function listMedicines(db: Executor, today: string, query: ListMedicinesQuery) {
-  const pattern = query.search ? contains(query.search) : null;
   const result = await db.execute<MedicineRow>(sql`
     ${select(today)}
     ${where([
       sql`m.is_active = ${!query.archived}`,
       query.categoryId ? sql`m.category_id = ${query.categoryId}` : undefined,
       orderTypeIs(query.orderType),
-      pattern
-        ? sql`(m.name ilike ${pattern} or m.generic_name ilike ${pattern} or m.brand_name ilike ${pattern}
-            or m.sku ilike ${pattern} or m.barcode = ${query.search})`
+      query.search
+        ? sql`(${hasWords(query.search, sql`m.name, m.strength, m.generic_name, m.brand_name, m.sku`)}
+            or m.barcode = ${query.search})`
         : undefined,
       AVAILABILITY_FILTER[query.availability],
     ])}
