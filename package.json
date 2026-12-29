@@ -11,6 +11,7 @@
     "test": "node server/scripts/vitest.mjs run",
     "e2e": "playwright test",
     "tauri": "node scripts/tauri.mjs",
+    "uat": "node scripts/uat.mjs",
     "server:install": "npm --prefix server ci",
     "server:dev": "npm --prefix server run dev",
     "server:build": "npm --prefix server run build",
