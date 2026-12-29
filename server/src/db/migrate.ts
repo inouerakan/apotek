@@ -11,7 +11,13 @@ const quote = (name: string) => pg.escapeIdentifier(name);
 export const roleOf = (url: string) => decodeURIComponent(new URL(url).username);
 
 /** Tabel yang barisnya boleh dihapus aplikasi. Sisanya hanya bisa ditambah atau diubah. */
-const DELETABLE = ["idempotency_keys", "user_roles", "role_permissions", "purchase_invoice_items"];
+const DELETABLE = [
+  "idempotency_keys",
+  "user_roles",
+  "role_permissions",
+  "purchase_invoice_items",
+  "purchase_order_items",
+];
 const APPEND_ONLY = [
   "stock_movements",
   "audit_logs",
@@ -19,6 +25,7 @@ const APPEND_ONLY = [
   "sale_payments",
   "sale_voids",
   "dispensing_event_items",
+  "purchase_order_documents",
 ];
 
 async function applyGrants(client: pg.Client, appRole: string, backupRole?: string) {

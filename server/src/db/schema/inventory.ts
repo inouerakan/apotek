@@ -15,6 +15,7 @@ import {
 import { createdAt, id, instant, qty, rupiah, updatedAt, zero } from "../columns.js";
 import { users } from "./identity.js";
 import { medicines, suppliers, units } from "./master.js";
+import { purchaseOrderItems } from "./procurement.js";
 
 export const purchaseStatus = pgEnum("purchase_status", ["DRAFT", "POSTED", "VOIDED"]);
 export const batchStatus = pgEnum("batch_status", ["ACTIVE", "QUARANTINED", "VOIDED"]);
@@ -91,11 +92,14 @@ export const purchaseInvoiceItems = pgTable(
     baseQty: qty("base_qty").notNull(),
     batchNo: text("batch_no"),
     expiryDate: date("expiry_date"),
+    /** Baris surat pesanan yang dipenuhi baris faktur ini, bila ditautkan. */
+    purchaseOrderItemId: uuid("purchase_order_item_id").references(() => purchaseOrderItems.id),
     sortOrder: integer("sort_order").notNull(),
   },
   (t) => [
     index("purchase_invoice_items_invoice_idx").on(t.purchaseInvoiceId),
     index("purchase_invoice_items_medicine_idx").on(t.medicineId),
+    index("purchase_invoice_items_order_item_idx").on(t.purchaseOrderItemId),
     check("purchase_invoice_items_positive", sql`${t.qty} > 0 and ${t.baseQty} > 0 and ${t.unitCost} >= 0`),
     check("purchase_invoice_items_totals", sql`${t.lineDiscount} >= 0 and ${t.lineTotal} >= 0`),
   ],
@@ -152,6 +156,8 @@ export const stockMovements = pgTable(
     index("stock_movements_batch_idx").on(t.batchId),
     index("stock_movements_reference_idx").on(t.referenceType, t.referenceId),
     index("stock_movements_created_idx").on(t.createdAt),
+    // Satu baris faktur hanya bisa masuk stok satu kali.
+    uniqueIndex("stock_movements_receipt_uq").on(t.referenceLineId).where(sql`${t.movementType} = 'PURCHASE_IN'`),
     check("stock_movements_nonzero", sql`${t.quantityDelta} <> 0`),
     check(
       "stock_movements_direction",
