@@ -10,7 +10,7 @@ jobs:
     defaults:
       run:
         working-directory: server
-    services:
+    services: &postgres
       postgres:
         image: postgres:17-alpine
         env:
@@ -60,14 +60,7 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: ci-only
-          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    services: *postgres
     env:
       TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
     steps:
@@ -90,3 +83,103 @@ jobs:
           name: hasil-e2e
           path: e2e/.artifacts/results
           retention-days: 7
+
+  # Image server dan skrip di deploy/, dengan urutan DEPLOYMENT.md, sampai uji restore dari backup yang dibuatnya.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KERJA: ${{ github.workspace }}/uji-restore
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t apotek-api:ci server
+      - name: Pasang staging berisi data contoh
+        working-directory: deploy
+        run: |
+          mkdir -m 777 "$KERJA"
+          docker run --rm -v "$KERJA:/kerja" apotek-api:ci node dist/scripts/backup-keygen.js --out /kerja/backup-key.txt
+          sudo ./siapkan.sh staging.uji.test "$(sudo grep -o 'age1[a-z0-9]*' "$KERJA/backup-key.txt")" apotek_staging
+          sudo ./rilis.sh ci
+          sudo docker compose run --rm api node dist/db/seed.js
+      - name: Rilis berikutnya, yang membuat backup lebih dulu
+        working-directory: deploy
+        run: |
+          sudo ./rilis.sh ci
+          curl --fail --silent http://127.0.0.1:8081/health/ready
+          sudo sh -c 'cp "$(ls -t /var/lib/apotek_staging/backups/*.tar | head -1)" "$0/backup.tar"' "$KERJA"
+      - name: Uji restore ke server database terpisah
+        run: |
+          docker network create uji-restore
+          docker run -d --rm --name pg-uji --network uji-restore -e POSTGRES_PASSWORD=uji postgres:17-alpine
+          until docker exec pg-uji pg_isready -q -h 127.0.0.1; do sleep 1; done
+          docker run --rm --user root --network uji-restore -v "$KERJA:/kerja" \
+            -e ADMIN_DATABASE_URL=postgresql://postgres:uji@pg-uji:5432/postgres apotek-api:ci \
+            node dist/scripts/restore-check.js --file /kerja/backup.tar --identity /kerja/backup-key.txt
+
+  # Installer Windows sungguhan (MSVC): dibangun, dipasang, lalu aplikasinya dites.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm run tauri -- build --ci
+      - name: Pasang dari installer
+        run: |
+          Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) -ArgumentList '/S' -Wait
+          "DESKTOP_APP=$(Get-Item "$env:LOCALAPPDATA/Mandala Medika/apotek.exe")" >> $env:GITHUB_ENV
+      - name: Nyalakan PostgreSQL bawaan runner
+        run: |
+          & "$env:PGBIN/initdb" -D "$env:RUNNER_TEMP/pg" -U postgres -A trust --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+          & "$env:PGBIN/pg_ctl" -D "$env:RUNNER_TEMP/pg" -l "$env:RUNNER_TEMP/pg.log" -o "-p 55432" -w start
+      - run: npx playwright test desktop
+
+  # APK debug di emulator Android 17.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services: *postgres
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
+      SYSTEM_IMAGE: system-images;android-37.0;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: rustup target add x86_64-linux-android
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: NDK_HOME="$ANDROID_NDK_HOME" npm run tauri -- android build --debug --apk --target x86_64 --ci
+      - name: Nyalakan emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" emulator platform-tools "$SYSTEM_IMAGE" > /dev/null
+          echo no | "$sdk/avdmanager" create avd --name uji --package "$SYSTEM_IMAGE" --device pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd uji -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+      - run: ADB="$ANDROID_HOME/platform-tools/adb" npx playwright test android
+        env:
+          ANDROID_APP: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
