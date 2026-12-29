@@ -13,6 +13,7 @@ import { DESKTOP, adb, choose, dialog, expect, go, launchAndroid, logIn, stockOf
 const APK = process.env.UAT_APP;
 const HOST = process.env.UAT_HOST ?? "10.0.2.2";
 const PACKAGE = "com.rakkun.apotek.uat";
+const ABI = process.env.UAT_ABI;
 
 /** Jalur ponsel ke server. Selama `cut`, POST tetap sampai ke server tetapi jawabannya tidak pernah kembali. */
 async function openLink() {
@@ -71,7 +72,8 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
   const patient = `Uji Ponsel ${Date.now()}`;
   const desktop = await device("admin.demo", DESKTOP);
   const link = await openLink();
-  adb("install", "-r", ...(process.env.UAT_ABI ? ["--abi", process.env.UAT_ABI] : []), APK);
+  adb("install", "-r", ...(ABI ? ["--abi", ABI] : []), APK);
+  if (ABI) expect(adb("shell", "dumpsys", "package", PACKAGE)).toContain(`primaryCpuAbi=${ABI}`);
   adb("shell", "pm", "clear", PACKAGE);
   let { page, closed } = await launchAndroid(PACKAGE);
   try {
