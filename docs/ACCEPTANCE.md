@@ -10,8 +10,8 @@ Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | :-- | :-- | :-- |
 | Server publik | Panduan pemasangan dijalankan dari awal sampai akhir di Ubuntu 24.04 pada komputer pengembangan | VPS dan domain milik apotek, serta sertifikat Let's Encrypt asli |
 | Google Drive | Unggah, verifikasi checksum, coba ulang, dan pembersihan, dengan server Drive tiruan | Unggahan dengan akun Google asli |
-| Perangkat | Emulator Android 17 dan Windows 11 | Ponsel fisik (APK dan panduannya siap, lihat [UAT-ANDROID.md](UAT-ANDROID.md)), printer struk, printer A4, dan pemindai barcode |
-| APK untuk ponsel (ARM) | Berhasil dibangun. Kode yang sama diuji sebagai APK x86_64 | Dijalankan di ponsel |
+| Perangkat | Emulator Android 14 dan 17, dan Windows 11 | Ponsel fisik (APK dan panduannya siap, lihat [UAT-ANDROID.md](UAT-ANDROID.md)), printer struk, printer A4, dan pemindai barcode |
+| APK untuk ponsel (ARM) | APK UAT dengan pustaka ARM64 lulus alur UAT di emulator Android 14 dan 17, lewat penerjemah. Pustaka ARMv7 untuk ponsel lama baru dibangun | Dijalankan di ponsel |
 | Installer Windows resmi | Installer dari toolchain MSVC dibangun dan dipasang di CI, lalu aplikasinya lulus tes | Build dengan domain apotek, dan tanda tangan sertifikat |
 
 ## 2. Risiko yang tersisa
@@ -35,9 +35,15 @@ Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md)
 
 | Pengujian | Hasil |
 | :-- | :-- |
-| Server, dengan PostgreSQL sungguhan | 288 lulus, 0 gagal |
-| Antarmuka | 59 lulus, 0 gagal |
+| Server, dengan PostgreSQL sungguhan | 290 lulus, 0 gagal |
+| Antarmuka | 62 lulus, 0 gagal |
 | E2E browser, build production | 40 lulus, 0 gagal |
+| APK UAT di emulator Android 14 dan 17, masing-masing dengan pustaka x86_64 dan ARM64 | 4 lulus, 0 gagal |
+
+Dijalankan sebelum dukungan UAT di ponsel ditambahkan, dan belum diulang:
+
+| Pengujian | Hasil |
+| :-- | :-- |
 | E2E browser terhadap staging HTTPS | 38 lulus, 0 gagal |
 | Aplikasi Windows dan Android terhadap staging HTTPS | 4 lulus, 0 gagal |
 | Uji restore dari backup staging | 9 langkah lulus, 36 tabel dan 1.716 baris sama, 2,0 detik |

@@ -22,13 +22,15 @@ Layar menampilkan **alamat laptop**, alamat unduhan APK, dan **kata sandi** akun
 
 ## 2. Pasang APK
 
-APK-nya ada di `server/var/uat/mandala-medika-uat.apk`. Bila belum ada, unduh dari GitHub: tab **Actions** → **APK UAT Android** → jalankan yang terakhir berhasil → bagian **Artifacts** → `mandala-medika-uat`. Ekstrak ZIP-nya ke folder tadi.
+APK-nya ada di `server/var/uat/mandala-medika-uat.apk`. Bila belum ada, unduh dari GitHub: tab **Actions** → **APK UAT Android** → jalankan yang terakhir berhasil → bagian **Artifacts** → `mandala-medika-uat`. Unduhannya butuh login GitHub dan tersedia selama 30 hari. Ekstrak ZIP-nya ke folder tadi.
 
 **Cara A, dari browser ponsel**
 
 1. Sambungkan ponsel ke Wi-Fi yang sama dengan laptop.
 2. Buka `http://<alamat laptop>:8081/apk` di Chrome. Bila muncul peringatan unduhan, pilih **Simpan** atau **Tetap download**.
 3. Buka berkasnya, izinkan Chrome memasang aplikasi, lalu tekan **Instal**. Bila Play Protect bertanya, pilih tetap memasang.
+
+Bila unduhannya gagal, salin APK ke ponsel lewat kabel USB atau Google Drive, lalu buka dari aplikasi pengelola file.
 
 **Cara B, lewat kabel USB**, bila cara A ditolak ponsel. Nyalakan **Opsi pengembang → Proses debug USB**, sambungkan kabel, lalu jalankan `adb install -r server/var/uat/mandala-medika-uat.apk`. `adb` ada di [Platform Tools](https://developer.android.com/tools/releases/platform-tools) dari Google.
 
@@ -38,7 +40,7 @@ Aplikasinya bernama **Mandala Medika UAT** dan terpasang terpisah dari aplikasi 
 
 ## 3. Sambungkan dan masuk
 
-1. Buka aplikasi. Di Android 17 ke atas, tekan **Izinkan** saat diminta akses ke jaringan lokal atau perangkat di sekitar.
+1. Buka aplikasi. Di Android 17 ke atas, tekan **Izinkan** saat diminta akses ke perangkat di sekitar.
 2. Isi **Alamat laptop** seperti yang tampil di layar laptop, lalu tekan **Sambungkan**.
 3. Masuk dengan salah satu akun. Kata sandinya sama untuk semua. Setelah lima kali salah, tunggu 15 menit.
 
@@ -53,20 +55,20 @@ Untuk desktop, buka `http://<alamat laptop>:8081` di browser laptop. Datanya sam
 
 ## 4. Yang diuji
 
-Kolom **Emulator** adalah hasil tes otomatis pada APK yang sama di Android 17. Kolom **Ponsel** hanya bisa diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) atau G (gagal) beserta catatannya.
+Kolom **Emulator** adalah hasil tes otomatis pada APK yang sama di Android 17 dan Android 14, dengan pustaka x86_64 dan ARM64. Kolom **Ponsel** hanya bisa diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) atau G (gagal) beserta catatannya.
 
 | No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
 | :-- | :-- | :-- | :-- | :-- |
 | 1 | Pasang APK dari browser ponsel | Ikon Mandala Medika UAT muncul dan aplikasinya terbuka | Lulus, dipasang lewat `adb` | PENDING OWNER UAT |
-| 2 | Isi alamat laptop, lalu masuk dengan keempat akun bergantian | Tulisan "Server: (alamat)" tampil, dan setiap akun membuka halamannya | Lulus untuk dokter dan kasir | PENDING OWNER UAT |
-| 3 | Sebagai kasir, buka **Obat** dan **Pasien** | 25 obat dan 28 pasien | Lulus | PENDING OWNER UAT |
+| 2 | Isi alamat laptop, lalu masuk dengan keempat akun bergantian | Tulisan "Server: (alamat)" tampil, dan setiap akun membuka halamannya | Lulus | PENDING OWNER UAT |
+| 3 | Sebagai kasir, buka **Obat** dan **Pasien** | 25 obat dan 28 pasien | Lulus sebagai dokter; jumlahnya dicocokkan lewat API | PENDING OWNER UAT |
 | 4 | Di desktop sebagai admin, tambahkan pasien baru | Pasien itu bisa dicari di ponsel | Lulus | PENDING OWNER UAT |
 | 5 | Di ponsel sebagai dokter, **Resep → Resep baru** untuk pasien tadi: Cetirizine 10 mg, jumlah 10 | Resep tersimpan dan mendapat nomor RX | Lulus | PENDING OWNER UAT |
 | 6 | Masih sebagai dokter, buka semua menu | Tidak ada harga beli, markup, laba, atau menu Kasir | Lulus | PENDING OWNER UAT |
 | 7 | Sebagai kasir, buka resep itu, **Isi semua sisa → Bayar dan serahkan → Uang pas → Selesaikan** | Struk tampil: obat Rp7.000, konsultasi Rp25.000, total Rp32.000 | Lulus | PENDING OWNER UAT |
-| 8 | Simpan struk sebagai PDF, lalu buka berkasnya | Isinya sama dengan di layar | Belum diuji | PENDING OWNER UAT |
+| 8 | Di layar struk, tekan **PDF → Simpan**, lalu buka berkasnya dari folder Download | Isinya sama dengan di layar | Lulus: berkasnya tersimpan utuh, isinya belum dilihat | PENDING OWNER UAT |
 | 9 | Di desktop, buka **Histori** dan **Obat** | Transaksi tadi ada satu, dan stok Cetirizine berkurang 10 | Lulus | PENDING OWNER UAT |
-| 10 | Matikan Wi-Fi ponsel, lalu coba membayar | Muncul "Server tidak terjangkau, mode baca saja" dan tombol bayar mati. Pulih sendiri setelah Wi-Fi menyala | Lulus | PENDING OWNER UAT |
+| 10 | Matikan Wi-Fi ponsel, lalu coba membayar | Muncul "Server tidak terjangkau, mode baca saja" dan tombol bayar mati. Pulih sendiri setelah Wi-Fi menyala | Lulus, dengan mode pesawat | PENDING OWNER UAT |
 | 11 | Buat transaksi lain. Tekan **Selesaikan**, lalu langsung matikan Wi-Fi. Nyalakan lagi, dan tekan **Coba lagi** bila diminta | Struk tampil. Di Histori hanya ada satu transaksi, dan stok berkurang sekali | Lulus, jawaban server sengaja diputus | PENDING OWNER UAT |
 | 12 | Tutup aplikasi dari daftar aplikasi, lalu buka lagi | Masih masuk, dan alamatnya masih tersimpan | Lulus | PENDING OWNER UAT |
 | 13 | Isi formulir dengan keyboard ponsel, putar layar, dan tekan tombol Kembali | Kolom yang diisi tetap terlihat. Tombol Kembali menutup dialog dulu, baru berpindah halaman | Sebagian | PENDING OWNER UAT |
@@ -78,6 +80,7 @@ Uji yang lebih lengkap untuk semua peran ada di [UAT-CHECKLIST.md](UAT-CHECKLIST
 | Gejala | Yang dicoba |
 | :-- | :-- |
 | "Laptop tidak menjawab" | Buka `http://<alamat laptop>:8081` di browser ponsel. Bila browser juga gagal, masalahnya di jaringan: pastikan Wi-Fi-nya sama dan bukan Wi-Fi tamu, matikan VPN di ponsel dan laptop, lalu jalankan `npm run uat -- firewall`. Sebagian router memisahkan antarperangkat ("AP isolation"); pakai hotspot ponsel lain bila begitu |
+| Chrome di Android 17 tidak bisa membuka alamat laptop | [Izin jaringan lokal](https://developer.android.com/privacy-and-security/local-network-permission) juga berlaku untuk browser: **Setelan → Aplikasi → Chrome → Izin → Perangkat di sekitar → Izinkan** |
 | Browser ponsel bisa membuka, aplikasi tidak | **Setelan → Aplikasi → Mandala Medika UAT → Izin → Perangkat di sekitar → Izinkan** |
 | Tadi bisa, sekarang tidak | Laptop tidur atau alamatnya berubah. Lihat alamat di layar laptop, lalu tekan **Ganti alamat** di halaman Masuk |
 | "Aplikasi tidak terinstal" saat memasang APK baru | Copot dulu Mandala Medika UAT yang lama. Setiap build memakai kunci uji yang berbeda |
