@@ -137,6 +137,8 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | T42 | Koneksi database yang putus dijawab `503`, bukan `500`. Aplikasi menganggap hasil perintah tulis pada status 502 sampai 504 belum pasti: perintah diulang dengan `Idempotency-Key` yang sama. | Koneksi bisa putus tepat saat COMMIT, jadi server sendiri tidak tahu apakah transaksi tersimpan. Jawaban 500 berarti gagal pasti, dan pengulangan dengan kunci baru bisa mencatat transaksi dua kali. |
 | T43 | Nginx tidak mencatat permintaan `/api`. Catatan permintaan ada di log API, tanpa kata pencarian. | Kata pencarian pasien (nama, No. RM, telepon) ada di alamat permintaan dan akan tersimpan di log server web. |
 | T44 | `unzipper` dan `uuid`, bawaan `exceljs`, dipaksa ke versi yang sudah ditambal lewat `overrides`. | `npm audit --omit=dev` menemukan 0 celah di server dan aplikasi. Aplikasi hanya menulis XLSX dan tidak pernah membongkar arsip. |
+| T45 | APK UAT adalah varian debug tersendiri (`com.rakkun.apotek.uat`). Alamat laptop diisi di aplikasi dan hanya menerima IPv4 jaringan lokal. HTTP, izin jaringan lokal, dan kolom alamat itu tidak ada di build rilis. | Alamat laptop berubah mengikuti router. APK-nya dibangun di repository publik, jadi tidak memuat alamat atau kata sandi. |
+| T46 | Server UAT hanya mendengar di alamat Wi-Fi, memutus klien di luar jaringan itu lewat `ALLOWED_CLIENTS`, dan dilengkapi aturan Windows Firewall yang menolak alamat lain. | Izin bawaan Windows untuk `node.exe` sering mencakup jaringan publik. Aturan tolak menang atas aturan izin, jadi izin itu tidak perlu diubah. |
 
 ---
 

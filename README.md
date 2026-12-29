@@ -62,6 +62,7 @@ ANDROID_APP=.../app-universal-debug.apk npx playwright test android      # butuh
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Pemantauan, log, dan penanganan masalah |
 | [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md) | Backup, uji restore, dan pemulihan |
 | [docs/UAT-CHECKLIST.md](docs/UAT-CHECKLIST.md) | Uji penerimaan oleh pemilik dan petugas apotek |
+| [docs/UAT-ANDROID.md](docs/UAT-ANDROID.md) | Mencoba di ponsel Android dengan server di laptop, tanpa VPS |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | Bukti tiap kriteria penerimaan, yang belum diuji, dan risiko yang tersisa |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Asumsi yang perlu dikonfirmasi pemilik dan keputusan teknis |
 | [docs/API.md](docs/API.md) | Daftar endpoint, dibuat dari kode |

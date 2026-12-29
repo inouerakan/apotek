@@ -4,6 +4,8 @@ Diisi pemilik apotek, apoteker, dokter, dan kasir di server **staging** sebelum 
 
 **Cara mengisi:** jalankan langkahnya, bandingkan dengan kolom hasil, lalu tulis **L** (lulus) atau **G** (gagal) beserta catatan singkat. Butir bertanda **★** wajib lulus sebelum aplikasi dipakai dengan data asli.
 
+Belum punya server staging? Sebagian besar langkahnya bisa dicoba lebih dulu di ponsel dengan server di laptop, lihat [UAT-ANDROID.md](UAT-ANDROID.md).
+
 ## Persiapan
 
 - [ ] Alamat staging bisa dibuka dan kunci HTTPS tampil di browser.

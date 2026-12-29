@@ -10,7 +10,7 @@ Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | :-- | :-- | :-- |
 | Server publik | Panduan pemasangan dijalankan dari awal sampai akhir di Ubuntu 24.04 pada komputer pengembangan | VPS dan domain milik apotek, serta sertifikat Let's Encrypt asli |
 | Google Drive | Unggah, verifikasi checksum, coba ulang, dan pembersihan, dengan server Drive tiruan | Unggahan dengan akun Google asli |
-| Perangkat | Emulator Android 17 dan Windows 11 | Ponsel fisik, printer struk, printer A4, dan pemindai barcode |
+| Perangkat | Emulator Android 17 dan Windows 11 | Ponsel fisik (APK dan panduannya siap, lihat [UAT-ANDROID.md](UAT-ANDROID.md)), printer struk, printer A4, dan pemindai barcode |
 | APK untuk ponsel (ARM) | Berhasil dibangun. Kode yang sama diuji sebagai APK x86_64 | Dijalankan di ponsel |
 | Installer Windows resmi | Installer dari toolchain MSVC dibangun dan dipasang di CI, lalu aplikasinya lulus tes | Build dengan domain apotek, dan tanda tangan sertifikat |
 
