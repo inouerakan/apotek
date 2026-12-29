@@ -58,9 +58,9 @@ export async function connectWebView(port, prepare = () => undefined) {
 export const adb = (...args) => execFileSync(process.env.ADB ?? "adb", args, { encoding: "utf8", maxBuffer: 2 ** 26 }).trim();
 
 /** Membuka ulang aplikasi Android dari keadaan mati. */
-export function launchAndroid(packageName) {
+export function launchAndroid(packageName, close = ["am", "force-stop", packageName]) {
   const port = 9444;
-  adb("shell", "am", "force-stop", packageName);
+  adb("shell", ...close);
   adb("shell", "am", "start", "-W", "-n", `${packageName}/com.rakkun.apotek.MainActivity`);
   return connectWebView(port, () =>
     adb("forward", `tcp:${port}`, `localabstract:webview_devtools_remote_${adb("shell", "pidof", packageName)}`)
