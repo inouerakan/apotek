@@ -1,0 +1,63 @@
+name: Gladi UAT
+on:
+  push:
+    tags: ["uat-android-*"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pasang:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ["37.0", "34"]
+        bahasa: [id-ID, en-US]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: PostgreSQL 17, dengan nama berkas seperti di Windows
+        working-directory: /
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-17
+          sudo chmod 1777 /var/run/postgresql
+          mkdir "$RUNNER_TEMP/pgbin"
+          ln -s /usr/lib/postgresql/17/bin/* "$RUNNER_TEMP/pgbin/"
+          ln -s /usr/lib/postgresql/17/bin/initdb "$RUNNER_TEMP/pgbin/initdb.exe"
+      - uses: actions/download-artifact@v7
+        with:
+          name: mandala-medika-uat
+          path: server/var/uat
+          run-id: 52590912637
+          github-token: ${{ github.token }}
+      - name: npm run uat
+        run: |
+          PG_BIN_DIR="$RUNNER_TEMP/pgbin" nohup npm run uat > "$RUNNER_TEMP/uat.log" 2>&1 &
+          timeout 240 sh -c 'until grep -q "Tekan Ctrl" "$0"; do sleep 2; done' "$RUNNER_TEMP/uat.log" || { cat "$RUNNER_TEMP/uat.log" server/var/uat/postgres.log; exit 1; }
+          cat "$RUNNER_TEMP/uat.log"
+          echo "UAT_IP=$(grep -oP 'Alamat laptop: \K[0-9.]+' "$RUNNER_TEMP/uat.log")" >> "$GITHUB_ENV"
+          echo "UAT_SANDI=$(grep -oP 'Sandi +\Kuat[0-9]+' "$RUNNER_TEMP/uat.log")" >> "$GITHUB_ENV"
+      - run: sed -i 's/-no-snapshot/-no-snapshot -change-locale ${{ matrix.bahasa }}/' e2e/emulator.sh && bash e2e/emulator.sh
+        env:
+          ANDROID_API: ${{ matrix.api }}
+      - run: node e2e/pasang.mjs
+      - run: tail -30 "$RUNNER_TEMP/uat.log"
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: pasang-${{ matrix.api }}-${{ matrix.bahasa }}
+          path: e2e/.artifacts/results*
+          include-hidden-files: true
+          retention-days: 7
