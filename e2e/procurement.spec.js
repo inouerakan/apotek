@@ -1,25 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { DESKTOP, PHONE, choose, dialog, expect, go, makeOrder, test, visible } from "./support.js";
+import { DESKTOP, PHONE, PHOTO, choose, closed, confirm, dialog, expect, fillOrder, go, makeOrder, status, step, test, visible } from "./support.js";
 
-/** Satu piksel PNG utuh, sebagai pengganti foto surat. */
-const PHOTO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-const SUPPLIER = "PT Contoh Farma Utama";
-
-const confirm = (page, name) => dialog(page).getByRole("button", { name, exact: true }).click();
-const closed = (page) => expect(page.getByRole("dialog")).toHaveCount(0);
-const step = async (page, button, answer, reason) => {
-  await page.getByRole("button", { name: button, exact: true }).click();
-  if (reason) await dialog(page).getByLabel(/Alasan|Yang perlu/).fill(reason);
-  await confirm(page, answer);
-  await closed(page);
-};
-const status = (page, text) => expect(page.getByText(text, { exact: true }).first()).toBeVisible();
-const fillOrder = async (page, medicine, quantity) => {
-  await choose(page.getByLabel("PBF tujuan"), SUPPLIER);
-  await choose(page.getByLabel("Obat 1", { exact: true }), medicine);
-  await page.getByLabel("Jumlah", { exact: true }).fill(quantity);
-  await page.getByLabel("Satuan", { exact: true }).selectOption("Box");
-};
 /** Obat fiktif dari seed; setiap golongan punya kekuatan 10 mg dan 25 mg. */
 const sample = async (api, name, strength = "10 mg") =>
   (await api.get(`/medicines?search=${encodeURIComponent(`Obat Contoh ${name}`)}`)).find((medicine) => medicine.strength === strength);

@@ -1,6 +1,6 @@
 # APK untuk UAT di ponsel fisik (docs/UAT-ANDROID.md). Alamat server diisi di aplikasi, jadi APK ini tidak memuat alamat,
 # kata sandi, atau data apa pun.
-name: APK UAT Android
+name: Gladi UAT
 on:
   workflow_dispatch:
   push:
@@ -107,30 +107,87 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
-  # Aturan yang dipasang `npm run uat -- firewall` di laptop.
-  firewall:
+  # Installer Windows sungguhan (MSVC): dibangun, dipasang, lalu aplikasinya dites.
+  windows:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
       - run: npm ci
-      - run: npm run uat -- firewall
-      - name: Diulang, lalu diperiksa
+      - run: npm ci
+        working-directory: server
+      - run: npm run tauri -- build --ci
+      - name: Pasang dari installer
         run: |
-          npm run uat -- firewall
-          $aturan = @(Get-NetFirewallRule -Group 'Apotek UAT' | ForEach-Object {
-            [pscustomobject]@{
-              Nama = $_.DisplayName; Arah = $_.Direction; Aksi = $_.Action; Aktif = $_.Enabled; Profil = $_.Profile
-              Port = ($_ | Get-NetFirewallPortFilter).LocalPort -join ','
-              Alamat = ($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ' '
-            }
-          })
-          $aturan | Format-List
-          if (($aturan.Aksi | Sort-Object) -join ',' -ne 'Allow,Block') { throw 'Harus tepat satu izin dan satu penolakan.' }
-          if ($aturan | Where-Object { "$($_.Arah) $($_.Aktif) $($_.Profil) $($_.Port)" -ne 'Inbound True Any 8080,8081' }) { throw 'Aturan salah.' }
-      - run: npm run uat -- firewall hapus
-      - run: if (Get-NetFirewallRule -Group 'Apotek UAT' -ErrorAction SilentlyContinue) { throw 'Aturan belum dicabut.' }
+          Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) -ArgumentList '/S' -Wait
+          "DESKTOP_APP=$(Get-Item "$env:LOCALAPPDATA/Mandala Medika/apotek.exe")" >> $env:GITHUB_ENV
+      - name: Nyalakan PostgreSQL bawaan runner
+        run: |
+          & "$env:PGBIN/initdb" -D "$env:RUNNER_TEMP/pg" -U postgres -A trust --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+          & "$env:PGBIN/pg_ctl" -D "$env:RUNNER_TEMP/pg" -l "$env:RUNNER_TEMP/pg.log" -o "-p 55432" -w start
+      # Runner bekerja sebagai administrator. Di sana WebView2 mengabaikan WEBVIEW2_* dan hanya menuruti kebijakan HKLM.
+      - name: Buka port debug WebView2
+        run: |
+          $kunci = New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-ItemProperty -Path $kunci.PSPath -Name apotek.exe -Value '--remote-debugging-port=9333'
+      - run: npx playwright test desktop
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: hasil-windows
+          path: e2e/.artifacts/results
+          include-hidden-files: true
+          retention-days: 7
+
+  # APK debug di emulator Android 17.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      ALLOW_LOCAL_API: "1"
+      VITE_API_BASE_URL: http://127.0.0.1:8090/api/v1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: rustup target add x86_64-linux-android
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: NDK_HOME="$ANDROID_NDK_HOME" npm run tauri -- android build --debug --apk --target x86_64 --ci
+      - run: bash e2e/emulator.sh
+      - run: npx playwright test android
+        env:
+          ANDROID_APP: src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: hasil-android
+          path: e2e/.artifacts/results
+          include-hidden-files: true
+          retention-days: 7

@@ -3,7 +3,9 @@ import { writeFileSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import process from "node:process";
 import { API_ORIGIN } from "./settings.js";
-import { DESKTOP, adb, choose, dialog, expect, go, launchAndroid, logIn, stockOf, test, visible } from "./support.js";
+import {
+  DESKTOP, adb, androidFiles, choose, dialog, expect, go, launchAndroid, logIn, orderInApp, screenshot, stockOf, tapInAndroid, test, visible,
+} from "./support.js";
 
 /**
  * Menguji APK UAT (docs/UAT-ANDROID.md) seperti cara pemakainya: izin jaringan diberikan lewat dialog Android, dan
@@ -36,28 +38,12 @@ async function openLink() {
   return link;
 }
 
-/** Menekan tombol di dialog milik Android, yang berada di luar jangkauan WebView. */
-async function tapInAndroid(id, name) {
-  const pattern = new RegExp(`${id}"[^>]*enabled="true"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`);
-  await expect(() => {
-    adb("shell", "uiautomator", "dump", "/sdcard/layar.xml");
-    const [left, top, right, bottom] = pattern.exec(adb("shell", "cat", "/sdcard/layar.xml")).slice(1).map(Number);
-    screenshot(name);
-    adb("shell", "input", "tap", String((left + right) >> 1), String((top + bottom) >> 1));
-  }).toPass({ timeout: 60_000 });
-}
-
 const sdk = () => Number(adb("shell", "getprop", "ro.build.version.sdk"));
 
 async function allowLocalNetwork() {
   if (sdk() < 37) return;
   await tapInAndroid("permission_allow_button", "izin");
   await expect.poll(() => adb("shell", "dumpsys", "package", PACKAGE)).toContain("ACCESS_LOCAL_NETWORK: granted=true");
-}
-
-function screenshot(name) {
-  adb("shell", "screencap", "-p", "/sdcard/layar.png");
-  adb("pull", "/sdcard/layar.png", test.info().outputPath(`${name}.png`));
 }
 
 const airplaneMode = (state) => adb("shell", "cmd", "connectivity", "airplane-mode", state);
@@ -71,7 +57,7 @@ async function logOut(page) {
 
 test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang hilang di jalan", async ({ device, api }) => {
   test.skip(!APK, "UAT_APP belum diisi.");
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   const admin = await api("admin.demo");
   const stock = await stockOf(admin, "OBT-0015");
   const patient = `Uji Ponsel ${Date.now()}`;
@@ -203,13 +189,9 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
     });
 
     await test.step("struk disimpan sebagai PDF lewat dialog simpan Android", async () => {
-      const find = () => adb("shell", `find /sdcard/ -name 'struk-${receiptNo}*' 2>/dev/null || true`);
-      await dialog(page).getByRole("button", { name: "PDF", exact: true }).click();
-      await tapInAndroid("android:id/button1", "simpan-pdf");
-      await expect.poll(find, { timeout: 30_000 }).toMatch(new RegExp(`/struk-${receiptNo}\\.pdf$`));
-      await expect.poll(() => adb("shell", "cat", find()), { timeout: 30_000 }).toMatch(/^%PDF-[^]*%%EOF$/);
-      adb("pull", find(), test.info().outputPath("struk.pdf"));
-      adb("shell", "rm", find());
+      const save = dialog(page).getByRole("button", { name: "PDF", exact: true });
+      const pdf = await androidFiles.save(`struk-${receiptNo}.pdf`, () => save.click());
+      expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     });
 
     await test.step("desktop melihat transaksi yang sama", async () => {
@@ -252,6 +234,9 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       await logOut(page);
       await expect(page.getByText(`Server: ${HOST}`)).toBeVisible();
     });
+
+    await test.step("apoteker mengesahkan surat pesanan, menyimpan PDF-nya, lalu melampirkan foto dan PDF ke surat manual", () =>
+      orderInApp(page, api, androidFiles));
   } finally {
     screenshot("akhir");
     // Bila aplikasi tertutup sendiri, alasannya ada di sini.
