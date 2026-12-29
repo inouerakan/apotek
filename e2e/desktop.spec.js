@@ -1,8 +1,8 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
-import { expect, test } from "@playwright/test";
 import { WEB_ORIGIN } from "./settings.js";
-import { connectWebView, sellInApp } from "./support.js";
+import { connectWebView, expect, orderInApp, sellInApp, test } from "./support.js";
 
 /**
  * Menguji aplikasi Windows yang sudah dibangun, bukan halaman web. Bangun dulu untuk API tes (langkahnya di
@@ -23,8 +23,28 @@ async function launch(profile) {
   return { page, close: async () => { app.kill(); await closed; } };
 }
 
-test("aplikasi Windows: masuk, berjualan, tetap masuk setelah dibuka ulang, lalu keluar", async () => {
+const fillDialog = (path) =>
+  execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "e2e/fill-dialog.ps1", path]);
+
+const windowsFiles = {
+  async pick(name, content, open) {
+    const path = test.info().outputPath(name);
+    writeFileSync(path, content);
+    await open();
+    fillDialog(path);
+  },
+  async save(name, open) {
+    const path = test.info().outputPath(name);
+    await open();
+    fillDialog(path);
+    await expect(() => expect(readFileSync(path, "latin1")).toMatch(/%%EOF\s*$/)).toPass({ timeout: 30_000 });
+    return readFileSync(path);
+  },
+};
+
+test("aplikasi Windows: masuk, berjualan, tetap masuk setelah dibuka ulang, keluar, lalu surat pesanan dengan lampirannya", async ({ api }) => {
   test.skip(!APP, "DESKTOP_APP belum diisi.");
+  test.setTimeout(150_000);
   const profile = test.info().outputPath("webview2");
   let app = await launch(profile);
   try {
@@ -52,6 +72,8 @@ test("aplikasi Windows: masuk, berjualan, tetap masuk setelah dibuka ulang, lalu
     await app.close();
     app = await launch(profile);
     await expect(app.page.getByLabel("Username")).toBeVisible();
+
+    await orderInApp(app.page, api, windowsFiles);
   } finally {
     await app.close();
   }
