@@ -32,13 +32,13 @@
   --action-primary: #18181A;     /* Tombol utama, active top-nav pill */
   --action-primary-hover: #000000;
 
-  /* Brand & Data Visualization Accent (Warm Terracotta Scale — dari Gambar 1) */
+  /* Brand & Data Visualization Accent (Warm Terracotta Scale, dari Gambar 1) */
   --accent-deep: #A85010;        /* Terracotta gelap (porsi utama / CASH) */
   --accent-primary: #E07028;     /* Oranye hangat utama (highlight bar / TRF) */
   --accent-soft: #F8A870;        /* Apricot lembut (porsi sekunder / QRIS) */
   --accent-tint: #FFF3EB;        /* Latar badge aksen sangat lembut */
 
-  /* Semantic Status (Muted & Refined — tidak norak) */
+  /* Semantic Status (Muted & Refined, tidak norak) */
   --status-success-text: #166534;
   --status-success-bg: #EAF7EE;
   --status-warning-text: #A85010;
@@ -90,6 +90,40 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  button,
+  summary,
+  select,
+  input:is([type="checkbox"], [type="radio"]),
+  label:has(input[type="checkbox"], input[type="radio"]) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* Bawaan browser: fieldset tidak mau lebih sempit dari isinya, sehingga formulir melebar di ponsel. */
+  fieldset {
+    min-width: 0;
+  }
+
+  /* Edge dan WebView2 menambah ikon mata sendiri, padahal isian kata sandi sudah punya tombol lihat. */
+  input::-ms-reveal {
+    display: none;
+  }
+}
+
+/* Penanda fokus keyboard. Di luar @layer supaya tidak dikalahkan kelas utilitas `outline-none`. */
+:where(button, a, summary, [role="option"], [role="slider"], [role="region"]):focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+:where(input, select, textarea):focus-visible {
+  outline: 2px solid #77777c;
+  outline-offset: 0;
 }
 
 /* Signature diagonal hatch textures from docs/DESIGN.md & 01-layout-fullpage.png */
@@ -123,14 +157,40 @@
   scrollbar-width: none;
 }
 
-/* Cross-platform safe-area utilities (iOS notch / Android gesture bar) */
-.pt-safe {
+/*
+ * Aktif saat keyboard layar ponsel terbuka: ada isian yang difokus dan sisa layarnya pendek. Dipakai supaya navigasi
+ * bawah tidak menutupi isian dan daftar pilihannya.
+ */
+@custom-variant typing {
+  @media (width < 48rem) and (max-height: 480px) {
+    body:has(:is(input, textarea):focus) & {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Untuk elemen yang memakai `typing:`. Menyentuh tombol mengakhiri fokus isian; tanpa jeda, elemen ini berpindah
+ * di tengah ketukan dan kliknya hilang.
+ */
+@utility typing-steady {
+  transition: visibility 0s 0.3s, bottom 0s 0.3s;
+  @variant typing {
+    transition-delay: 0s;
+  }
+}
+
+/*
+ * Cross-platform safe-area utilities (iOS notch / Android gesture bar).
+ * Ditulis dengan @utility supaya kelas seperti md:pb-5 tetap bisa mengalahkannya.
+ */
+@utility pt-safe {
   padding-top: max(12px, env(safe-area-inset-top, 0px));
 }
-.pb-safe {
+@utility pb-safe {
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
-.pb-safe-nav {
+@utility pb-safe-nav {
   padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
 }
 .tap-clean {
@@ -138,46 +198,43 @@
   touch-action: manipulation;
 }
 
-/* Clean Apograph (Kopi Resep) Print Layout — prints only #print-portal-root */
+/*
+ * Cetak dokumen. printDocument() di utils/print.js menyalin dokumen ke #print-portal-root dan menentukan
+ * ukuran kertasnya (A4, atau gulung 58/80 mm).
+ */
 #print-portal-root {
   display: none;
 }
 
 @media print {
-  @page {
-    size: A5 portrait;
-    margin: 10mm;
-  }
-
   html,
   body {
     background: #ffffff !important;
-    margin: 0 !important;
-    padding: 0 !important;
     min-height: 0 !important;
-    height: auto !important;
     overflow: visible !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
-  body.printing-apograph > *:not(#print-portal-root) {
+  body.printing-document > *:not(#print-portal-root) {
     display: none !important;
   }
 
-  body.printing-apograph > #print-portal-root {
-    display: block !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
+  body.printing-document > #print-portal-root {
+    display: block;
   }
 
-  body.printing-apograph .apograph-doc {
-    border: none !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
-    max-width: 100% !important;
+  .print-letter {
+    border: none;
+    border-radius: 0;
+    /* Setiap halaman mendapat jarak tepinya sendiri, bukan hanya halaman pertama dan terakhir. */
+    padding: 14mm;
+    box-decoration-break: clone;
+    overflow: visible;
+  }
+
+  .print-receipt {
+    margin: 0;
+    box-shadow: none;
   }
 }

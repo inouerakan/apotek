@@ -26,14 +26,17 @@ export function StatusBadge({ tone = "neutral", className = "", children }) {
 }
 
 const PRESCRIPTION_STATUS_MAP = {
+  DRAFT: { label: "Draf", tone: "neutral" },
   ACTIVE: { label: "Aktif", tone: "success" },
-  EXHAUSTED: { label: "Habis", tone: "warning" },
+  PARTIALLY_DISPENSED: { label: "Diambil sebagian", tone: "warning" },
+  COMPLETED: { label: "Selesai", tone: "muted" },
   EXPIRED: { label: "Kedaluwarsa", tone: "danger" },
   ARCHIVED: { label: "Arsip", tone: "muted" },
+  CANCELLED: { label: "Dibatalkan", tone: "danger" },
 };
 
 /**
- * Prescription lifecycle badge (v2: Aktif, Habis, Kedaluwarsa, Arsip).
+ * Status resep menurut docs/DATA_CONTRACT.md.
  */
 export function PrescriptionStatusBadge({ status = "ACTIVE", className = "" }) {
   const key = String(status || "ACTIVE").toUpperCase();
@@ -49,25 +52,22 @@ export function PrescriptionStatusBadge({ status = "ACTIVE", className = "" }) {
 }
 
 const TRANSACTION_STATUS_MAP = {
-  COMPLETED: { label: "Valid", tone: "success", mono: false },
-  VOIDED: { label: "VOID", tone: "danger", mono: true },
+  COMPLETED: { label: "Valid", tone: "success" },
+  PAID: { label: "Lunas", tone: "success" },
+  VOIDED: { label: "Dibatalkan", tone: "danger" },
 };
 
 /**
- * Dispensing transaction status badge (v2: Valid, VOID).
+ * Status penyerahan (Valid, Dibatalkan) dan penjualan (Lunas, Dibatalkan).
  */
 export function TransactionStatusBadge({ status = "COMPLETED", className = "" }) {
   const key = String(status || "COMPLETED").toUpperCase();
   const meta = TRANSACTION_STATUS_MAP[key] || {
     label: status,
     tone: "neutral",
-    mono: false,
   };
   return (
-    <StatusBadge
-      tone={meta.tone}
-      className={cn(meta.mono && "font-mono tracking-wide font-semibold", className)}
-    >
+    <StatusBadge tone={meta.tone} className={className}>
       {meta.label}
     </StatusBadge>
   );
@@ -86,7 +86,7 @@ export function QuotaBadge({ remaining, initial, unit, children, className = "" 
       className={cn(
         "inline-flex items-center font-mono text-xs font-medium px-2.5 py-1 rounded-full tabular-nums whitespace-nowrap",
         isZero
-          ? "bg-[#EFEFEF] text-[#8E8E93]"
+          ? "bg-[#EFEFEF] text-[#5C5C60]"
           : "bg-[#F1F1F1] text-[#141416]",
         className
       )}
@@ -94,29 +94,6 @@ export function QuotaBadge({ remaining, initial, unit, children, className = "" 
       {hasStructured
         ? `${remaining} / ${initial}${unit ? ` ${unit}` : ""}`
         : children}
-    </span>
-  );
-}
-
-/**
- * Legacy copy/visit tag preserved for compatibility.
- */
-export function CopyTag({ label, className = "" }) {
-  const isConsultOnly = String(label).toLowerCase().includes("konsul");
-  const isInitial = String(label).toLowerCase() === "awal";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center font-mono text-[11px] font-medium px-2.5 py-0.5 rounded-full whitespace-nowrap",
-        isConsultOnly
-          ? "bg-[#F1F1F1] text-[#5C5C60]"
-          : isInitial
-          ? "bg-[#EAF7EE] text-[#166534]"
-          : "bg-[#FFF3EB] text-[#A85010]",
-        className
-      )}
-    >
-      {label}
     </span>
   );
 }

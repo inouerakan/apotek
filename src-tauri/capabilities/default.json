@@ -1,10 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "Hanya menyimpan berkas ke lokasi yang dipilih pengguna. Brankas token memakai perintah milik aplikasi.",
   "windows": ["main"],
-  "permissions": [
-    "core:default",
-    "opener:default"
-  ]
+  "permissions": ["dialog:allow-save", "fs:allow-write-file"]
 }

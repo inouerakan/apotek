@@ -23,8 +23,9 @@ const TONE_STYLES = {
 };
 
 /**
- * Unified Toast notification with AnimatePresence spring entrance/exit,
- * positioned safely above Mobile Bottom Pill Nav.
+ * Unified Toast notification with AnimatePresence spring entrance/exit.
+ * Tidak menutupi tombol: di ponsel letaknya di atas karena dialog muncul dari bawah, di layar lebar di kiri karena
+ * panel detail ada di kanan.
  */
 export function Toast({ message, tone = "success", onClose }) {
   const prefersReduced = useReducedMotion();
@@ -55,8 +56,8 @@ export function Toast({ message, tone = "success", onClose }) {
           transition={prefersReduced ? FAST_EASE : TACTILE_SPRING}
           style={{ willChange: "transform, opacity" }}
           className={cn(
-            "fixed left-4 right-4 md:left-auto md:right-6 md:max-w-md mx-auto md:mx-0 z-[60]",
-            "bottom-[calc(88px+env(safe-area-inset-bottom,0px))] md:bottom-6",
+            "fixed left-4 right-4 md:left-6 md:right-auto md:max-w-md mx-auto md:mx-0 z-[60]",
+            "top-[calc(72px+env(safe-area-inset-top,0px))] md:top-auto md:bottom-6",
             "flex items-center gap-2.5 pl-4 pr-3 py-2.5 rounded-full shadow-[0_12px_32px_rgba(0,0,0,0.16)] text-[13px] font-medium",
             style.wrap
           )}

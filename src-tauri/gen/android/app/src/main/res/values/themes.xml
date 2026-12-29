@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selalu terang seperti aplikasinya, juga saat ponsel memakai mode gelap. -->
+    <style name="Theme.apotek" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+</resources>

@@ -1,85 +1,40 @@
-/**
- * Formatting utilities for Indonesian locale, currency, dates, and medical codes.
- */
+/** Format angka Indonesia dan pembantu kelas CSS. */
+const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 });
+const percent = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
-export function formatRupiah(amount) {
-  const num = Number(amount) || 0;
-  return `Rp ${num.toLocaleString("id-ID")}`;
+export const formatNumber = (value) => number.format(Number(value) || 0);
+
+/** "Rp 35.000". Nilai yang tidak ada ditulis "-", bukan Rp 0. */
+export const formatRupiah = (value) => (value === null || value === undefined ? "-" : `Rp ${formatNumber(value)}`);
+
+export const formatPercent = (value) => (value === null || value === undefined ? "-" : `${percent.format(value)}%`);
+
+/** Jumlah obat beserta satuannya: "12,5 mL". */
+export const formatQty = (value, unit) => `${formatNumber(value)}${unit ? ` ${unit}` : ""}`;
+
+/** "Rp 1,2jt" untuk sumbu grafik dan ruang sempit. */
+export function formatRupiahCompact(value) {
+  const amount = Number(value) || 0;
+  if (Math.abs(amount) >= 1_000_000) return `Rp ${percent.format(amount / 1_000_000)}jt`;
+  if (Math.abs(amount) >= 1_000) return `Rp ${Math.round(amount / 1_000)}rb`;
+  return `Rp ${amount}`;
 }
 
-export function formatRupiahCompact(amount) {
-  const num = Number(amount) || 0;
-  if (Math.abs(num) >= 1_000_000) {
-    const val = (num / 1_000_000).toFixed(num % 1_000_000 === 0 ? 0 : 1);
-    return `Rp ${val.replace(".", ",")}jt`;
-  }
-  if (Math.abs(num) >= 1_000) {
-    return `Rp ${Math.round(num / 1_000)}rb`;
-  }
-  return `Rp ${num}`;
+/** Isian jumlah memakai koma desimal tanpa pemisah ribuan, supaya "1.000" tidak tertukar dengan "1,000". */
+export const toQtyInput = (value) => (value === null || value === undefined || value === "" ? "" : String(value).replace(".", ","));
+
+/** Membaca "12,5" atau "12.5". Mengembalikan null bila bukan angka atau desimalnya melebihi presisi satuan. */
+export function fromQtyInput(text, precision = 0) {
+  const match = /^(\d+)(?:[.,](\d*))?$/.exec(text.trim());
+  if (!match || (match[2]?.length ?? 0) > precision) return null;
+  return Number(`${match[1]}.${match[2] || 0}`);
 }
 
-export function formatNumber(num) {
-  return (Number(num) || 0).toLocaleString("id-ID");
+export function formatBytes(value) {
+  if (!value) return "-";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const index = Math.min(units.length - 1, Math.floor(Math.log(value) / Math.log(1024)));
+  return `${percent.format(value / 1024 ** index)} ${units[index]}`;
 }
 
-export function formatDateShort(dateStr) {
-  if (!dateStr) return "-";
-  const d = new Date(dateStr.length === 10 ? `${dateStr}T00:00:00` : dateStr);
-  return d.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-  });
-}
-
-export function formatDateMedium(dateStr) {
-  if (!dateStr) return "-";
-  const d = new Date(dateStr.length === 10 ? `${dateStr}T00:00:00` : dateStr);
-  return d.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-export function formatTime(dateStr) {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  return d.toLocaleTimeString("id-ID", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-
-export function toISODate(date) {
-  const d = date instanceof Date ? date : new Date(date);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-export function getReferenceToday() {
-  // Uses current local date (in this demo environment, aligned with seed data Dec 2026)
-  return toISODate(new Date());
-}
-
-export function formatHeaderClock(date = new Date()) {
-  const weekday = date.toLocaleDateString("id-ID", { weekday: "long" });
-  const dayMonthYear = date.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  const time = date.toLocaleTimeString("id-ID", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${weekday}, ${dayMonthYear} · ${time}`;
-}
-
-export function cn(...classes) {
-  return classes.filter(Boolean).join(" ");
-}
+export const cn = (...classes) => classes.filter(Boolean).join(" ");

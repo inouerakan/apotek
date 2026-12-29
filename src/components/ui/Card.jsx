@@ -57,44 +57,4 @@ export function TactileListCard({ className = "", children }) {
     </div>
   );
 }
-
-export function TactileListItem({
-  icon: Icon,
-  iconClassName = "",
-  title,
-  subtitle,
-  right,
-  onClick,
-  className = "",
-}) {
-  const Comp = onClick ? "button" : "div";
-  return (
-    <Comp
-      type={onClick ? "button" : undefined}
-      onClick={onClick}
-      className={cn(
-        "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
-        onClick && "hover:bg-[#F9F9F9] cursor-pointer",
-        className
-      )}
-    >
-      {Icon && (
-        <div
-          className={cn(
-            "w-9 h-9 rounded-full bg-[#F5F5F5] text-[#141416] flex items-center justify-center shrink-0",
-            iconClassName
-          )}
-        >
-          <Icon className="w-4 h-4" strokeWidth={1.75} />
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] font-medium text-[#141416] truncate">{title}</div>
-        {subtitle && (
-          <div className="text-[12px] text-[#8E8E93] truncate mt-0.5">{subtitle}</div>
-        )}
-      </div>
-      {right && <div className="shrink-0 flex items-center gap-2">{right}</div>}
-    </Comp>
-  );
-}
+
