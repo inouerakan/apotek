@@ -152,6 +152,8 @@ Menghapus staging beserta seluruh datanya: `docker compose down -v && rm -r /opt
    cp -r /home/pengelola/dist/. /var/www/apotek/
    ```
 
+   Bila `nginx/apotek.conf` berubah di rilis itu, pasang ulang seperti bagian 5, lalu `nginx -t && systemctl reload nginx`. Rilis pertama yang memuat surat pesanan **membutuhkan ini**: tanpa `client_max_body_size 12m`, lampiran di atas sekitar 750 KB ditolak.
+
 `rilis.sh` membuat backup, menjalankan migration, mengganti API, lalu memeriksa kesehatannya. API tidak pernah menjalankan migration sendiri saat menyala.
 
 ### Kembali ke versi lama

@@ -21,7 +21,7 @@ Keadaan 30 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | Salinan backup di luar server belum aktif | Bila VPS hilang, data ikut hilang. Aplikasi menampilkan peringatan selama Google Drive belum diatur | Atur Google Drive dan buktikan satu unggahan berhasil sebelum memasukkan data asli |
 | Private key backup hilang | Semua backup tidak bisa dibuka oleh siapa pun | Simpan di dua tempat dan lakukan uji restore dengan kunci itu |
 | Kunci penandatanganan APK hilang | Aplikasi di semua ponsel harus dicopot lalu dipasang ulang | Simpan bersama private key backup |
-| Template surat resep dan salinan resep belum disahkan | Belum boleh dipakai sebagai dokumen resmi | Persetujuan apoteker penanggung jawab |
+| Template surat resep, salinan resep, dan surat pesanan belum disahkan | Belum boleh dipakai sebagai dokumen resmi | Persetujuan apoteker penanggung jawab |
 | Satuan dan stok awal salah saat dimasukkan | Stok dan harga pokok salah sejak hari pertama | Sepakati satuan dasar tiap obat, lalu cocokkan stok awal dengan hitung fisik |
 | Impor data lama belum dibuat | Data lama harus dimasukkan lewat aplikasi | Tentukan sumber dan pemetaannya dulu bila diperlukan |
 | Hanya ada satu server | Selama server mati, semua perangkat hanya bisa membaca | Ikuti pemulihan di `BACKUP-RESTORE.md` bagian 5 |
@@ -34,6 +34,8 @@ Keadaan 30 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md).
 
 ## 3. Pengujian pada kode akhir
+
+Angka di bagian ini untuk aplikasi **sebelum** surat pesanan ditambahkan. Hasil uji surat pesanan, beserta pengulangan tes lama, ada di [PROCUREMENT-01.md](PROCUREMENT-01.md) bagian 10.
 
 | Pengujian | Hasil |
 | :-- | :-- |

@@ -55,6 +55,8 @@ Aplikasinya bernama **Mandala Medika UAT** dan terpasang terpisah dari aplikasi 
 
 Untuk desktop, buka `http://<alamat laptop>:8081` di browser laptop. Datanya sama.
 
+Surat pesanan belum ada di APK. Coba lewat alamat yang sama di browser laptop atau ponsel, mengikuti [UAT-CHECKLIST.md](UAT-CHECKLIST.md) bagian 8.
+
 ## 4. Yang diuji
 
 Kolom **Emulator** adalah hasil tes otomatis pada APK yang sama di Android 17 dan Android 14, dengan pustaka x86_64 dan ARM64. Kolom **Ponsel** hanya bisa diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) atau G (gagal) beserta catatannya.
@@ -63,7 +65,7 @@ Kolom **Emulator** adalah hasil tes otomatis pada APK yang sama di Android 17 da
 | :-- | :-- | :-- | :-- | :-- |
 | 1 | Pasang APK dari browser ponsel | Ikon Mandala Medika UAT muncul dan aplikasinya terbuka | Lulus, diunduh dan dipasang lewat Chrome | PENDING OWNER UAT |
 | 2 | Isi alamat laptop, lalu masuk dengan keempat akun bergantian | Tulisan "Server: (alamat)" tampil, dan setiap akun membuka halamannya | Lulus | PENDING OWNER UAT |
-| 3 | Sebagai kasir, buka **Obat** dan **Pasien** | 25 obat dan 28 pasien | Lulus sebagai dokter; jumlahnya dicocokkan lewat API | PENDING OWNER UAT |
+| 3 | Sebagai kasir, buka **Obat** dan **Pasien** | 33 obat dan 28 pasien | Lulus sebagai dokter; jumlahnya dicocokkan lewat API | PENDING OWNER UAT |
 | 4 | Di desktop sebagai admin, tambahkan pasien baru | Pasien itu bisa dicari di ponsel | Lulus | PENDING OWNER UAT |
 | 5 | Di ponsel sebagai dokter, **Resep → Resep baru** untuk pasien tadi: Cetirizine 10 mg, jumlah 10 | Resep tersimpan dan mendapat nomor RX | Lulus | PENDING OWNER UAT |
 | 6 | Masih sebagai dokter, buka semua menu | Tidak ada harga beli, markup, laba, atau menu Kasir | Lulus | PENDING OWNER UAT |

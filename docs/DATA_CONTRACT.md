@@ -61,7 +61,7 @@ Kontrak resmi antara React (`src/services/`) dan REST API (`server/`). Mengganti
 
 ### Idempotency
 
-Header `Idempotency-Key` wajib untuk `POST /sales`, `POST /prescriptions/:id/dispense`, `POST /sales/:id/void`, `POST /purchase-invoices/:id/post`, dan `POST /inventory/adjustments/:id/post`.
+Header `Idempotency-Key` wajib untuk `POST /sales`, `POST /prescriptions/:id/dispense`, `POST /sales/:id/void`, `POST /purchase-invoices/:id/post`, `POST /inventory/adjustments/:id/post`, dan `POST /purchase-orders`.
 
 - Satu aksi pengguna = satu kunci. Kirim ulang karena jaringan memakai kunci yang **sama**.
 - Isi sama → hasil yang sama, tanpa transaksi baru. Isi berbeda → `IDEMPOTENCY_CONFLICT`.
@@ -81,7 +81,7 @@ Server tidak pernah mengirim field yang tidak boleh dilihat; frontend tidak bert
 | `unit_cost`, `unit_cost_snapshot` pada batch, ledger, faktur | `purchases.read` atau `pricing.read` |
 | KPI dan laporan laba | `dashboard.finance.read`, `reports.finance.read` |
 
-Dokter hanya menerima resep miliknya. Kasir hanya menerima resep yang siap diserahkan.
+Dokter hanya menerima resep miliknya. Kasir hanya menerima resep yang siap diserahkan. Surat pesanan beserta lampirannya hanya untuk `purchase_orders.read`.
 
 ---
 
@@ -97,12 +97,44 @@ Dokter hanya menerima resep miliknya. Kasir hanya menerima resep yang siap diser
 
 `stock_qty` adalah stok yang **boleh dikeluarkan**: batch aktif yang belum kedaluwarsa.
 
+`purchase_order_type` adalah golongan surat pesanan: `REGULAR`, `PSYCHOTROPIC`, `OOT`, `PRECURSOR`, atau `null` bila apoteker belum menetapkannya. Jangan mengisinya dari nama obat.
+
 ### Persediaan
 
 - **Batch**: `id`, `medicine_id`, `medicine_name`, `unit`, `batch_no`, `expiry_date`, `days_to_expiry`, `received_qty`, `remaining_qty`, `status`, `source`, `purchase_invoice_no`, `supplier_name`. `status`: `ACTIVE`, `EXPIRED`, `QUARANTINED`, `DEPLETED`, `VOIDED`.
 - **Mutasi**: `movement_type`, `quantity_delta` (keluar bernilai negatif), `reference_type`, `reference_no`, `reversal_of_id`, `reason`, `actor_name`.
 - **Penyesuaian**: `adjustment_no`, `type` (`CORRECTION`|`OPENING_BALANCE`), `status` (`DRAFT`|`POSTED`|`CANCELLED`), `reason`, `items[]` berisi `system_qty`, `counted_qty`, `delta_qty`.
-- **Faktur pembelian**: `invoice_no`, `supplier_name`, `supplier_invoice_no`, `purchase_date`, `status` (`DRAFT`|`POSTED`|`VOIDED`), `subtotal_cost`, `discount_amount`, `grand_total_cost`, `version`, `items[]` berisi `medicine_name`, `unit`, `qty`, `unit_cost`, `line_discount`, `line_total`, `base_qty`, `batch_no`, `expiry_date`.
+- **Faktur pembelian**: `invoice_no`, `supplier_name`, `supplier_invoice_no`, `purchase_date`, `status` (`DRAFT`|`POSTED`|`VOIDED`), `subtotal_cost`, `discount_amount`, `grand_total_cost`, `version`, `items[]` berisi `medicine_name`, `unit`, `qty`, `unit_cost`, `line_discount`, `line_total`, `base_qty`, `batch_no`, `expiry_date`, serta `purchase_order_id`, `purchase_order_no`, dan `purchase_order_item_id` (`null` bila tidak tertaut). Saat mengubah draf, kirim ulang `purchaseOrderItemId` tiap baris; baris yang dikirim tanpanya lepas dari suratnya.
+
+### Surat pesanan
+
+| Field | Keterangan |
+| :-- | :-- |
+| `order_no`, `order_date` | Nomor surat digital dari server; nomor surat manual disalin dari suratnya |
+| `order_type` | `REGULAR`, `PSYCHOTROPIC`, `OOT`, atau `PRECURSOR` |
+| `source` | `DIGITAL` atau `MANUAL` |
+| `status` | Lihat di bawah |
+| `supplier_id`, `supplier_name` | PBF |
+| `revision` | 0 untuk surat pertama |
+| `version` | Kirim balik sebagai `expectedVersion` saat mengubah isi atau status |
+| `items[]` | `qty` dalam `unit`. `base_qty`, `received_base_qty`, dan `remaining_base_qty` dalam `base_unit` |
+| `attachments[]` | `file_name`, `mime_type`, `size_bytes`, `sha256`. Isinya diunduh terpisah |
+| `revisions[]` | Isi yang pernah disahkan: `revision`, `is_sample`, `approved_at`, `approved_by_name` |
+| `receipts[]` | Baris faktur yang tertaut, termasuk faktur draf dan batal; lihat `invoice_status` |
+
+| Status | Label UI | Isi bisa diubah | Barang bisa diterima |
+| :-- | :-- | :-: | :-: |
+| `DRAFT` | Draf | Ya | Tidak |
+| `IN_REVIEW` | Perlu disahkan | Tidak | Tidak |
+| `APPROVED` | Disahkan | Tidak | Tidak |
+| `RECORDED` | Dicatat | Ya | Tidak |
+| `VERIFIED` | Terverifikasi | Tidak | Tidak |
+| `ORDERED` | Sudah dipesan | Tidak | Ya |
+| `PARTIALLY_RECEIVED` | Diterima sebagian | Tidak | Ya |
+| `RECEIVED` | Diterima lengkap | Tidak | Tidak |
+| `CANCELLED` | Dibatalkan | Tidak | Tidak |
+
+`GET /purchase-orders/:id/letter` memberi isi surat yang siap ditampilkan. PDF-nya memakai isi yang sama, jadi client tidak menyusun surat sendiri. Lampiran diunggah sebagai JSON berisi `fileName` dan `contentBase64`, maksimal 8 MB sebelum dikodekan.
 
 ### Resep
 

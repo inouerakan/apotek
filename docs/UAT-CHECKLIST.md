@@ -100,6 +100,23 @@ Pakai resep dari langkah 2.2.
 | 7.6 | Tekan tombol Back Android saat dialog terbuka | Dialog tertutup. Aplikasi tidak keluar | | |
 | 7.7 | Keluar dari aplikasi di ponsel | Kembali ke halaman Masuk dan tetap keluar setelah dibuka ulang | | |
 
+## 8. Surat pesanan (`apoteker.demo`)
+
+Panduan pakainya ada di [PROCUREMENT-01.md](PROCUREMENT-01.md) bagian 1. Data contoh memuat obat bernama "Contoh" untuk tiap golongan, karena golongan obat sungguhan harus diisi apoteker.
+
+| No | Langkah | Hasil yang diharapkan | L/G | Catatan |
+| :-- | :-- | :-- | :-- | :-- |
+| 8.1 ★ | Pembelian → Surat pesanan → Format surat. Bandingkan keempat contoh dengan surat yang biasa dipakai | Judul, kolom, susunan, identitas apotek, dan SIPA benar. Semua bertanda SAMPLE | | |
+| 8.2 ★ | Buat surat reguler berisi dua obat, tekan Ajukan, lalu Sahkan | Isinya terkunci sejak diajukan. PDF-nya memuat nomor, jumlah dengan angka dan huruf, serta tempat tanda tangan yang kosong | | |
+| 8.3 | Buat masing-masing satu surat psikotropika, OOT, dan prekursor | Hanya obat segolongan yang bisa dipilih | | |
+| 8.4 ★ | Cetak keempat jenis surat di kertas A4 | Tidak terpotong. Tempat tanda tangan dan stempel cukup | | |
+| 8.5 ★ | Catat surat manual, unggah foto suratnya, lalu tekan Verifikasi | Tombol Verifikasi mati sampai ada lampiran. Foto yang dibuka lagi sama dengan aslinya | | |
+| 8.6 ★ | Tandai sudah dipesan, tekan Catat barang datang, kurangi jumlahnya, isi harga dan batch, lalu simpan dan posting | Stok baru bertambah setelah posting, sebanyak barang yang datang. Surat menjadi Diterima sebagian dengan sisa yang benar | | |
+| 8.7 ★ | Catat sisanya sebagai kiriman kedua | Surat menjadi Diterima lengkap. Stok hanya bertambah sebanyak kiriman kedua | | |
+| 8.8 | Revisi surat yang sudah disahkan, lalu buka surat lamanya | Alasan wajib diisi. Surat lama masih bisa dibuka dan bertanda TIDAK BERLAKU | | |
+| 8.9 ★ | Masuk sebagai kasir, lalu sebagai dokter | Tidak ada menu Surat pesanan | | |
+| 8.10 | Di browser ponsel, catat surat manual dan pilih fotonya dari galeri | Foto terunggah, dan formulirnya nyaman diisi | | |
+
 ## Persetujuan
 
 Butir konfirmasi pemilik ada di bagian akhir `docs/DECISIONS.md`, dan risiko yang tersisa di `docs/ACCEPTANCE.md`. Jawab semua butir dan baca risikonya sebelum menandatangani.
@@ -107,6 +124,6 @@ Butir konfirmasi pemilik ada di bagian akhir `docs/DECISIONS.md`, dan risiko yan
 | Peran | Nama | Tanggal | Setuju dipakai dengan data asli (ya/tidak) | Tanda tangan |
 | :-- | :-- | :-- | :-- | :-- |
 | Pemilik apotek | | | | |
-| Apoteker penanggung jawab (template dokumen dan alur resep) | | | | |
+| Apoteker penanggung jawab (template dokumen, surat pesanan, dan alur resep) | | | | |
 | Perwakilan dokter | | | | |
 | Perwakilan kasir | | | | |

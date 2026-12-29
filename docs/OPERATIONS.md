@@ -12,6 +12,7 @@ Semua perintah dijalankan sebagai root di `/opt/apotek`.
 | Terus-menerus | Server hidup | Layanan pemantau dari luar memanggil `https://DOMAIN/health/ready` tiap 5 menit dan mengirim pesan bila jawabannya bukan 200 |
 | Setiap minggu | Disk, memori, kesalahan | Perintah di bagian 2 dan 3 |
 | Setiap bulan | Pembaruan keamanan | Bagian 5 |
+| Setiap bulan | Ukuran lampiran surat pesanan | Bagian 2 |
 | Setiap 3 bulan | Uji restore | `docs/BACKUP-RESTORE.md` bagian 4 |
 
 `/health/live` menjawab selama proses API hidup. `/health/ready` juga memeriksa database dan versi skemanya, jadi pakai yang ini untuk pemantauan.
@@ -53,6 +54,17 @@ Aplikasi memberi peringatan pada batas berikut. Bila satu peringatan muncul beru
 
 Setelah VPS dinaikkan, naikkan juga `shared_buffers`, `mem_limit`, dan `--max-old-space-size` di `compose.yml`, lalu jalankan `docker compose up -d --wait`.
 
+### Lampiran surat pesanan
+
+Foto dan PDF surat pesanan disimpan di database, jadi ikut di setiap backup. Backup terjadwal yang tersimpan sekitar 40 berkas, sehingga **setiap 100 MB lampiran memakan kira-kira 4 GB** di server, dan sebanyak itu lagi di Google Drive.
+
+```bash
+docker compose exec db psql -U postgres -d apotek -c \
+  "select count(*) as lampiran, pg_size_pretty(coalesce(sum(size_bytes), 0)) as ukuran from purchase_order_attachments"
+```
+
+Minta petugas mengunggah hasil pindai PDF atau foto di bawah 1 MB. Bila ukurannya melewati 500 MB, perbesar disk dan hubungi pengembang: lampiran sebaiknya dipindahkan ke penyimpanan dengan backup sendiri.
+
 ## 3. Log
 
 ```bash
@@ -81,7 +93,7 @@ Log tidak memuat kata sandi, token, isi permintaan, atau kata pencarian. Karena 
 | "Server tidak terjangkau" di semua perangkat | `docker compose ps` (API dan database), `systemctl status nginx`, `df -h`. Nyalakan ulang dengan `docker compose up -d --wait`. Selama server mati, catat transaksi di kertas dan masukkan setelah pulih |
 | Hanya satu perangkat yang tidak terhubung | Periksa internet dan jam di perangkat itu |
 | Layar menampilkan kode kesalahan | Cari kodenya di log (bagian 3) |
-| Peringatan "Stok, kuota resep, atau subtotal tidak cocok" | Hentikan penyesuaian stok dan hubungi pengembang. Jangan mengubah isi database langsung |
+| Peringatan "Stok, kuota resep, subtotal, atau penerimaan surat pesanan tidak cocok" | Hentikan penyesuaian stok dan hubungi pengembang. Jangan mengubah isi database langsung |
 | Disk hampir penuh | `docker image prune -a` menghapus image versi lama; untuk kembali ke versi itu, image-nya harus dimuat ulang. Jangan menghapus berkas di `/var/lib/apotek/backups` yang belum punya salinan di luar server |
 | Backup gagal atau terlambat | `docs/BACKUP-RESTORE.md`, bagian "Bila ada masalah" |
 | Sertifikat HTTPS hampir habis | `systemctl status certbot.timer`, lalu `certbot renew` |
