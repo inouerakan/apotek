@@ -58,4 +58,13 @@ export function purchaseRoutes(app: FastifyInstance) {
     body: schemas.voidInvoiceBody,
     handler: ({ ctx, params, body }) => service.voidInvoice(ctx, params.id, body.reason),
   });
+  route({
+    method: "POST",
+    url: "/purchase-invoices/:id/order-links",
+    access: "purchases.post",
+    summary: "Menautkan baris faktur ke surat pesanan, atau melepasnya; stok tidak berubah",
+    params: idParams,
+    body: schemas.orderLinksBody,
+    handler: ({ ctx, params, body }) => service.linkOrders(ctx, params.id, body),
+  });
 }

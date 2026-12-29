@@ -16,9 +16,9 @@ type Apograph = Awaited<ReturnType<typeof apographData>>;
 type Prescription = Awaited<ReturnType<typeof printData>>;
 type Pharmacy = Receipt["pharmacy"];
 
-const RED = "#B91C1C";
+export const RED = "#B91C1C";
 const LINE = "#CFCFCF";
-const LOGO = `data:image/jpeg;base64,${readFileSync(new URL("../../../assets/logo.jpg", import.meta.url), "base64")}`;
+export const LOGO = `data:image/jpeg;base64,${readFileSync(new URL("../../../assets/logo.jpg", import.meta.url), "base64")}`;
 
 const mm = (value: number) => (value * 72) / 25.4;
 const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 });
@@ -39,7 +39,7 @@ const reprintText = (data: { previous_prints: number; printed_at: Date }) =>
 
 /* ---------- Dokumen A4 ---------- */
 
-const field = (name: string, value: string | null) => ({
+export const field = (name: string, value: string | null) => ({
   columns: [
     { text: name, width: 64, color: MUTED },
     { text: value || "-", bold: true },
@@ -47,7 +47,9 @@ const field = (name: string, value: string | null) => ({
   margin: [0, 1.5, 0, 1.5],
 });
 
-function letterhead(pharmacy: Pharmacy) {
+type Letterhead = Pick<Pharmacy, "pharmacy_name" | "address" | "phone" | "sia_no" | "pharmacist_name" | "sipa_no">;
+
+export function letterhead(pharmacy: Letterhead) {
   return {
     columns: [
       { image: "logo", width: 42, height: 42 },
@@ -132,7 +134,7 @@ const recipe = (name: string, quantity: string, instruction: string | null, deta
   ],
 });
 
-const signature = (role: string, name: string | null, license: string | null) => ({
+export const signature = (role: string, name: string | null, license: string | null) => ({
   width: 180,
   alignment: "center",
   stack: [
@@ -289,7 +291,7 @@ function receiptRoll(data: Receipt) {
   };
 }
 
-const render = (definition: object) => pdfmake.createPdf(definition).getBuffer();
+export const render = (definition: object) => pdfmake.createPdf(definition).getBuffer();
 
 export const receiptPdf = async (data: Receipt) => ({ fileName: `struk-${data.receipt_no}.pdf`, content: await render(receiptRoll(data)) });
 export const apographPdf = async (data: Apograph) => ({

@@ -32,6 +32,7 @@ export function medicineDto(ctx: Context, row: repository.MedicineRow) {
     unit_precision: row.unit_precision,
     barcode: row.barcode,
     min_stock: qtyToNumber(minStock),
+    purchase_order_type: row.purchase_order_type,
     stock_qty: qtyToNumber(available),
     availability: available > 0n ? "AVAILABLE" : "OUT_OF_STOCK",
     is_low_stock: available > 0n && available <= minStock,

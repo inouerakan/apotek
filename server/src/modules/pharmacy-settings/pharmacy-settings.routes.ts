@@ -7,6 +7,7 @@ import * as service from "./pharmacy-settings.service.js";
 const profileBody = z.strictObject({
   pharmacyName: requiredText("Nama apotek", 120).optional(),
   address: optionalText("Alamat", 300),
+  city: optionalText("Kota", 80),
   phone: optionalText("Telepon", 40),
   siaNo: optionalText("Nomor SIA", 80),
   pharmacistName: optionalText("Nama apoteker", 120),
@@ -32,6 +33,14 @@ export function pharmacySettingsRoutes(app: FastifyInstance) {
     summary: "Mengubah profil apotek dan format struk",
     body: profileBody,
     handler: ({ ctx, body }) => service.updateProfile(ctx, body),
+  });
+  route({
+    method: "POST",
+    url: "/settings/pharmacy-profile/verify-order-letters",
+    access: "purchase_orders.approve",
+    summary: "Menyatakan identitas apotek dan format surat pesanan sudah diperiksa apoteker",
+    body: z.strictObject({ expectedUpdatedAt: z.iso.datetime("Waktu profil tidak valid.") }),
+    handler: ({ ctx, body }) => service.verifyOrderLetters(ctx, body.expectedUpdatedAt),
   });
   route({
     method: "GET",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalText, pagination, quantity, queryFlag, requiredText, search, uuid } from "../../common/validation.js";
+import { purchaseOrderType } from "../../db/schema/index.js";
 
 export const AVAILABILITY = ["ALL", "AVAILABLE", "OUT_OF_STOCK", "LOW_STOCK", "EXPIRED"] as const;
 
@@ -20,6 +21,8 @@ const details = {
   strength: optionalText("Kekuatan", 60),
   barcode: optionalText("Barcode", 60),
   minStock: quantity("Stok minimum", { allowZero: true }).optional(),
+  /** Diisi apoteker menurut kemasan atau izin edar; null berarti belum ditetapkan. */
+  purchaseOrderType: z.enum(purchaseOrderType.enumValues).nullish(),
 };
 
 export const createMedicineBody = z.strictObject({

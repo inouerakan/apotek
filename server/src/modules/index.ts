@@ -13,6 +13,7 @@ import { patientRoutes } from "./patients/patients.routes.js";
 import { pharmacySettingsRoutes } from "./pharmacy-settings/pharmacy-settings.routes.js";
 import { prescriptionRoutes } from "./prescriptions/prescriptions.routes.js";
 import { pricingRoutes } from "./pricing/pricing.routes.js";
+import { purchaseOrderRoutes } from "./purchase-orders/purchase-orders.routes.js";
 import { purchaseRoutes } from "./purchases/purchases.routes.js";
 import { reportRoutes } from "./reports/reports.routes.js";
 import { saleRoutes } from "./sales/sales.routes.js";
@@ -28,6 +29,7 @@ export function registerModules(api: FastifyInstance) {
   medicineRoutes(api);
   pricingRoutes(api);
   supplierRoutes(api);
+  purchaseOrderRoutes(api);
   purchaseRoutes(api);
   inventoryRoutes(api);
   prescriptionRoutes(api);

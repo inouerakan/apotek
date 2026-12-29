@@ -69,6 +69,8 @@ interface RouteSpec<P extends Any, Q extends Any, B extends Any, A extends Acces
   idempotent?: boolean;
   /** Tetap boleh dipakai saat pengguna wajib mengganti kata sandi. */
   allowPendingPassword?: boolean;
+  /** Batas isi permintaan dalam byte untuk endpoint berkas. Hak akses diperiksa sebelum isinya dibaca. */
+  bodyLimit?: number;
   handler: (input: HandlerInput<P, Q, B, A extends "public" ? PublicContext : Context>) => unknown;
 }
 
@@ -137,6 +139,12 @@ export function defineRoutes(app: FastifyInstance, tag: string) {
       method: spec.method,
       url: spec.url,
       config: { access: spec.access },
+      ...(spec.bodyLimit
+        ? {
+            bodyLimit: spec.bodyLimit,
+            onRequest: async (request: FastifyRequest) => authorize(await app.authenticate(request), spec.access, false),
+          }
+        : {}),
       handler: async (request, reply) => {
         const base = publicContext(app, request);
         let actor: Actor | undefined;

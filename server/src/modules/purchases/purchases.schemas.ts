@@ -21,6 +21,8 @@ const item = z.strictObject({
   lineDiscount: rupiah("Diskon baris").default(0n),
   batchNo: optionalText("Nomor batch", 60),
   expiryDate: optionalDate("Tanggal kedaluwarsa"),
+  /** Baris surat pesanan yang dipenuhi baris ini. PBF, obat, dan sisa jumlahnya diperiksa server. */
+  purchaseOrderItemId: uuid.nullish(),
 });
 
 const invoice = {
@@ -36,6 +38,14 @@ export const createInvoiceBody = z.strictObject(invoice);
 /** Draf disimpan utuh: seluruh isi faktur dikirim ulang. */
 export const updateInvoiceBody = z.strictObject({ expectedVersion: z.number().int().min(1), ...invoice });
 export const voidInvoiceBody = z.strictObject({ reason: reasonText() });
+export const orderLinksBody = z.strictObject({
+  expectedVersion: z.number().int().min(1),
+  /** `null` melepas tautan. Baris yang tidak disebut tidak berubah. */
+  links: z
+    .array(z.strictObject({ invoiceItemId: uuid, purchaseOrderItemId: uuid.nullable() }))
+    .min(1, "Pilih minimal satu baris faktur.")
+    .max(200),
+});
 
 /** Saringan yang sama untuk daftar faktur dan ekspor. */
 export const invoiceFilters = {
@@ -49,5 +59,6 @@ export const listInvoicesQuery = z.strictObject({ ...pagination, ...invoiceFilte
 
 export type InvoiceInput = z.output<typeof createInvoiceBody>;
 export type UpdateInvoiceInput = z.output<typeof updateInvoiceBody>;
+export type OrderLinksInput = z.output<typeof orderLinksBody>;
 export type ListInvoicesQuery = z.output<typeof listInvoicesQuery>;
 export type InvoiceFilter = Omit<ListInvoicesQuery, "page" | "pageSize">;
