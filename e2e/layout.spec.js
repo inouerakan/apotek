@@ -1,8 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { DESKTOP, PHONE, dialog, expect, go, test, visible } from "./support.js";
+import { DESKTOP, PHONE, dialog, expect, go, makeOrder, test, visible } from "./support.js";
 
 const PAGES = {
-  "admin.demo": ["resep", "kasir", "pasien", "obat", "pembelian", "histori", "ringkasan", "laporan", "pengaturan/pengguna", "pengaturan/akses", "pengaturan/backup", "pengaturan/audit"],
+  "admin.demo": [
+    ...["resep", "kasir", "pasien", "obat", "pembelian", "pembelian/surat", "pembelian/surat/baru/digital", "pembelian/surat/baru/manual"],
+    ...["histori", "ringkasan", "laporan", "pengaturan/pengguna", "pengaturan/akses", "pengaturan/backup", "pengaturan/audit"],
+  ],
   "dokter.demo": ["resep", "pasien", "obat", "ringkasan", "laporan", "pengaturan/akun"],
 };
 const WIDTHS = [360, 390, 768, 1280, 1440];
@@ -19,28 +22,38 @@ async function settled(page) {
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getTiming().iterations === Infinity));
 }
 
+async function checkPage(page, path) {
+  await go(page, path);
+  await page.waitForURL(new RegExp(`#/${path}`));
+  const wide = [];
+  const problems = [];
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: width < 700 ? 740 : 900 });
+    await settled(page);
+    const actual = await page.evaluate(() => document.documentElement.scrollWidth);
+    if (actual > width) wide.push(`${width}: ${actual}`);
+    if (width === 360 || width === 1280) problems.push(...(await audit(page)).map((text) => `${width} ${text}`));
+  }
+  expect(wide).toEqual([]);
+  expect(problems).toEqual([]);
+}
+
 for (const [username, paths] of Object.entries(PAGES)) {
   for (const path of paths) {
     test(`${username} ${path}: tidak melebar di layar mana pun dan memenuhi WCAG AA`, async ({ device }) => {
-      const page = await device(username, { ...DESKTOP, reducedMotion: "reduce" });
-      await go(page, path);
-      await page.waitForURL(new RegExp(`#/${path}`));
-      const wide = [];
-      const problems = [];
-      for (const width of WIDTHS) {
-        await page.setViewportSize({ width, height: width < 700 ? 740 : 900 });
-        await settled(page);
-        const actual = await page.evaluate(() => document.documentElement.scrollWidth);
-        if (actual > width) wide.push(`${width}: ${actual}`);
-        if (width === 360 || width === 1280) problems.push(...(await audit(page)).map((text) => `${width} ${text}`));
-      }
-      expect(wide).toEqual([]);
-      expect(problems).toEqual([]);
+      await checkPage(await device(username, { ...DESKTOP, reducedMotion: "reduce" }), path);
     });
   }
 }
 
-test("layar masuk dan dialog utama memenuhi WCAG AA di ponsel", async ({ device }) => {
+test("detail surat pesanan dan faktur dari surat: tidak melebar di layar mana pun dan memenuhi WCAG AA", async ({ device, api }) => {
+  const order = await makeOrder(await api("apoteker.demo"), "PRECURSOR", ["submit", "approve", "order"]);
+  const page = await device("apoteker.demo", { ...DESKTOP, reducedMotion: "reduce" });
+  await checkPage(page, `pembelian/surat/${order.id}`);
+  await checkPage(page, `pembelian/baru/surat/${order.id}`);
+});
+
+test("layar masuk dan dialog utama memenuhi WCAG AA di ponsel", async ({ device, api }) => {
   const options = { ...PHONE, reducedMotion: "reduce" };
   const visitor = await device(null, options);
   await visitor.goto("/");
@@ -59,8 +72,21 @@ test("layar masuk dan dialog utama memenuhi WCAG AA di ponsel", async ({ device 
   };
   await open("resep/baru");
   await open("pasien", "Pasien baru");
-  await open("obat", /Paracetamol/);
+  await open("obat", /Ambroxol/);
   await open("histori", /^TRX-/);
+
+  const pharmacist = await api("apoteker.demo");
+  const order = await makeOrder(pharmacist, "PSYCHOTROPIC", ["submit", "approve", "order"]);
+  const [item] = order.items;
+  const invoice = await pharmacist.post("/purchase-invoices", {
+    supplierId: order.supplier_id,
+    purchaseDate: order.order_date,
+    items: [{ medicineId: item.medicine_id, unitId: item.unit_id, quantity: 1, unitCost: 50000 }],
+  });
+  await open("pembelian/surat", "Format surat");
+  await open(`pembelian/surat/${order.id}`, "Lihat surat");
+  await open(`pembelian/surat/${order.id}`, "Unggah");
+  await open(`pembelian/${invoice.id}`, "Tautkan surat pesanan");
 });
 
 test("navigasi bawah menyingkir selama keyboard layar ponsel terbuka, dan ketukan yang menutupnya tidak meleset", async ({ device }) => {

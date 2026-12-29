@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import process from "node:process";
 import { chromium, expect, test as base } from "@playwright/test";
+import { getWibTodayISO } from "../src/utils/dates.js";
 import { API_URL, PASSWORD } from "./settings.js";
 
 export { expect };
@@ -135,6 +136,29 @@ export const test = base.extend({
     });
   },
 });
+
+/**
+ * Surat pesanan digital berisi kedua obat fiktif segolongan (5 Box dan 10 Tab). `steps` dijalankan berurutan,
+ * misalnya ["submit", "approve", "order"].
+ */
+export async function makeOrder(api, orderType, steps = [], input = {}) {
+  const [supplier] = await api.get("/suppliers");
+  const box = (await api.get("/units")).find((unit) => unit.code === "Box");
+  const [first, second] = await api.get(`/medicines?orderType=${orderType}`);
+  let order = await api.post("/purchase-orders", {
+    source: "DIGITAL",
+    orderType,
+    supplierId: supplier.id,
+    orderDate: getWibTodayISO(),
+    items: [
+      { medicineId: first.id, unitId: box.id, quantity: 5 },
+      { medicineId: second.id, unitId: null, quantity: 10 },
+    ],
+    ...input,
+  });
+  for (const step of steps) order = await api.post(`/purchase-orders/${order.id}/${step}`, { expectedVersion: order.version });
+  return order;
+}
 
 export async function stockOf(api, sku) {
   const [medicine] = await api.get(`/medicines?search=${sku}`);
