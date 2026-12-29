@@ -50,7 +50,7 @@ Tes server dan E2E butuh `TEST_ADMIN_DATABASE_URL`, yaitu akun superuser Postgre
 Aplikasi Windows dan Android ikut dites bila build-nya disebutkan. Keduanya dibangun dengan `ALLOW_LOCAL_API=1` dan `VITE_API_BASE_URL=http://127.0.0.1:8090/api/v1`:
 
 ```bash
-DESKTOP_APP=src-tauri/target/release/apotek.exe npx playwright test desktop
+DESKTOP_APP=src-tauri/target/release/apotek.exe npx playwright test desktop     # dari terminal biasa, bukan administrator
 ANDROID_APP=.../app-universal-debug.apk npx playwright test android      # butuh adb dan satu perangkat atau emulator
 ```
 

@@ -12,8 +12,7 @@ Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | Google Drive | Unggah, verifikasi checksum, coba ulang, dan pembersihan, dengan server Drive tiruan | Unggahan dengan akun Google asli |
 | Perangkat | Emulator Android 17 dan Windows 11 | Ponsel fisik, printer struk, printer A4, dan pemindai barcode |
 | APK untuk ponsel (ARM) | Berhasil dibangun. Kode yang sama diuji sebagai APK x86_64 | Dijalankan di ponsel |
-| Installer Windows resmi | Aplikasi dan installer dari toolchain GNU | Build dengan toolchain MSVC, dan tanda tangan sertifikat |
-| CI GitHub | Pemeriksaan yang sama lulus di komputer pengembangan (Windows, browser Edge) | Berjalan di GitHub (Linux, Chromium), karena branch belum di-push |
+| Installer Windows resmi | Installer dari toolchain MSVC dibangun dan dipasang di CI, lalu aplikasinya lulus tes | Build dengan domain apotek, dan tanda tangan sertifikat |
 
 ## 2. Risiko yang tersisa
 
@@ -28,6 +27,7 @@ Keadaan 29 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | Hanya ada satu server | Selama server mati, semua perangkat hanya bisa membaca | Ikuti pemulihan di `BACKUP-RESTORE.md` bagian 5 |
 | Retur sebagian belum ada | Pembatalan hanya untuk satu transaksi penuh | Putuskan kebijakan retur |
 | Installer tidak bertanda tangan | Windows menampilkan peringatan SmartScreen saat pemasangan | Beli sertifikat, atau beri tahu petugas |
+| Repository tersambung ke Vercel | Setiap push memicu deployment di sana, termasuk push ke `main`. Versi ini gagal dibangun di Vercel karena alamat API belum diisi, jadi versi demo yang lama tetap tampil | Putuskan sambungannya, karena web apotek dipasang di VPS menurut `DEPLOYMENT.md` |
 
 Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md).
 
@@ -41,6 +41,17 @@ Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md)
 | E2E browser terhadap staging HTTPS | 38 lulus, 0 gagal |
 | Aplikasi Windows dan Android terhadap staging HTTPS | 4 lulus, 0 gagal |
 | Uji restore dari backup staging | 9 langkah lulus, 36 tabel dan 1.716 baris sama, 2,0 detik |
+
+Yang tidak butuh staging diulang oleh GitHub Actions setiap kali pull request berubah. Hasil pada commit `729fc1f`:
+
+| Job | Yang dijalankan | Hasil |
+| :-- | :-- | :-- |
+| `server` | Tes server dengan PostgreSQL 17, di Linux | 288 lulus, 0 gagal |
+| `frontend` | Tes antarmuka dan build production | 59 lulus, 0 gagal |
+| `e2e` | E2E browser di Chromium, dengan API dan PostgreSQL sungguhan | 40 lulus, 0 gagal |
+| `image` | Image server, pemasangan dan rilis dengan skrip `deploy/`, backup, lalu uji restore | Lulus: 9 langkah, 36 tabel |
+| `windows` | Installer MSVC dibangun dan dipasang, lalu alur lengkap di aplikasinya | 1 skenario lulus |
+| `android` | APK debug dibangun, lalu alur lengkap di emulator Android 17 | 1 skenario lulus |
 
 ## 4. Bukti tiap kriteria
 

@@ -160,7 +160,7 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | Endpoint | `GET /health/live`, `GET /health/ready` |
 | Boot | Hasil `npm run build` dijalankan dengan `NODE_ENV=production`; `/health/ready` menjawab 200. Konfigurasi tidak aman (origin HTTP, secret contoh) membuat server menolak start |
 | Admin pertama | `npm run admin:create` diuji pada database pengembangan |
-| CI | `.github/workflows/ci.yml` ditulis, **belum pernah berjalan** karena branch belum di-push |
+| CI | `.github/workflows/ci.yml` ditulis. Baru berjalan setelah branch di-push; hasilnya di Phase 10 |
 
 ### Phase 2, auth, pengguna, role, audit: selesai
 
@@ -256,7 +256,7 @@ Bagian ini diisi setelah tiap fase dijalankan, dengan angka dari output perintah
 | APK rilis | ARM 32 dan 64-bit, 14,1 MB, target Android 17, minimal Android 7. Izin hanya internet dan status jaringan. Tidak bisa di-debug, tanpa cadangan otomatis, tanpa HTTP polos, selaras halaman memori 16 KB |
 | Volume | Dengan 100.116 transaksi, 30.022 resep, dan 20.028 pasien: ringkasan 7 hari 31 ms, daftar transaksi, resep, dan penyerahan paling lama 11 ms, laporan laba setahun 209 ms (median) |
 | Diperbaiki saat pengujian | Ketukan Bayar hilang saat keyboard ponsel terbuka; koneksi database putus dijawab 500 sehingga pengulangan bisa mencatat ganda; index urutan yang tidak pernah dipakai PostgreSQL; pustaka Android belum selaras 16 KB; tombol status 32 px di ponsel |
-| Belum diuji | Ponsel fisik, printer struk dan pemindai barcode sungguhan, CI di GitHub (branch belum di-push), dan installer dari toolchain MSVC. Komputer pengembangan tidak punya Visual Studio Build Tools, jadi `.exe` dibangun dengan toolchain GNU |
+| Belum diuji | Ponsel fisik, printer struk, dan pemindai barcode sungguhan. Komputer pengembangan tidak punya Visual Studio Build Tools, jadi `.exe` di sana dibangun dengan toolchain GNU. Installer dari toolchain MSVC diuji di CI (Phase 10) |
 
 Laporan gerbang mutu antarmuka: [UI-QUALITY-GATE.md](UI-QUALITY-GATE.md).
 
@@ -278,4 +278,6 @@ Tidak ada deployment ke server publik. Staging dipasang di Ubuntu 24.04 pada kom
 | Beban di 1 CPU dan 2 GB | 0 permintaan gagal dengan 30 pengguna. Rinciannya di [OPERATIONS.md](OPERATIONS.md) bagian 2 ¹ |
 | Gladi UAT | Bagian 1 sampai 6 di [UAT-CHECKLIST.md](UAT-CHECKLIST.md) dijalankan persis seperti tertulis, kecuali 6.4 dan 6.5 yang butuh Google Drive dan private key pemilik ¹ |
 | Diperbaiki saat pengujian | Setelah obat terakhir diserahkan di desktop, layar kasir berpindah sendiri ke resep pasien lain. Sekarang tetap di pasien itu dan menyatakan resepnya selesai, dijaga tes di `pharmacy.spec`. Contoh stok menipis ditambahkan ke data staging |
+| CI di GitHub | Enam job lulus; isi dan hasilnya di [ACCEPTANCE.md](ACCEPTANCE.md) bagian 3. Tiga di antaranya ditambahkan setelah branch di-push: image server beserta uji restore, installer Windows, dan APK Android |
+| Diperbaiki dari CI | Semuanya di tes dan alur kerja, bukan di aplikasi. Pembersihan database tes bisa memutus koneksi yang belum tertutup. Spec Windows dan Android berakhir sebelum WebView-nya tertutup. WebView2 mengabaikan variabel `WEBVIEW2_*` saat dijalankan sebagai administrator. Emulator di runner baru menyala setelah letak AVD ditentukan dan partisi datanya dikecilkan |
 | Belum | VPS, domain, dan sertifikat asli; Google Drive asli; ponsel, printer, dan pemindai fisik; tanda tangan UAT. Daftar lengkap dan risikonya di [ACCEPTANCE.md](ACCEPTANCE.md) |
