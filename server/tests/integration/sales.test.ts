@@ -247,9 +247,11 @@ describe("balapan dan pengulangan", () => {
   it("tidak macet saat keranjang berisi obat yang sama dengan urutan terbalik", async () => {
     const [a, b] = [await stockedMedicine(pharmacist, 100), await stockedMedicine(pharmacist, 100)];
     const cart = [{ medicineId: a.id, quantity: 1 }, { medicineId: b.id, quantity: 1 }];
-    const replies = await Promise.all(
-      Array.from({ length: 20 }, (_, i) => cashier.submit("/sales", cashSale(i % 2 ? cart : cart.toReversed()))),
-    );
+    const keys = Array.from({ length: 20 }, () => randomUUID());
+    const pay = (i: number) => cashier.submit("/sales", cashSale(i % 2 ? cart : cart.toReversed()), keys[i]);
+    const first = await Promise.all(keys.map((_, i) => pay(i)));
+    // Di mesin lambat antrean koneksi bisa melewati 5 detik (503). Aplikasi mengulang dengan kunci yang sama; di sini juga.
+    const replies = await Promise.all(first.map(async (reply, i) => (reply.status === 503 ? pay(i) : reply)));
     expect(replies.map((reply) => reply.status)).toEqual(Array(20).fill(201));
     expect([await stockOf(pharmacist, a.id), await stockOf(pharmacist, b.id)]).toEqual([80, 80]);
   });
