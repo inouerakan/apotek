@@ -253,21 +253,30 @@ export const test = base.extend({
       const context = await browser.newContext(options);
       const page = await context.newPage();
       const problems = [];
+      const failures = [];
       page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+      // Console hanya menyebut status; permintaan dan jawabannya dicatat supaya penyebabnya terbaca.
+      page.on("response", async (response) => {
+        if (response.status() < 400) return;
+        const answer = `${response.request().method()} ${response.url()} ${response.status()}`;
+        failures.push(answer);
+        const at = failures.length - 1;
+        failures[at] += ` ${await response.text().catch(() => "")}`;
+      });
       page.on("console", (message) => {
         const isNetwork = /Failed to (load resource|fetch dynamically imported module)/.test(message.text());
         if (message.type() === "error" && !isExpected(message.text()) && !(breaksNetwork && isNetwork)) problems.push(message.text());
       });
-      opened.push({ context, problems });
+      opened.push({ context, problems, failures });
       if (username) {
         await signIn(page, username);
         await expect(visible(page.getByRole("navigation"))).toBeVisible();
       }
       return page;
     });
-    for (const { context, problems } of opened) {
+    for (const { context, problems, failures } of opened) {
       await context.close();
-      expect(problems).toEqual([]);
+      expect(problems, failures.join("\n")).toEqual([]);
     }
   },
 
