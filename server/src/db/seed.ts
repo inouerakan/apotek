@@ -39,7 +39,7 @@ interface MedicineSeed {
   /** Stok awal; 0 berarti belum pernah dibeli. */
   stock: number;
   /** Hari sampai kedaluwarsa, dihitung dari hari ini. */
-  expiry: number | null;
+  expiry: number;
   /** Bungkus yang bisa dibeli: [satuan, isi]. */
   pack?: [string, number];
 }
@@ -66,14 +66,14 @@ const MEDICINES: MedicineSeed[] = [
   { name: "Obat Batuk Hitam", form: "Sirup 100 mL", unit: "Btl", category: "Saluran napas", cost: 9000, markup: 30, minStock: 10, stock: 24, expiry: -3 },
   { name: "Vitamin C", strength: "500 mg", form: "Tablet", unit: "Tab", category: "Vitamin", cost: 500, markup: 80, minStock: 60, stock: 900, expiry: 340 },
   { name: "Vitamin B Kompleks", form: "Tablet", unit: "Tab", category: "Vitamin", cost: 200, markup: 100, minStock: 60, stock: 1000, expiry: 520 },
-  { name: "Salep Hidrokortison", strength: "2,5%", form: "Krim 5 g", unit: "Tube", category: "Kulit", cost: 6500, markup: 40, minStock: 20, stock: 25, expiry: null },
-  { name: "Povidone Iodine", strength: "10%", form: "Larutan 30 mL", unit: "Btl", category: "Kulit", cost: 5500, markup: 45, minStock: 8, stock: 0, expiry: null },
+  { name: "Salep Hidrokortison", strength: "2,5%", form: "Krim 5 g", unit: "Tube", category: "Kulit", cost: 6500, markup: 40, minStock: 20, stock: 25, expiry: 640 },
+  { name: "Povidone Iodine", strength: "10%", form: "Larutan 30 mL", unit: "Btl", category: "Kulit", cost: 5500, markup: 45, minStock: 8, stock: 0, expiry: 600 },
   { name: "Kasa Steril", form: "16 x 16 cm", unit: "Box", category: "Alat kesehatan", cost: 8500, markup: 40, minStock: 6, stock: 30, expiry: 900 },
 ];
 
 /**
- * Obat fiktif untuk mencoba keempat jenis surat pesanan. Obat bernama sungguhan di atas sengaja dibiarkan belum
- * bergolongan: menetapkannya tugas apoteker, bukan tebakan dari nama.
+ * Obat fiktif untuk mencoba keempat jenis surat pesanan. Golongan wajib diisi, jadi obat bernama sungguhan di atas
+ * memakai REGULAR sebagai nilai contoh saja. Untuk obat apotek, golongan ditetapkan apoteker.
  */
 const ORDER_SAMPLES = { REGULAR: "Reguler", PSYCHOTROPIC: "Psikotropika", OOT: "OOT", PRECURSOR: "Prekursor" } as const;
 
@@ -211,6 +211,7 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
         sku: `OBT-${String(index + 1).padStart(4, "0")}`,
         barcode: `899000000${String(index + 1).padStart(4, "0")}`,
         minStock: medicine.minStock,
+        purchaseOrderType: "REGULAR",
       });
       if (medicine.pack) await setPack(id, medicine.pack);
       await call(pharmacist, "PATCH", `/medicines/${id}/pricing`, {
@@ -221,7 +222,7 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
       catalog.push({ ...medicine, id });
     }
     // Satu obat sengaja belum berharga supaya peringatannya bisa dicoba.
-    await call(pharmacist, "POST", "/medicines", { name: "Masker Medis", dosageForm: "3 lapis", baseUnitId: units.get("Pcs") });
+    await call(pharmacist, "POST", "/medicines", { name: "Masker Medis", dosageForm: "3 lapis", baseUnitId: units.get("Pcs"), purchaseOrderType: "REGULAR" });
     for (const [purchaseOrderType, name] of Object.entries(ORDER_SAMPLES)) {
       for (const strength of ["10 mg", "25 mg"]) {
         const { id } = await call(pharmacist, "POST", "/medicines", {
@@ -244,20 +245,41 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
       suppliers.push((await call(pharmacist, "POST", "/suppliers", { name, phone: "0800-0000-0100", address })).id);
     }
     const stocked = catalog.filter((medicine) => medicine.stock > 0);
-    const invoiceLine = (medicine: MedicineSeed & { id: string }, qty: number, suffix: string) => ({
-      medicineId: medicine.id,
-      quantity: qty,
-      unitCost: medicine.cost,
-      batchNo: `${medicine.name.slice(0, 3).toUpperCase()}${suffix}`,
-      expiryDate: medicine.expiry === null ? null : addDays(today, medicine.expiry),
-    });
+    /** Faktur selalu berasal dari satu surat pesanan yang sudah dipesan. */
+    const invoiceFor = async (supplierId: string, lines: { medicine: (typeof catalog)[number]; quantity: number; expiry: number }[], suffix: string) => {
+      const draft = await call<Row & { version: number }>(pharmacist, "POST", "/purchase-orders", {
+        source: "DIGITAL",
+        orderType: "REGULAR",
+        supplierId,
+        orderDate: toWibDate(clock),
+        items: lines.map(({ medicine, quantity }) => ({ medicineId: medicine.id, quantity })),
+      });
+      const order = await call<{ items: { id: string; medicine_id: string }[] }>(pharmacist, "POST", `/purchase-orders/${draft.id}/order`, {
+        expectedVersion: draft.version,
+      });
+      const ordered = new Map(order.items.map((item) => [item.medicine_id, item.id]));
+      return {
+        supplierId,
+        purchaseDate: toWibDate(clock),
+        items: lines.map(({ medicine, quantity, expiry }) => ({
+          medicineId: medicine.id,
+          quantity,
+          unitCost: medicine.cost,
+          batchNo: `${medicine.name.slice(0, 3).toUpperCase()}${suffix}`,
+          expiryDate: addDays(today, expiry),
+          purchaseOrderItemId: ordered.get(medicine.id),
+        })),
+      };
+    };
     for (let part = 0; part < 3; part += 1) {
       const lines = stocked.filter((_, index) => index % 3 === part);
       const draft = await call(pharmacist, "POST", "/purchase-invoices", {
-        supplierId: suppliers[part % suppliers.length],
+        ...(await invoiceFor(
+          suppliers[part % suppliers.length]!,
+          lines.map((medicine) => ({ medicine, quantity: medicine.stock, expiry: medicine.expiry })),
+          "-A1",
+        )),
         supplierInvoiceNo: `FKT-UJI-00${part + 1}`,
-        purchaseDate: toWibDate(clock),
-        items: lines.map((medicine) => invoiceLine(medicine, medicine.stock, "-A1")),
       });
       await call(pharmacist, "POST", `/purchase-invoices/${draft.id}/post`);
     }
@@ -277,7 +299,7 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
     }
 
     // Kegiatan harian ----------------------------------------------------------------------------------------------
-    const sellable = stocked.filter((medicine) => (medicine.expiry ?? 1) > 0);
+    const sellable = stocked.filter((medicine) => medicine.expiry > 0);
     const roundUp = (amount: number) => Math.ceil(amount / 5_000) * 5_000;
     const pay = (total: number) => {
       const method = pick(["CASH", "CASH", "CASH", "QRIS", "DEBIT", "TRANSFER"] as const);
@@ -381,11 +403,13 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
 
     setTime(-1, 14);
     await call(pharmacist, "POST", "/purchase-invoices", {
-      supplierId: suppliers[0],
+      ...(await invoiceFor(
+        suppliers[0]!,
+        stocked.slice(0, 4).map((medicine) => ({ medicine, quantity: 200, expiry: 800 })),
+        "-B2",
+      )),
       supplierInvoiceNo: "FKT-UJI-004",
-      purchaseDate: addDays(today, -1),
       notes: "Menunggu pemeriksaan barang.",
-      items: stocked.slice(0, 4).map((medicine) => invoiceLine({ ...medicine, expiry: 800 }, 200, "-B2")),
     });
     return { calls, accounts: ACCOUNTS };
   } finally {
