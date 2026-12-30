@@ -14,6 +14,8 @@ jobs:
     outputs:
       api: ${{ steps.periksa.outputs.api }}
       versi: ${{ steps.periksa.outputs.versi }}
+      # Nama berkas dan image: 1.0.0-rc.1, 1.0.0-rc.2, 1.0.0. Dua kandidat tidak pernah saling menimpa di server.
+      rilis: ${{ steps.periksa.outputs.rilis }}
     steps:
       - uses: actions/checkout@v5
       - id: periksa
@@ -31,14 +33,14 @@ jobs:
               case $API in https://*/api/v1) ;; *) echo "::error::Isi variable RELEASE_API_URL, misalnya https://apotek.contoh.com/api/v1."; exit 1 ;; esac ;;
             *) echo "::error::Tag $GITHUB_REF_NAME tidak cocok dengan versi $versi."; exit 1 ;;
           esac
-          { echo "api=$API"; echo "versi=$versi"; } >> "$GITHUB_OUTPUT"
+          { echo "api=$API"; echo "versi=$versi"; echo "rilis=${GITHUB_REF_NAME#v}"; } >> "$GITHUB_OUTPUT"
 
   server:
     needs: syarat
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      VERSI: ${{ needs.syarat.outputs.versi }}
+      RILIS: ${{ needs.syarat.outputs.rilis }}
       VITE_API_BASE_URL: ${{ needs.syarat.outputs.api }}
     steps:
       - uses: actions/checkout@v5
@@ -48,12 +50,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: docker build --platform linux/amd64 --label org.opencontainers.image.revision=$GITHUB_SHA -t "apotek-api:$VERSI" server
+      - run: docker build --platform linux/amd64 --label org.opencontainers.image.revision=$GITHUB_SHA -t "apotek-api:$RILIS" server
       - name: Satukan image, web, dan skrip pemasangan
         run: |
-          docker save "apotek-api:$VERSI" | gzip > apotek-api.tar.gz
+          docker save "apotek-api:$RILIS" | gzip > apotek-api.tar.gz
           mkdir hasil
-          tar -czf "hasil/mandala-medika-server-$VERSI.tar.gz" apotek-api.tar.gz deploy dist
+          tar -czf "hasil/mandala-medika-server-$RILIS.tar.gz" apotek-api.tar.gz deploy dist
       - uses: actions/upload-artifact@v6
         with:
           name: bagian-server
@@ -66,6 +68,7 @@ jobs:
     timeout-minutes: 45
     env:
       VERSI: ${{ needs.syarat.outputs.versi }}
+      RILIS: ${{ needs.syarat.outputs.rilis }}
       VITE_API_BASE_URL: ${{ needs.syarat.outputs.api }}
     steps:
       - uses: actions/checkout@v5
@@ -78,7 +81,7 @@ jobs:
       - name: Pasang, periksa identitasnya, dan pastikan aplikasinya terbuka
         run: |
           New-Item -ItemType Directory hasil | Out-Null
-          $installer = Copy-Item (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) "hasil/mandala-medika-$env:VERSI-setup.exe" -PassThru
+          $installer = Copy-Item (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) "hasil/mandala-medika-$env:RILIS-setup.exe" -PassThru
           Start-Process $installer.FullName -ArgumentList '/S' -Wait
           $exe = Get-Item "$env:LOCALAPPDATA/Mandala Medika/apotek.exe"
           if ($exe.VersionInfo.ProductVersion -ne $env:VERSI) { throw "Versi aplikasi $($exe.VersionInfo.ProductVersion), seharusnya $env:VERSI." }
@@ -100,6 +103,7 @@ jobs:
     timeout-minutes: 45
     env:
       VERSI: ${{ needs.syarat.outputs.versi }}
+      RILIS: ${{ needs.syarat.outputs.rilis }}
       VITE_API_BASE_URL: ${{ needs.syarat.outputs.api }}
     steps:
       - uses: actions/checkout@v5
@@ -131,7 +135,7 @@ jobs:
         env:
           SERTIFIKAT: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
-          mkdir hasil && apk="hasil/mandala-medika-$VERSI.apk"
+          mkdir hasil && apk="hasil/mandala-medika-$RILIS.apk"
           mv src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
           alat=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$alat/apksigner" verify --print-certs "$apk" | tee tanda-tangan.txt
@@ -150,7 +154,7 @@ jobs:
       # Varian rilis tidak bisa dikendalikan Playwright, jadi layarnya dibaca lewat aksesibilitas Android.
       - name: Pasang dan pastikan layar masuknya tampil
         run: |
-          "$ADB" install "hasil/mandala-medika-$VERSI.apk"
+          "$ADB" install "hasil/mandala-medika-$RILIS.apk"
           "$ADB" shell am start -W -n com.rakkun.apotek/.MainActivity
           for i in $(seq 20); do
             "$ADB" shell uiautomator dump /sdcard/layar.xml > /dev/null 2>&1 || true
