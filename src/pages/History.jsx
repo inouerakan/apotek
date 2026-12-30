@@ -1,581 +1,289 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import {
-  CheckCircle2,
-  ChevronDown,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Pill,
-  ReceiptText,
-  RotateCcw,
-  X,
-} from "lucide-react";
-import {
-  Button,
-  Card,
-  DatePickerField,
-  KpiBadge,
-  Modal,
-  Popover,
-  SearchInput,
-  SegmentedControl,
-} from "../components/ui";
-import { HistoryResponsiveList } from "../components/dispensing/HistoryResponsiveList";
-import { DispensingPreviewModal } from "../components/dispensing/DispensingPreviewModal";
-import { VoidTransactionModal } from "../components/dispensing/VoidTransactionModal";
-import { getDispensingLogs } from "../services";
-import {
-  exportCsv,
-  exportExcel,
-  formatTimestampWIB,
-  getWibTodayISO,
-} from "../utils/platform";
-import { TACTILE_SPRING } from "../utils/motion";
+import React, { useCallback, useState } from "react";
+import { ReceiptText } from "lucide-react";
+import { DataList, EmptyState, PageHeader, PeriodFilter, Toolbar, periodOf } from "../components/common";
+import { ExportButton } from "../components/reports/ExportButton";
+import { SaleRecordDialog, recordOfEvent, recordOfSale } from "../components/sales/SaleRecordDialog";
+import { Button, SearchInput, SegmentedControl, SelectInput, TransactionStatusBadge } from "../components/ui";
+import { useCan, useDebounced, useQuery } from "../hooks/useApp";
+import { listDispensingEvents, listSales } from "../services";
+import { usePageExport } from "../services/exportBus";
+import { formatTimestampWIB } from "../utils/dates";
+import { cn, formatNumber, formatQty, formatRupiah } from "../utils/format";
+import { PAYMENT_METHODS, SALE_TYPES } from "../utils/labels";
+import { navigate } from "../utils/router";
 
-const STATUS_OPTIONS = [
-  { value: "ALL", label: "Semua" },
-  { value: "COMPLETED", label: "Valid" },
-  { value: "VOIDED", label: "Void" },
+const TABS = [
+  { value: "transaksi", label: "Transaksi", permission: "sales.read" },
+  { value: "penyerahan", label: "Penyerahan resep", permission: "dispensing.read" },
 ];
 
-const HISTORY_EXCEL_COLUMNS = [
-  { header: "Tanggal & Jam (WIB)", width: 24, type: "string" },
-  { header: "No. Resep", width: 16, type: "string" },
-  { header: "Nama Pasien", width: 22, type: "string" },
-  { header: "Identitas Pembeda", width: 20, type: "string" },
-  { header: "Nama Obat", width: 24, type: "string" },
-  { header: "Qty Diambil", width: 14, type: "number" },
-  { header: "Satuan", width: 10, type: "string" },
-  { header: "Sisa Setelah Ambil", width: 19, type: "number" },
-  { header: "Petugas", width: 16, type: "string" },
-  { header: "Status (Valid/Void)", width: 19, type: "string" },
-  { header: "Alasan Void", width: 28, type: "string", maxWidth: 48 },
-];
-
-function flattenLogsForExcel(logs = []) {
-  const rows = [];
-  for (const log of logs) {
-    const items = log.items && log.items.length > 0 ? log.items : [null];
-    const timestamp = formatTimestampWIB(log.dispensed_at);
-    const statusLabel = log.status === "VOIDED" ? "Void" : "Valid";
-
-    for (const item of items) {
-      rows.push([
-        timestamp,
-        log.prescription_no || "-",
-        log.patient_name || "-",
-        log.patient_identifier || "-",
-        item ? item.medicine_name : "-",
-        item ? Number(item.qty_taken) || 0 : 0,
-        item ? item.unit || "-" : "-",
-        item ? Number(item.remaining_after) || 0 : 0,
-        log.operator_name || "-",
-        statusLabel,
-        log.void_reason || "",
-      ]);
-    }
-  }
-  return rows;
+/** #/histori/transaksi dan #/histori/penyerahan */
+export function History({ params }) {
+  const allow = useCan();
+  const tabs = TABS.filter((tab) => allow(tab.permission));
+  const active = tabs.find((tab) => tab.value === params[0]) ?? tabs[0];
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Histori" />
+      {tabs.length > 1 && (
+        <SegmentedControl
+          label="Jenis histori"
+          value={active.value}
+          onChange={(value) => navigate(`histori/${value}`)}
+          options={tabs}
+          onCanvas
+        />
+      )}
+      {active.value === "transaksi" ? <SaleList /> : <DispensingList />}
+    </div>
+  );
 }
 
-export function History({
-  operatorName = "Apt. Rina",
-  refreshSignal = 0,
-  onOpenPrescription,
-  onDataChange,
-  onNotify,
-}) {
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [previewTarget, setPreviewTarget] = useState(null);
-  const [voidTarget, setVoidTarget] = useState(null);
-  const [exporting, setExporting] = useState(false);
-
-  // Export menu state (Popover on Desktop md:+, Bottom Sheet on Mobile < md)
-  const prefersReduced = useReducedMotion();
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [exportSheetOpen, setExportSheetOpen] = useState(false);
-
-  const fetchLogs = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!silent) setLoading(true);
-      const res = await getDispensingLogs({
-        search,
-        dateFrom,
-        dateTo,
-        status: statusFilter,
-      });
-      if (res.ok) setLogs(res.data);
-      else onNotify?.(res.error || "Gagal memuat histori pengambilan.", "error");
-      setLoading(false);
-    },
-    [search, dateFrom, dateTo, statusFilter, onNotify]
+/** Dua nama pertama cukup untuk mengenali transaksi; sisanya terlihat di dokumennya. */
+function MedicineNames({ items }) {
+  const rest = items.length - 2;
+  return (
+    <>
+      {items
+        .slice(0, 2)
+        .map((item) => item.medicine_name)
+        .join(", ")}
+      {rest > 0 && <span className="text-[#5C5C60]"> dan {formatNumber(rest)} lainnya</span>}
+    </>
   );
+}
 
-  useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs, refreshSignal]);
+const Total = ({ row }) => (
+  <span className={cn("font-mono text-[13px] font-medium tabular-nums", row.status === "VOIDED" && "line-through text-[#5C5C60]")}>
+    {formatRupiah(row.grand_total)}
+  </span>
+);
 
-  const stats = useMemo(() => {
-    let validCount = 0;
-    let voidCount = 0;
-    let totalUnitsValid = 0;
+const Time = ({ at }) => <span className="font-mono text-[12.5px] tabular-nums">{formatTimestampWIB(at)}</span>;
 
-    for (const log of logs) {
-      if (log.status === "VOIDED") {
-        voidCount += 1;
-      } else {
-        validCount += 1;
-        totalUnitsValid += (log.items || []).reduce(
-          (sum, it) => sum + (Number(it.qty_taken) || 0),
-          0
-        );
+function RecordDialog({ record, onClose, onVoided }) {
+  const allow = useCan();
+  return (
+    <SaleRecordDialog
+      {...record}
+      onClose={onClose}
+      onVoided={onVoided}
+      extraAction={
+        record.prescriptionId &&
+        allow(["prescriptions.read.all", "prescriptions.read.own"]) && (
+          <Button variant="soft" onClick={() => navigate(`resep/${record.prescriptionId}`)}>
+            Buka resep
+          </Button>
+        )
       }
-    }
-
-    return {
-      total: logs.length,
-      validCount,
-      voidCount,
-      totalUnitsValid,
-    };
-  }, [logs]);
-
-  const hasActiveFilter = Boolean(
-    search.trim() || dateFrom || dateTo || statusFilter !== "ALL"
+    />
   );
+}
 
-  function resetFilters() {
-    setSearch("");
-    setDateFrom("");
-    setDateTo("");
-    setStatusFilter("ALL");
-  }
+function SaleList() {
+  const [search, setSearch] = useState("");
+  const [period, setPeriod] = useState(() => periodOf("all"));
+  const [saleType, setSaleType] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [record, setRecord] = useState(null);
+  const term = useDebounced(search.trim());
+  const { dateFrom, dateTo } = period;
+  const load = useCallback(
+    () => listSales({ search: term, dateFrom, dateTo, saleType, paymentMethod, status, page }),
+    [term, dateFrom, dateTo, saleType, paymentMethod, status, page]
+  );
+  const sales = useQuery(load);
+  const saleExportChoices = ["SALES", "SALE_ITEMS"].map((type) => ({ type, filters: { search: term, saleType, paymentMethod, status } }));
+  usePageExport({ period, choices: saleExportChoices });
+  const filter = (setter) => (value) => {
+    setter(value);
+    setPage(1);
+  };
 
-  function handleOpenExport() {
-    if (logs.length === 0) {
-      onNotify?.("Tidak ada data histori untuk diekspor.", "error");
-      return;
-    }
-    const isMobile =
-      typeof window !== "undefined" ? window.innerWidth < 768 : false;
-    if (isMobile) {
-      setExportSheetOpen(true);
-    } else {
-      setExportMenuOpen((v) => !v);
-    }
-  }
-
-  async function handleExportExcel() {
-    setExportMenuOpen(false);
-    setExportSheetOpen(false);
-
-    if (logs.length === 0) {
-      onNotify?.("Tidak ada data histori untuk diekspor.", "error");
-      return;
-    }
-
-    const rows = flattenLogsForExcel(logs);
-    setExporting(true);
-    const filename = `histori-pengambilan-${getWibTodayISO()}.xlsx`;
-
-    const res = await exportExcel({
-      filename,
-      sheetName: "Histori Pengambilan",
-      columns: HISTORY_EXCEL_COLUMNS,
-      rows,
-    });
-    setExporting(false);
-
-    if (!res.ok) {
-      onNotify?.(res.error || "Gagal mengekspor Excel (.xlsx).", "error");
-      return;
-    }
-    if (res.data?.cancelled) return;
-
-    onNotify?.(
-      `${res.data.rowCount} baris histori berhasil diekspor ke Excel (.xlsx).`,
-      "success"
-    );
-  }
-
-  async function handleExportCsv() {
-    setExportMenuOpen(false);
-    setExportSheetOpen(false);
-
-    if (logs.length === 0) {
-      onNotify?.("Tidak ada data histori untuk diekspor.", "error");
-      return;
-    }
-
-    setExporting(true);
-    const headers = [
-      "Tanggal & Jam (WIB)",
-      "No. Resep",
-      "Nama Pasien",
-      "Identitas Pembeda",
-      "Obat & Qty Diambil",
-      "Sisa Setelah Ambil",
-      "Petugas",
-      "Status",
-      "Catatan",
-      "Alasan Void",
-      "Di-void Oleh",
-      "Waktu Void (WIB)",
-    ];
-
-    const rows = logs.map((log) => {
-      const items = log.items || [];
-      const obatSummary = items
-        .map((it) => `${it.medicine_name} x${it.qty_taken} ${it.unit}`)
-        .join("; ");
-      const sisaSummary = items
-        .map((it) => `${it.medicine_name}: ${it.remaining_after} ${it.unit}`)
-        .join("; ");
-
-      return [
-        formatTimestampWIB(log.dispensed_at),
-        log.prescription_no || "-",
-        log.patient_name,
-        log.patient_identifier || "-",
-        obatSummary,
-        sisaSummary,
-        log.operator_name || "-",
-        log.status === "VOIDED" ? "VOID" : "Valid",
-        log.notes || "",
-        log.void_reason || "",
-        log.voided_by || "",
-        log.voided_at ? formatTimestampWIB(log.voided_at) : "",
-      ];
-    });
-
-    const filename = `histori-pengambilan-${getWibTodayISO()}.csv`;
-    const res = await exportCsv({ filename, headers, rows });
-    setExporting(false);
-
-    if (!res.ok) {
-      onNotify?.(res.error || "Gagal mengekspor CSV.", "error");
-      return;
-    }
-    if (res.data?.cancelled) return;
-
-    onNotify?.(
-      `${res.data.rowCount} baris histori berhasil diekspor ke CSV.`,
-      "success"
-    );
-  }
-
-  async function handleVoidSuccess() {
-    await fetchLogs({ silent: true });
-    onDataChange?.();
-    onNotify?.(
-      "Transaksi di-void & sisa limit obat telah dikembalikan ke resep.",
-      "info"
-    );
-  }
+  const columns = [
+    {
+      key: "receipt",
+      header: "Struk",
+      mobile: "title",
+      render: (row) => (
+        <span className="block">
+          <span className="block font-mono text-[13px] font-semibold tabular-nums">{row.receipt_no}</span>
+          <span className="block text-[12.5px] text-[#5C5C60]">
+            {row.patient_name ?? "Tanpa data pasien"}
+            {row.prescription_no && <span className="font-mono whitespace-nowrap"> · {row.prescription_no}</span>}
+          </span>
+        </span>
+      ),
+    },
+    { key: "time", header: "Waktu", className: "whitespace-nowrap", render: (row) => <Time at={row.sold_at} /> },
+    { key: "items", header: "Obat", render: (row) => <MedicineNames items={row.items} /> },
+    {
+      key: "payment",
+      header: "Pembayaran",
+      render: (row) => row.payments.map((payment) => PAYMENT_METHODS[payment.method]).join(", ") || "-",
+    },
+    { key: "cashier", header: "Kasir", render: (row) => row.cashier_name },
+    { key: "total", header: "Total", align: "right", render: (row) => <Total row={row} /> },
+    { key: "status", header: "Status", mobile: "side", render: (row) => <TransactionStatusBadge status={row.status} /> },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-[26px] md:text-[30px] font-medium tracking-[-0.025em] text-[#141416] leading-tight">
-            Histori Pengambilan
-          </h1>
-          <span className="text-[12.5px] font-mono text-[#8E8E93] tabular-nums">
-            {stats.total} log
+    <div className="space-y-4">
+      <Toolbar>
+        <SearchInput
+          data-page-search
+          aria-label="Cari transaksi"
+          value={search}
+          onChange={(event) => filter(setSearch)(event.target.value)}
+          placeholder="Cari struk, pasien, atau obat"
+          className="col-span-2 sm:w-full md:w-[300px]"
+          inputClassName="bg-white"
+        />
+        <PeriodFilter allowAll value={period} onChange={filter(setPeriod)} />
+        <SelectInput
+          aria-label="Jenis transaksi"
+          value={saleType}
+          onChange={(event) => filter(setSaleType)(event.target.value)}
+          options={[{ value: "", label: "Semua jenis" }, ...Object.entries(SALE_TYPES).map(([value, label]) => ({ value, label }))]}
+          className="sm:w-[150px]"
+          selectClassName="bg-white"
+        />
+        <SelectInput
+          aria-label="Cara bayar"
+          value={paymentMethod}
+          onChange={(event) => filter(setPaymentMethod)(event.target.value)}
+          options={[{ value: "", label: "Semua cara bayar" }, ...Object.entries(PAYMENT_METHODS).map(([value, label]) => ({ value, label }))]}
+          className="sm:w-[180px]"
+          selectClassName="bg-white"
+        />
+        <ExportButton
+          className="lg:hidden md:ml-auto"
+          period={period}
+          choices={saleExportChoices}
+        />
+      </Toolbar>
+      <SegmentedControl
+        label="Status transaksi"
+        value={status}
+        onChange={filter(setStatus)}
+        options={[
+          { value: "", label: "Semua" },
+          { value: "VOIDED", label: "Dibatalkan" },
+        ]}
+        onCanvas
+      />
+      <DataList
+        query={sales}
+        columns={columns}
+        onRowClick={(row) => setRecord(recordOfSale(row))}
+        onPage={setPage}
+        minWidth={920}
+        empty={
+          <EmptyState icon={ReceiptText} title="Tidak ada transaksi yang cocok">
+            Ubah pencarian, periode, atau saringannya.
+          </EmptyState>
+        }
+      />
+      {record && <RecordDialog record={record} onClose={() => setRecord(null)} onVoided={sales.reload} />}
+    </div>
+  );
+}
+
+function DispensingList() {
+  const [search, setSearch] = useState("");
+  const [period, setPeriod] = useState(() => periodOf("all"));
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [record, setRecord] = useState(null);
+  const term = useDebounced(search.trim());
+  const { dateFrom, dateTo } = period;
+  const load = useCallback(
+    () => listDispensingEvents({ search: term, dateFrom, dateTo, status, page }),
+    [term, dateFrom, dateTo, status, page]
+  );
+  const events = useQuery(load);
+  const filter = (setter) => (value) => {
+    setter(value);
+    setPage(1);
+  };
+
+  const columns = [
+    {
+      key: "patient",
+      header: "Pasien",
+      mobile: "title",
+      render: (row) => (
+        <span className="block">
+          <span className="block font-semibold">{row.patient_name}</span>
+          <span className="block font-mono text-[12px] text-[#5C5C60]">
+            {row.medical_record_no} · <span className="whitespace-nowrap">{row.prescription_no}</span>, <span className="whitespace-nowrap">ke-{row.event_no}</span>
           </span>
-        </div>
+        </span>
+      ),
+    },
+    { key: "time", header: "Waktu", className: "whitespace-nowrap", render: (row) => <Time at={row.dispensed_at} /> },
+    {
+      key: "items",
+      header: "Obat diserahkan",
+      render: (row) => (
+        <ul className="space-y-0.5">
+          {row.items.map((item) => (
+            <li key={item.prescription_item_id}>
+              {item.medicine_name}{" "}
+              <span className="font-mono text-[12px] text-[#5C5C60] tabular-nums whitespace-nowrap">
+                {formatQty(item.qty_dispensed, item.unit)}, sisa {formatNumber(item.remaining_after)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    { key: "by", header: "Petugas", render: (row) => row.dispensed_by_name },
+    { key: "total", header: "Total", align: "right", render: (row) => <Total row={row} /> },
+    { key: "status", header: "Status", mobile: "side", render: (row) => <TransactionStatusBadge status={row.status} /> },
+  ];
 
-        {/* Export: Lightweight Popover (Desktop md:+) / Bottom Sheet Trigger (Mobile < md) */}
-        <div className="md:hidden">
-          <Button
-            variant="primary"
-            loading={exporting}
-            disabled={logs.length === 0}
-            aria-haspopup="dialog"
-            aria-expanded={exportSheetOpen}
-            onClick={handleOpenExport}
-          >
-            <Download className="w-4 h-4" strokeWidth={1.85} />
-            Export
-            <ChevronDown className="w-4 h-4 opacity-80" strokeWidth={2} />
-          </Button>
-        </div>
-
-        <div className="hidden md:block">
-          <Popover
-            open={exportMenuOpen}
-            onOpenChange={setExportMenuOpen}
-            surface="dark"
-            align="right"
-            panelWidth={268}
-            gap={10}
-            trigger={
-              <Button
-                variant="primary"
-                loading={exporting}
-                disabled={logs.length === 0}
-                aria-haspopup="menu"
-                aria-expanded={exportMenuOpen}
-                onClick={handleOpenExport}
-              >
-                <Download className="w-4 h-4" strokeWidth={1.85} />
-                Export
-                <motion.span
-                  animate={{ rotate: exportMenuOpen ? 180 : 0 }}
-                  transition={prefersReduced ? { duration: 0 } : TACTILE_SPRING}
-                  className="inline-flex"
-                >
-                  <ChevronDown className="w-4 h-4 opacity-80" strokeWidth={2} />
-                </motion.span>
-              </Button>
-            }
-          >
-            <div className="p-1 space-y-1 text-white">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleExportExcel}
-                className="tap-clean w-full rounded-[14px] px-3 py-2.5 text-left hover:bg-white/10 transition-colors flex items-start gap-3 cursor-pointer"
-              >
-                <div className="w-9 h-9 rounded-full bg-[#E07028]/25 text-[#F8A870] flex items-center justify-center shrink-0 mt-0.5">
-                  <FileSpreadsheet className="w-4 h-4" strokeWidth={1.85} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-semibold text-white leading-snug">
-                    Export Excel (.xlsx)
-                  </div>
-                  <div className="text-[11.5px] text-white/60 leading-snug mt-0.5">
-                    1 baris per obat · angka siap hitung
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleExportCsv}
-                className="tap-clean w-full rounded-[14px] px-3 py-2.5 text-left hover:bg-white/10 transition-colors flex items-start gap-3 cursor-pointer"
-              >
-                <div className="w-9 h-9 rounded-full bg-white/10 text-white/80 flex items-center justify-center shrink-0 mt-0.5">
-                  <FileText className="w-4 h-4" strokeWidth={1.85} />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-semibold text-white leading-snug">
-                    Export CSV (.csv)
-                  </div>
-                  <div className="text-[11.5px] text-white/60 leading-snug mt-0.5">
-                    Format teks universal (UTF-8)
-                  </div>
-                </div>
-              </button>
-            </div>
-          </Popover>
-        </div>
-      </div>
-
-      {/* KPI Strip directly on warm canvas */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 px-0.5">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] text-[#5C5C60]">Total Log (Filter)</span>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[24px] md:text-[28px] font-mono font-medium text-[#141416] tabular-nums leading-none">
-              {stats.total}
-            </span>
-            <KpiBadge icon={ReceiptText}>Entri</KpiBadge>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] text-[#5C5C60]">Transaksi Valid</span>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[24px] md:text-[28px] font-mono font-medium text-[#141416] tabular-nums leading-none">
-              {stats.validCount}
-            </span>
-            <KpiBadge icon={CheckCircle2} tone="success">
-              Selesai
-            </KpiBadge>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] text-[#5C5C60]">Unit Diambil (Valid)</span>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[24px] md:text-[28px] font-mono font-medium text-[#141416] tabular-nums leading-none">
-              {stats.totalUnitsValid}
-            </span>
-            <KpiBadge icon={Pill}>Unit</KpiBadge>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] text-[#5C5C60]">Koreksi (Void)</span>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[24px] md:text-[28px] font-mono font-medium text-[#141416] tabular-nums leading-none">
-              {stats.voidCount}
-            </span>
-            <KpiBadge
-              icon={stats.voidCount > 0 ? RotateCcw : undefined}
-              tone={stats.voidCount > 0 ? "danger" : "white"}
-            >
-              {stats.voidCount > 0 ? "Dibatalkan" : "Bersih"}
-            </KpiBadge>
-          </div>
-        </div>
-      </section>
-
-      {/* Filters Card */}
-      <Card className="p-4 md:p-5 space-y-4">
-        <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 flex-1">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium text-[#141416] px-0.5 leading-tight">
-                Cari Pasien / Obat
-              </label>
-              <SearchInput
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Nama, identitas, no. resep, obat..."
-                shortcutHint=""
-              />
-            </div>
-
-            <div className="relative">
-              <DatePickerField
-                label="Dari Tanggal"
-                value={dateFrom}
-                onChange={setDateFrom}
-              />
-              {dateFrom && (
-                <button
-                  type="button"
-                  onClick={() => setDateFrom("")}
-                  aria-label="Hapus filter dari tanggal"
-                  className="tap-clean absolute -top-1 right-0 min-h-[32px] px-2 text-[11.5px] text-[#8E8E93] hover:text-[#B91C1C] inline-flex items-center gap-0.5 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                  Hapus
-                </button>
-              )}
-            </div>
-
-            <div className="relative sm:col-span-2 lg:col-span-1">
-              <DatePickerField
-                label="Sampai Tanggal"
-                value={dateTo}
-                onChange={setDateTo}
-                align="right"
-              />
-              {dateTo && (
-                <button
-                  type="button"
-                  onClick={() => setDateTo("")}
-                  aria-label="Hapus filter sampai tanggal"
-                  className="tap-clean absolute -top-1 right-0 min-h-[32px] px-2 text-[11.5px] text-[#8E8E93] hover:text-[#B91C1C] inline-flex items-center gap-0.5 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                  Hapus
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <SegmentedControl
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={STATUS_OPTIONS}
-            />
-            {hasActiveFilter && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <X className="w-3.5 h-3.5" />
-                Reset
-              </Button>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      {/* Responsive Table (Desktop) ↔ Tactile Cards (Mobile) */}
-      <HistoryResponsiveList
-        logs={logs}
-        loading={loading}
-        hasActiveFilter={hasActiveFilter}
-        onResetFilter={resetFilters}
-        onPreview={(log) => setPreviewTarget(log)}
-        onOpenPrescription={onOpenPrescription}
+  return (
+    <div className="space-y-4">
+      <Toolbar>
+        <SearchInput
+          data-page-search
+          aria-label="Cari penyerahan resep"
+          value={search}
+          onChange={(event) => filter(setSearch)(event.target.value)}
+          placeholder="Cari pasien, resep, atau obat"
+          className="col-span-2 sm:w-full md:w-[300px]"
+          inputClassName="bg-white"
+        />
+        <PeriodFilter allowAll value={period} onChange={filter(setPeriod)} />
+        <SegmentedControl
+          label="Status penyerahan"
+          value={status}
+          onChange={filter(setStatus)}
+          options={[
+            { value: "", label: "Semua" },
+            { value: "COMPLETED", label: "Valid" },
+            { value: "VOIDED", label: "Dibatalkan" },
+          ]}
+          onCanvas
+          className="col-span-2 justify-self-start"
+        />
+      </Toolbar>
+      <DataList
+        query={events}
+        columns={columns}
+        onRowClick={(row) => setRecord(recordOfEvent(row))}
+        onPage={setPage}
+        minWidth={920}
+        empty={
+          <EmptyState icon={ReceiptText} title="Tidak ada penyerahan yang cocok">
+            Penyerahan tercatat di sini setelah obat resep diserahkan dan dibayar.
+          </EmptyState>
+        }
       />
-
-      {/* Mobile Export Bottom Sheet (< 768px) */}
-      <Modal
-        open={exportSheetOpen}
-        onClose={() => setExportSheetOpen(false)}
-        title="Export Histori Pengambilan"
-        subtitle={`${logs.length} log mengikuti filter aktif`}
-        maxWidth="max-w-sm"
-      >
-        <div className="space-y-2.5">
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="tap-clean w-full min-h-[64px] rounded-[20px] bg-[#F9F9F9] hover:bg-[#F1F1F1] active:scale-[0.99] border border-[#EFEFEF] px-4 py-3 text-left flex items-center gap-3.5 transition-all cursor-pointer"
-          >
-            <div className="w-11 h-11 rounded-full bg-[#FFF3EB] text-[#E07028] flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="w-5 h-5" strokeWidth={1.85} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[14.5px] font-semibold text-[#141416]">
-                Export Excel (.xlsx)
-              </div>
-              <div className="text-[12px] text-[#8E8E93]">
-                1 baris per obat · angka siap dihitung
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="tap-clean w-full min-h-[64px] rounded-[20px] bg-[#F9F9F9] hover:bg-[#F1F1F1] active:scale-[0.99] border border-[#EFEFEF] px-4 py-3 text-left flex items-center gap-3.5 transition-all cursor-pointer"
-          >
-            <div className="w-11 h-11 rounded-full bg-[#F1F1F1] text-[#5C5C60] flex items-center justify-center shrink-0">
-              <FileText className="w-5 h-5" strokeWidth={1.85} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[14.5px] font-semibold text-[#141416]">
-                Export CSV (.csv)
-              </div>
-              <div className="text-[12px] text-[#8E8E93]">
-                Format teks universal (UTF-8)
-              </div>
-            </div>
-          </button>
-        </div>
-      </Modal>
-
-      {/* Preview Copy Prescription (Apograph) Modal */}
-      <DispensingPreviewModal
-        open={Boolean(previewTarget)}
-        onClose={() => setPreviewTarget(null)}
-        log={previewTarget}
-        onRequestVoid={(log) => setVoidTarget(log)}
-        onNotify={onNotify}
-      />
-
-      {/* Global Void / Correction Modal */}
-      <VoidTransactionModal
-        open={Boolean(voidTarget)}
-        onClose={() => setVoidTarget(null)}
-        log={voidTarget}
-        operatorName={operatorName}
-        onSuccess={handleVoidSuccess}
-      />
+      {record && <RecordDialog record={record} onClose={() => setRecord(null)} onVoided={events.reload} />}
     </div>
   );
 }

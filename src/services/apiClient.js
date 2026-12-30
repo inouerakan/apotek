@@ -1,257 +1,130 @@
-import { APP_CONFIG, ERROR_CODES, ok, fail } from "./config";
+import { ERROR_CODES, IS_MOCK, fail } from "./config";
+import { connection } from "./connection";
+import { buildApiUrl, send } from "./http";
+import { refreshSession, session } from "./session";
 
 /**
- * Transport-agnostic API client (MOCK | HTTP | TAURI).
- * Komponen React dilarang memanggil fetch() atau invoke() langsung — seluruh
- * operasi data melewati service yang memakai adapter ini.
+ * Satu-satunya pintu ke data. Komponen memanggil service, service memanggil fungsi di sini.
+ *
+ * - 401: sesi ditukar sekali, lalu permintaan diulang.
+ * - Server mati: bacaan memakai data terakhir di memori, tulisan ditolak sebelum dikirim.
+ * - Transaksi memakai Idempotency-Key, sehingga aman dikirim ulang.
  */
+const CACHE_LIMIT = 200;
+const RETRY_DELAY_MS = 1_000;
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+/** Hanya di memori: data pasien tidak ditulis ke disk perangkat. */
+const cache = new Map();
+let cacheOwner = null;
 
-export function buildApiUrl(path, query = {}, baseUrl = APP_CONFIG.API_BASE_URL) {
-  const cleanBase = String(baseUrl || "").replace(/\/+$/, "");
-  const cleanPath = String(path || "").startsWith("/")
-    ? String(path)
-    : `/${String(path || "")}`;
+session.subscribe(() => {
+  const owner = session.get().user?.id ?? null;
+  if (owner !== cacheOwner) cache.clear();
+  cacheOwner = owner;
+});
 
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query || {})) {
-    if (value === undefined || value === null || value === "") continue;
-    params.append(key, String(value));
-  }
-
-  const qs = params.toString();
-  return qs ? `${cleanBase}${cleanPath}?${qs}` : `${cleanBase}${cleanPath}`;
+function remember(key, { data, meta }) {
+  cache.delete(key);
+  cache.set(key, { data, meta });
+  if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
 }
 
-function mapHttpStatusToError(status, serverMessage) {
-  if (status === 409) {
-    return {
-      code: ERROR_CODES.VERSION_CONFLICT,
-      error:
-        serverMessage ||
-        "Data resep baru saja diperbarui dari perangkat lain. Memuat ulang data terbaru...",
-    };
+/** Jawaban saat server tidak terjangkau. */
+function offlineAnswer(cacheKey) {
+  if (!cacheKey) return fail(ERROR_CODES.NETWORK_ERROR, "Server tidak terjangkau. Perubahan belum disimpan.");
+  const saved = cache.get(cacheKey);
+  return saved
+    ? { ok: true, ...saved, stale: true }
+    : fail(ERROR_CODES.NETWORK_ERROR, "Server tidak terjangkau dan data ini belum pernah dimuat.");
+}
+
+let profileCheckedAt = 0;
+
+/** Izin bisa berubah di tengah sesi; layar menyesuaikan diri tanpa harus masuk ulang. */
+async function reactToForbidden(result) {
+  if (result.code === "PASSWORD_CHANGE_REQUIRED") {
+    session.setUser({ ...session.get().user, must_change_password: true });
+  } else if (result.code === "FORBIDDEN" && Date.now() - profileCheckedAt > 10_000) {
+    profileCheckedAt = Date.now();
+    const profile = await sendAuthorized({ path: "/auth/me" });
+    if (profile.ok) session.setUser(profile.data);
   }
-  if (status === 404) {
-    return {
-      code: ERROR_CODES.NOT_FOUND,
-      error: serverMessage || "Data yang diminta tidak ditemukan.",
-    };
+}
+
+async function sendAuthorized(request) {
+  const attempt = () =>
+    send({ ...request, headers: { ...request.headers, Authorization: `Bearer ${session.token()}` } });
+
+  const used = session.token();
+  if (!used) return fail("UNAUTHENTICATED", "Silakan masuk.");
+  const result = await attempt();
+  if (result.status !== 401) return result;
+
+  if (session.token() === used) {
+    const renewed = await refreshSession();
+    if (!renewed.ok) return renewed.code === ERROR_CODES.NETWORK_ERROR ? renewed : result;
   }
-  if (status === 400 || status === 422) {
-    return {
-      code: ERROR_CODES.VALIDATION_ERROR,
-      error: serverMessage || "Input yang dikirim tidak valid.",
-    };
+  return session.token() ? attempt() : result;
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const lostConnection = (result) => result.code === ERROR_CODES.NETWORK_ERROR;
+/** Jawaban terpotong di tengah jalan: server mungkin sudah selesai memproses. */
+const isUnreadable = (result) => result.code === ERROR_CODES.UNKNOWN_ERROR;
+
+export async function apiRequest({ method = "GET", path, query, body, idempotencyKey, timeoutMs, signal, as = "json" }) {
+  if (import.meta.env.DEV && IS_MOCK) {
+    const { mockRequest } = await import("../mocks/server");
+    return mockRequest({ method, path, query, body });
   }
-  if (status >= 500) {
-    return {
-      code: ERROR_CODES.NETWORK_ERROR,
-      error: serverMessage || "Server backend sedang mengalami gangguan.",
-    };
-  }
-  return {
-    code: ERROR_CODES.UNKNOWN_ERROR,
-    error: serverMessage || `Permintaan gagal (HTTP ${status}).`,
+
+  const isRead = method === "GET";
+  const cacheKey = isRead && as === "json" ? buildApiUrl(path, query) : null;
+  if (!connection.get().online) return offlineAnswer(cacheKey);
+
+  const request = {
+    method,
+    path,
+    query,
+    body: isRead ? undefined : (body ?? {}),
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
+    timeoutMs,
+    signal,
+    as,
   };
-}
-
-function normalizeServerError(payload, status) {
-  const serverMessage =
-    typeof payload === "string"
-      ? payload
-      : payload?.error || payload?.message || "";
-  const mapped = mapHttpStatusToError(status, serverMessage);
-
-  return fail(payload?.code || mapped.code, mapped.error);
-}
-
-async function parseResponseBody(response) {
-  const text = await response.text();
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
-export async function httpRequest({
-  method = "GET",
-  path,
-  query,
-  body,
-  headers = {},
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-  fetchImpl,
-  baseUrl,
-}) {
-  const doFetch = fetchImpl || (typeof fetch === "function" ? fetch : null);
-  if (!doFetch) {
-    return fail(
-      ERROR_CODES.NETWORK_ERROR,
-      "Lingkungan ini tidak mendukung koneksi HTTP."
-    );
+  let result = await sendAuthorized(request);
+  if ((lostConnection(result) || isUnreadable(result)) && idempotencyKey) {
+    await wait(RETRY_DELAY_MS);
+    result = await sendAuthorized(request);
   }
 
-  const url = buildApiUrl(path, query, baseUrl);
-  const controller =
-    typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timeoutId = controller
-    ? setTimeout(() => controller.abort(), timeoutMs)
-    : null;
-
-  try {
-    const requestHeaders = {
-      Accept: "application/json",
-      ...headers,
+  if (result.code === ERROR_CODES.ABORTED) return result;
+  if (lostConnection(result) || (!isRead && isUnreadable(result))) {
+    if (lostConnection(result)) connection.reportFailure();
+    if (isRead) return offlineAnswer(cacheKey ?? path);
+    return {
+      ...result,
+      /** Permintaan mungkin sudah diproses; hanya jawabannya yang tidak sampai. */
+      uncertain: true,
+      error: idempotencyKey
+        ? "Jawaban server tidak diterima. Tekan “Coba lagi”; transaksi tidak akan tercatat dua kali."
+        : "Jawaban server tidak diterima. Periksa dulu apakah data sudah tersimpan sebelum mencoba lagi.",
     };
-    const init = {
-      method: method.toUpperCase(),
-      headers: requestHeaders,
-      signal: controller?.signal,
-    };
-
-    if (body !== undefined) {
-      requestHeaders["Content-Type"] = "application/json";
-      init.body = JSON.stringify(body);
-    }
-
-    const response = await doFetch(url, init);
-    const payload = await parseResponseBody(response);
-
-    if (!response.ok) {
-      return normalizeServerError(payload, response.status);
-    }
-
-    if (payload && typeof payload === "object" && typeof payload.ok === "boolean") {
-      return payload.ok
-        ? ok(payload.data)
-        : fail(payload.code || ERROR_CODES.UNKNOWN_ERROR, payload.error || "Permintaan gagal.");
-    }
-
-    return ok(payload);
-  } catch (err) {
-    if (err?.name === "AbortError") {
-      return fail(
-        ERROR_CODES.NETWORK_ERROR,
-        "Koneksi ke server backend kehabisan waktu. Silakan coba lagi."
-      );
-    }
-    return fail(
-      ERROR_CODES.NETWORK_ERROR,
-      "Tidak dapat terhubung ke server backend. Periksa koneksi jaringan lalu coba lagi."
-    );
-  } finally {
-    if (timeoutId !== null) clearTimeout(timeoutId);
   }
+
+  connection.reportSuccess();
+  if (result.ok && cacheKey) remember(cacheKey, result);
+  if (result.status === 403) await reactToForbidden(result);
+  return result;
 }
 
-function parseTauriError(err) {
-  if (err && typeof err === "object" && err.code && err.error) {
-    return fail(err.code, err.error);
-  }
+export const get = (path, query, options) => apiRequest({ path, query, ...options });
+export const post = (path, body, options) => apiRequest({ method: "POST", path, body, ...options });
+export const patch = (path, body, options) => apiRequest({ method: "PATCH", path, body, ...options });
+export const put = (path, body, options) => apiRequest({ method: "PUT", path, body, ...options });
+export const del = (path, options) => apiRequest({ method: "DELETE", path, ...options });
+export const download = (path) => apiRequest({ path, as: "blob", timeoutMs: 120_000 });
 
-  const raw = typeof err === "string" ? err : err?.message || "";
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && (parsed.code || parsed.error)) {
-      return fail(
-        parsed.code || ERROR_CODES.UNKNOWN_ERROR,
-        parsed.error || parsed.message || "Terjadi kesalahan pada backend Tauri."
-      );
-    }
-  } catch {
-    // Plain text error from Rust command
-  }
-
-  const upper = raw.toUpperCase();
-  if (upper.includes("VERSION_CONFLICT")) {
-    return fail(
-      ERROR_CODES.VERSION_CONFLICT,
-      "Data resep baru saja diperbarui dari perangkat lain. Memuat ulang data terbaru..."
-    );
-  }
-  if (upper.includes("LIMIT_EXCEEDED")) {
-    return fail(ERROR_CODES.LIMIT_EXCEEDED, raw || "Jumlah melebihi sisa limit obat.");
-  }
-  if (upper.includes("PRESCRIPTION_LOCKED")) {
-    return fail(ERROR_CODES.PRESCRIPTION_LOCKED, raw || "Resep sedang terkunci.");
-  }
-  if (upper.includes("ALREADY_VOIDED")) {
-    return fail(ERROR_CODES.ALREADY_VOIDED, raw || "Transaksi sudah pernah di-void.");
-  }
-  if (upper.includes("NOT_FOUND")) {
-    return fail(ERROR_CODES.NOT_FOUND, raw || "Data tidak ditemukan.");
-  }
-
-  return fail(
-    ERROR_CODES.UNKNOWN_ERROR,
-    raw || "Gagal menjalankan perintah backend Tauri."
-  );
-}
-
-export async function tauriRequest({ command, args = {} }) {
-  if (!command) {
-    return fail(ERROR_CODES.VALIDATION_ERROR, "Nama perintah Tauri tidak valid.");
-  }
-
-  try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    const result = await invoke(command, args);
-    if (result && typeof result === "object" && typeof result.ok === "boolean") {
-      return result.ok
-        ? ok(result.data)
-        : fail(result.code || ERROR_CODES.UNKNOWN_ERROR, result.error || "Perintah gagal.");
-    }
-    return ok(result);
-  } catch (err) {
-    return parseTauriError(err);
-  }
-}
-
-/**
- * Single entry point used by all v2 services.
- */
-export async function apiRequest({
-  driver,
-  method = "GET",
-  path,
-  query,
-  body,
-  headers,
-  timeoutMs,
-  tauriCommand,
-  tauriArgs,
-  mockHandler,
-}) {
-  const activeDriver = String(driver || APP_CONFIG.DATA_DRIVER || "MOCK").toUpperCase();
-
-  if (activeDriver === "MOCK") {
-    if (typeof mockHandler !== "function") {
-      return fail(ERROR_CODES.UNKNOWN_ERROR, "Handler mode MOCK belum tersedia.");
-    }
-    try {
-      return await mockHandler();
-    } catch (err) {
-      return fail(
-        ERROR_CODES.UNKNOWN_ERROR,
-        err?.message || "Terjadi kesalahan pada penyimpanan lokal."
-      );
-    }
-  }
-
-  if (activeDriver === "HTTP") {
-    return httpRequest({ method, path, query, body, headers, timeoutMs });
-  }
-
-  if (activeDriver === "TAURI") {
-    return tauriRequest({ command: tauriCommand, args: tauriArgs });
-  }
-
-  return fail(
-    ERROR_CODES.VALIDATION_ERROR,
-    `DATA_DRIVER '${activeDriver}' tidak dikenali. Gunakan MOCK, HTTP, atau TAURI.`
-  );
-}
+/** `randomUUID` hanya ada di konteks aman; ini juga berjalan saat dev lewat alamat LAN. */
+export const newIdempotencyKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");

@@ -1,293 +1,145 @@
-import React, {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { AppShell } from "./components/layout/AppShell";
-import { OperatorSettingsModal } from "./components/settings/OperatorSettingsModal";
+import { ConfirmDialog, EmptyState, PageErrorBoundary, Skeleton } from "./components/common";
+import { Card, Toast } from "./components/ui";
+import { hasUnsettledTransaction, useSession } from "./hooks/useApp";
+import { ForcedPasswordChange, Login, Unreachable } from "./pages/Login";
 import { Prescriptions } from "./pages/Prescriptions";
-import { Toast } from "./components/ui";
-import {
-  APP_CONFIG,
-  OPERATOR_STORAGE_KEY,
-  getDashboardSummary,
-  getMedicineTrend,
-  resetStore,
-} from "./services";
+import { homeFor, pagesFor } from "./routes";
+import { IS_MOCK, signOut } from "./services";
+import { refreshBus } from "./services/refreshBus";
+import { startSession } from "./services/session";
+import { dismissToast, notify, useToast } from "./utils/notify";
+import { navigate, useRoute } from "./utils/router";
 
-// Lazy-load secondary routes to keep initial memory & bundle size slim on Resep
-const Patients = lazy(() =>
-  import("./pages/Patients").then((m) => ({ default: m.Patients }))
-);
-const Medicines = lazy(() =>
-  import("./pages/Medicines").then((m) => ({ default: m.Medicines }))
-);
-const History = lazy(() =>
-  import("./pages/History").then((m) => ({ default: m.History }))
-);
-const Dashboard = lazy(() =>
-  import("./pages/Dashboard").then((m) => ({ default: m.Dashboard }))
-);
+const page = (load, name) => Object.assign(lazy(() => load().then((module) => ({ default: module[name] }))), { preload: load });
 
-function RouteLoadingFallback() {
-  return (
-    <div className="space-y-5 animate-pulse" aria-busy="true" aria-label="Memuat halaman">
-      <div className="h-9 w-48 rounded-full bg-white/75" />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-14 rounded-2xl bg-white/60" />
-        ))}
-      </div>
-      <div className="h-64 rounded-[24px] bg-white/75" />
-    </div>
-  );
-}
+/** Resep dimuat bersama aplikasi; halaman lain diunduh di belakang setelah masuk. */
+const VIEWS = {
+  resep: Prescriptions,
+  pasien: page(() => import("./pages/Patients"), "Patients"),
+  obat: page(() => import("./pages/Medicines"), "Medicines"),
+  pembelian: page(() => import("./pages/Purchases"), "Purchases"),
+  histori: page(() => import("./pages/History"), "History"),
+  ringkasan: page(() => import("./pages/Dashboard"), "Dashboard"),
+  laporan: page(() => import("./pages/Reports"), "Reports"),
+  pengaturan: page(() => import("./pages/Settings"), "Settings"),
+};
 
-function readInitialOperator() {
-  try {
-    const saved = window.localStorage.getItem(OPERATOR_STORAGE_KEY);
-    if (saved && saved.trim()) return saved.trim();
-  } catch {
-    // Ignore storage errors
-  }
-  return "Apt. Rina";
-}
-
-export function App() {
-  const [activeRoute, setActiveRoute] = useState("resep");
-  const [operatorName, setOperatorName] = useState(readInitialOperator);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [mobileHeader, setMobileHeader] = useState(null);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [refreshSignal, setRefreshSignal] = useState(0);
-  const [openCreateSignal, setOpenCreateSignal] = useState(0);
-  const [preselectedPatient, setPreselectedPatient] = useState(null);
-  const [jumpRxId, setJumpRxId] = useState(null);
-
-  const [overviewRange, setOverviewRange] = useState("7d");
-  const [summary, setSummary] = useState(null);
-  const [medicineTrend, setMedicineTrend] = useState(null);
-  const [toast, setToast] = useState({ message: "", tone: "success" });
-
-  const searchRef = useRef(null);
-  const toastTimerRef = useRef(null);
-  const focusTimerRef = useRef(null);
-
-  const scheduleSearchFocus = useCallback(() => {
-    window.clearTimeout(focusTimerRef.current);
-    focusTimerRef.current = window.setTimeout(() => {
-      searchRef.current?.focus();
-    }, 0);
-  }, []);
-
+/** "/" atau Ctrl+K memindahkan kursor ke pencarian halaman yang sedang dibuka. */
+function useSearchShortcut() {
   useEffect(() => {
-    return () => {
-      window.clearTimeout(toastTimerRef.current);
-      window.clearTimeout(focusTimerRef.current);
-    };
-  }, []);
-
-  const notify = useCallback((message, tone = "success") => {
-    setToast({ message, tone });
-    window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(
-      () => setToast({ message: "", tone: "success" }),
-      tone === "error" ? 4200 : 3000
-    );
-  }, []);
-
-  const loadDashboard = useCallback(
-    async ({ silent = true, range = overviewRange } = {}) => {
-      setIsSyncing(true);
-      const [dashRes, trendRes] = await Promise.all([
-        getDashboardSummary({ range }),
-        getMedicineTrend({ range, limit: 12 }),
-      ]);
-      setIsSyncing(false);
-
-      if (dashRes.ok) {
-        setSummary(dashRes.data);
-        if (trendRes.ok) setMedicineTrend(trendRes.data);
-        if (!silent) notify("Data terbaru berhasil disinkronkan.", "info");
-      } else {
-        notify(dashRes.error || "Gagal memuat ringkasan Overview.", "error");
-      }
-    },
-    [overviewRange, notify]
-  );
-
-  useEffect(() => {
-    loadDashboard({ silent: true, range: overviewRange });
-  }, [loadDashboard, overviewRange, refreshSignal]);
-
-  // Global shortcut: '/' or Ctrl+K focuses Prescription search
-  useEffect(() => {
-    function handleKeyDown(e) {
-      const target = e.target;
-      const isTyping =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable);
-
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setActiveRoute("resep");
-        scheduleSearchFocus();
-      } else if (e.key === "/" && !isTyping && !settingsOpen) {
-        e.preventDefault();
-        setActiveRoute("resep");
-        scheduleSearchFocus();
-      }
+    function handleKeyDown(event) {
+      const typing = event.target.closest?.("input, textarea, select, [contenteditable]");
+      const wantsSearch = (event.key === "/" && !typing) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k");
+      const input = document.querySelector("[data-page-search]");
+      if (!wantsSearch || !input || document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      input.focus();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [settingsOpen, scheduleSearchFocus]);
+  }, []);
+}
 
-  function handleSaveOperator(nextName) {
-    setOperatorName(nextName);
-    try {
-      window.localStorage.setItem(OPERATOR_STORAGE_KEY, nextName);
-    } catch {
-      // Ignore storage errors
-    }
-    notify(`Petugas aktif diubah menjadi ${nextName}.`, "success");
+/** `import.meta.env.DEV` ditulis langsung supaya kode demo dibuang dari build production. */
+async function resetDemo() {
+  if (import.meta.env.DEV) {
+    const { resetMock } = await import("./mocks/server");
+    resetMock();
+    refreshBus.emit();
+    notify("Data demo kembali seperti awal.", "info");
   }
+}
 
-  function handleSync() {
-    setRefreshSignal((s) => s + 1);
-    loadDashboard({ silent: false });
-  }
+function Workspace() {
+  const { user } = useSession();
+  const route = useRoute();
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  useSearchShortcut();
 
-  function handleResetSimulation() {
-    resetStore();
-    setRefreshSignal((s) => s + 1);
-    loadDashboard({ silent: true });
-    notify("Data simulasi v2 berhasil dikembalikan ke seed awal.", "info");
-  }
+  // Tanpa ini, halaman yang belum pernah dibuka tidak bisa dibuka saat jaringan putus.
+  useEffect(() => {
+    for (const { id } of pagesFor(user)) VIEWS[id].preload?.().catch(() => undefined);
+  }, [user]);
 
-  function handleOpenNewPrescription() {
-    setPreselectedPatient(null);
-    setActiveRoute("resep");
-    setOpenCreateSignal((s) => s + 1);
-  }
+  const isAllowed = pagesFor(user).some((item) => item.id === route.page);
+  useEffect(() => {
+    if (!isAllowed) navigate(homeFor(user), { replace: true, from: route.params });
+  }, [isAllowed, user, route]);
+  if (!isAllowed) return null;
 
-  function handleCreatePrescriptionForPatient(patient) {
-    if (!patient) {
-      handleOpenNewPrescription();
-      return;
-    }
-    setPreselectedPatient(patient);
-    setActiveRoute("resep");
-    setOpenCreateSignal((s) => s + 1);
-  }
-
-  function handleNavigate(route) {
-    setActiveRoute(route);
-    if (route !== "resep") setMobileHeader(null);
-  }
-
-  function handleJumpToPrescription(prescriptionId) {
-    if (!prescriptionId) return;
-    setJumpRxId(prescriptionId);
-    setActiveRoute("resep");
-  }
-
+  const View = VIEWS[route.page];
+  const isDetail = route.page === "resep" && route.params.length > 0 && route.params[0] !== "baru";
   return (
-    <MotionConfig reducedMotion="user">
-      <AppShell
-        activeRoute={activeRoute}
-        onNavigate={handleNavigate}
-        operatorName={operatorName}
-        dataDriver={APP_CONFIG.DATA_DRIVER}
-        isSyncing={isSyncing}
-        lockViewport={activeRoute === "resep"}
-        mobileHeader={activeRoute === "resep" ? mobileHeader : null}
-        onQuickSearch={() => {
-          setActiveRoute("resep");
-          scheduleSearchFocus();
+    <AppShell
+      page={route.page}
+      lockViewport={route.page === "resep"}
+      hideMobileHeader={isDetail}
+      onSignOut={() => (hasUnsettledTransaction() ? setConfirmingSignOut(true) : signOut())}
+      onResetDemo={resetDemo}
+    >
+      <PageErrorBoundary key={route.page}>
+        <Suspense fallback={<Skeleton rows={5} className="h-16 bg-white/75" />}>
+          <View params={route.params} />
+        </Suspense>
+      </PageErrorBoundary>
+      <ConfirmDialog
+        open={confirmingSignOut}
+        onClose={() => setConfirmingSignOut(false)}
+        title="Ada transaksi yang belum pasti"
+        confirmLabel="Tetap keluar"
+        danger
+        action={async () => {
+          await signOut();
+          return { ok: true };
         }}
-        onQuickNew={handleOpenNewPrescription}
-        onSync={handleSync}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onResetDemo={handleResetSimulation}
       >
-        {activeRoute === "resep" ? (
-          <Prescriptions
-            operatorName={operatorName}
-            searchInputRef={searchRef}
-            openCreateSignal={openCreateSignal}
-            onConsumeCreateSignal={() => setOpenCreateSignal(0)}
-            preselectedPatient={preselectedPatient}
-            onConsumePreselectedPatient={() => setPreselectedPatient(null)}
-            refreshSignal={refreshSignal}
-            initialSelectedId={jumpRxId}
-            onClearInitialSelected={() => setJumpRxId(null)}
-            onMobileHeaderChange={setMobileHeader}
-            onDataChange={() => loadDashboard({ silent: true })}
-            onNotify={notify}
-          />
-        ) : (
-          <Suspense fallback={<RouteLoadingFallback />}>
-            {activeRoute === "pasien" ? (
-              <Patients
-                refreshSignal={refreshSignal}
-                onCreatePrescriptionForPatient={handleCreatePrescriptionForPatient}
-                onDataChange={() => loadDashboard({ silent: true })}
-                onNotify={notify}
-              />
-            ) : activeRoute === "obat" ? (
-              <Medicines
-                refreshSignal={refreshSignal}
-                onDataChange={() => loadDashboard({ silent: true })}
-                onNotify={notify}
-              />
-            ) : activeRoute === "histori" ? (
-              <History
-                operatorName={operatorName}
-                refreshSignal={refreshSignal}
-                onOpenPrescription={handleJumpToPrescription}
-                onDataChange={() => loadDashboard({ silent: true })}
-                onNotify={notify}
-              />
-            ) : (
-              <Dashboard
-                summary={summary}
-                medicineTrend={medicineTrend}
-                range={overviewRange}
-                onRangeChange={setOverviewRange}
-                onNavigate={handleNavigate}
-                onOpenPrescription={handleJumpToPrescription}
-              />
-            )}
-          </Suspense>
-        )}
-
-        <OperatorSettingsModal
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          operatorName={operatorName}
-          onSaveOperator={handleSaveOperator}
-          onPharmacyProfileUpdated={() =>
-            notify("Profil apotek berhasil disimpan.", "success")
-          }
-          onSync={handleSync}
-          isSyncing={isSyncing}
-          onResetSimulation={handleResetSimulation}
-        />
-
-        <Toast
-          message={toast.message}
-          tone={toast.tone}
-          onClose={() => setToast({ message: "", tone: "success" })}
-        />
-      </AppShell>
-    </MotionConfig>
+        Jawaban server untuk transaksi terakhir belum diterima. Kembali ke layar transaksi dan tekan “Coba lagi” supaya
+        hasilnya jelas. Bila tetap keluar, periksa Histori sebelum memasukkan transaksi yang sama.
+      </ConfirmDialog>
+    </AppShell>
   );
 }
 
-export default App;
+function Screen() {
+  const { status, user } = useSession();
+  if (status === "starting") {
+    return (
+      <div className="min-h-dvh bg-[#F0F0F0] p-6">
+        <Skeleton rows={4} className="h-16 bg-white/75" />
+      </div>
+    );
+  }
+  if (status === "unreachable") return <Unreachable />;
+  if (status === "signed-out") return <Login />;
+  if (user.must_change_password) return <ForcedPasswordChange />;
+  if (user.permissions.length === 0) {
+    return (
+      <div className="min-h-dvh bg-[#F0F0F0] p-6 flex items-center justify-center">
+        <Card>
+          <EmptyState title="Akun ini belum punya hak akses">Minta admin mengatur role akun {user.username}.</EmptyState>
+        </Card>
+      </div>
+    );
+  }
+  return <Workspace key={user.id} />;
+}
+
+export default function App() {
+  const toast = useToast();
+  useEffect(() => {
+    if (import.meta.env.DEV && IS_MOCK) import("./mocks/server").then(({ startMockSession }) => startMockSession());
+    else void startSession();
+  }, []);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <PageErrorBoundary>
+        <Screen />
+      </PageErrorBoundary>
+      <Toast message={toast.message} tone={toast.tone} onClose={dismissToast} />
+    </MotionConfig>
+  );
+}

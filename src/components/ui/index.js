@@ -1,5 +1,5 @@
 export { Button } from "./Button";
-export { PillInput, SearchInput, SelectInput, Textarea, ChipInput } from "./Input";
+export { Checkbox, PillInput, SearchInput, SelectInput, Textarea } from "./Input";
 export { Stepper } from "./Stepper";
 export { SegmentedControl } from "./SegmentedControl";
 export {
@@ -7,11 +7,13 @@ export {
   PrescriptionStatusBadge,
   TransactionStatusBadge,
   QuotaBadge,
-  CopyTag,
   KpiBadge,
 } from "./Badge";
-export { Card, CardActionCircle, TactileListCard, TactileListItem } from "./Card";
+export { Card, CardActionCircle, TactileListCard } from "./Card";
 export { Modal, Drawer } from "./Modal";
-export { MinimalCalendar, DatePickerField } from "./DatePicker";
+export { DateField } from "./DatePicker";
+export { MoneyInput } from "./MoneyInput";
+export { QtyInput } from "./QtyInput";
+export { Combobox } from "./Combobox";
 export { Toast } from "./Toast";
 export { TooltipButton, Popover } from "./Popover";

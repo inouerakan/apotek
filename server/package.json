@@ -1,0 +1,64 @@
+{
+  "name": "apotek-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-migrations.mjs",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:provision": "tsx --env-file-if-exists=.env src/scripts/db-provision.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env src/scripts/migrate.ts",
+    "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
+    "admin:create": "tsx --env-file-if-exists=.env src/scripts/create-admin.ts",
+    "backup": "tsx --env-file-if-exists=.env src/scripts/backup.ts",
+    "backup:keygen": "tsx src/scripts/backup-keygen.ts",
+    "backup:drive-login": "tsx src/scripts/drive-login.ts",
+    "restore": "tsx --env-file-if-exists=.env src/scripts/restore.ts",
+    "restore:check": "tsx --env-file-if-exists=.env src/scripts/restore-check.ts",
+    "docs:api": "tsx src/scripts/generate-api-docs.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.1",
+    "age-encryption": "^0.4.0",
+    "argon2": "^0.45.3",
+    "croner": "^11.2.1",
+    "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
+    "fastify": "^5.12.10",
+    "fastify-plugin": "^6.0.1",
+    "jose": "^6.3.1",
+    "pdfmake": "^0.3.16",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.17.0",
+    "pino-pretty": "^13.2.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
+  }
+}
