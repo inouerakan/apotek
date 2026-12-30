@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../src/config/env.js";
+import { seedDemo } from "../../src/db/seed.js";
 
 const valid = {
   NODE_ENV: "production",
@@ -58,5 +59,12 @@ describe("konfigurasi", () => {
   it("tidak menampilkan isi kunci yang salah tempat di pesan error", () => {
     const load = () => loadConfig({ ...valid, ...backup, BACKUP_ENCRYPTION_RECIPIENT: "AGE-SECRET-KEY-1RAHASIA" });
     expect(load).not.toThrow(/1RAHASIA/);
+  });
+});
+
+describe("data contoh", () => {
+  it.each(["apotek", "apotek_produksi"])("tidak bisa dimasukkan ke database %s", async (name) => {
+    const source = { ...valid, DATABASE_URL: `postgresql://apotek_app:rahasia@127.0.0.1:1/${name}` };
+    await expect(seedDemo(source, "Kata-Sandi-Uji")).rejects.toThrow("Data contoh tidak dimasukkan");
   });
 });

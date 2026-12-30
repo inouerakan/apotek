@@ -1,6 +1,6 @@
 [package]
 name = "apotek"
-version = "0.1.0"
+version = "1.0.0"
 description = "Aplikasi Apotek Mandala Medika untuk Windows dan Android"
 edition = "2024"
 

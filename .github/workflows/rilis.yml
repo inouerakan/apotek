@@ -1,0 +1,205 @@
+# Semua berkas rilis dari satu commit: paket server dan web, installer Windows, dan APK bertanda tangan, lalu manifestnya.
+#   v1.0.0-rc.1, v1.0.0   memakai alamat API dan kunci tanda tangan dari pengaturan repository (docs/DEPLOYMENT.md bagian 3)
+#   uji-rilis-1           menguji jalurnya saja: alamat palsu dan kunci sekali pakai, hasilnya tidak untuk dipasang
+name: Rilis
+on:
+  push:
+    tags: ["v*", "uji-rilis-*"]
+permissions:
+  contents: read
+
+jobs:
+  syarat:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.periksa.outputs.api }}
+      versi: ${{ steps.periksa.outputs.versi }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: periksa
+        env:
+          API: ${{ vars.RELEASE_API_URL }}
+          KUNCI: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          versi=$(jq -r .version package.json)
+          for berkas in server/package.json; do [ "$(jq -r .version $berkas)" = "$versi" ] || { echo "::error::Versi $berkas berbeda dari package.json."; exit 1; }; done
+          grep -q "^version = \"$versi\"" src-tauri/Cargo.toml || { echo "::error::Versi Cargo.toml berbeda dari package.json."; exit 1; }
+          case $GITHUB_REF_NAME in
+            uji-rilis-*) API=https://rilis.invalid/api/v1 ;;
+            "v$versi" | "v$versi"-rc.*)
+              [ "$KUNCI" = true ] || { echo "::error::Isi secret ANDROID_KEYSTORE_BASE64 dan ANDROID_KEYSTORE_PASSWORD dulu."; exit 1; }
+              case $API in https://*/api/v1) ;; *) echo "::error::Isi variable RELEASE_API_URL, misalnya https://apotek.contoh.com/api/v1."; exit 1 ;; esac ;;
+            *) echo "::error::Tag $GITHUB_REF_NAME tidak cocok dengan versi $versi."; exit 1 ;;
+          esac
+          { echo "api=$API"; echo "versi=$versi"; } >> "$GITHUB_OUTPUT"
+
+  server:
+    needs: syarat
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSI: ${{ needs.syarat.outputs.versi }}
+      VITE_API_BASE_URL: ${{ needs.syarat.outputs.api }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: docker build --platform linux/amd64 --label org.opencontainers.image.revision=$GITHUB_SHA -t "apotek-api:$VERSI" server
+      - name: Satukan image, web, dan skrip pemasangan
+        run: |
+          docker save "apotek-api:$VERSI" | gzip > apotek-api.tar.gz
+          mkdir hasil
+          tar -czf "hasil/mandala-medika-server-$VERSI.tar.gz" apotek-api.tar.gz deploy dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bagian-server
+          path: hasil
+          retention-days: 3
+
+  windows:
+    needs: syarat
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSI: ${{ needs.syarat.outputs.versi }}
+      VITE_API_BASE_URL: ${{ needs.syarat.outputs.api }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run tauri -- build --ci
+      - name: Pasang, periksa identitasnya, dan pastikan aplikasinya terbuka
+        run: |
+          New-Item -ItemType Directory hasil | Out-Null
+          $installer = Copy-Item (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) "hasil/mandala-medika-$env:VERSI-setup.exe" -PassThru
+          Start-Process $installer.FullName -ArgumentList '/S' -Wait
+          $exe = Get-Item "$env:LOCALAPPDATA/Mandala Medika/apotek.exe"
+          if ($exe.VersionInfo.ProductVersion -ne $env:VERSI) { throw "Versi aplikasi $($exe.VersionInfo.ProductVersion), seharusnya $env:VERSI." }
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep 15
+          $app.Refresh()
+          if ($app.HasExited -or $app.MainWindowTitle -ne 'Mandala Medika') { throw 'Aplikasi tidak terbuka.' }
+          Stop-Process $app.Id
+          (Get-AuthenticodeSignature $installer).Status | Out-File hasil/tanda-tangan-windows.txt -Encoding ascii
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bagian-windows
+          path: hasil
+          retention-days: 3
+
+  android:
+    needs: syarat
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSI: ${{ needs.syarat.outputs.versi }}
+      VITE_API_BASE_URL: ${{ needs.syarat.outputs.api }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi
+      - run: npm ci
+      - name: Siapkan kunci tanda tangan
+        env:
+          KUNCI: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SANDI: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          jks="$RUNNER_TEMP/rilis.jks"
+          case $GITHUB_REF_NAME in
+            uji-rilis-*)
+              SANDI=$(openssl rand -hex 16)
+              keytool -genkeypair -keystore "$jks" -alias apotek -keyalg RSA -keysize 4096 -validity 30 -dname "CN=Uji jalur rilis" -storepass "$SANDI" 2> /dev/null ;;
+            *) printf %s "$KUNCI" | base64 -d > "$jks" ;;
+          esac
+          umask 077
+          printf 'storeFile=%s\nkeyAlias=apotek\npassword=%s\n' "$jks" "$SANDI" > src-tauri/gen/android/keystore.properties
+      - run: NDK_HOME="$ANDROID_NDK_HOME" npm run tauri -- android build --apk --target aarch64 armv7 --ci
+      - name: Hapus kunci dari runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rilis.jks" src-tauri/gen/android/keystore.properties
+      - name: Periksa identitas, tanda tangan, dan larangan HTTP
+        env:
+          SERTIFIKAT: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          mkdir hasil && apk="hasil/mandala-medika-$VERSI.apk"
+          mv src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
+          alat=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$alat/apksigner" verify --print-certs "$apk" | tee tanda-tangan.txt
+          sidik=$(sed -n 's/.*certificate SHA-256 digest: //p' tanda-tangan.txt | head -1)
+          "$alat/aapt2" dump badging "$apk" | grep -E "^(package|native-code|uses-permission|application-label:|application-debuggable)" | tee isi.txt
+          "$alat/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
+          grep -q "name='com.rakkun.apotek' .*versionName='$VERSI'" isi.txt
+          grep -q "usesCleartextTraffic.*=false" manifest.txt
+          ! grep -E "application-debuggable|ACCESS_LOCAL_NETWORK|UAT" isi.txt manifest.txt
+          # Pembaruan hanya bisa dipasang di atas aplikasi lama bila kuncinya sama.
+          if [ "${GITHUB_REF_NAME#v}" != "$GITHUB_REF_NAME" ] && [ -n "$SERTIFIKAT" ] && [ "$sidik" != "$SERTIFIKAT" ]; then
+            echo "::error::Kunci tanda tangan berbeda dari ANDROID_CERT_SHA256."; exit 1
+          fi
+          echo "$sidik" > hasil/sertifikat-android.txt
+      - run: bash e2e/emulator.sh
+      # Varian rilis tidak bisa dikendalikan Playwright, jadi layarnya dibaca lewat aksesibilitas Android.
+      - name: Pasang dan pastikan layar masuknya tampil
+        run: |
+          "$ADB" install "hasil/mandala-medika-$VERSI.apk"
+          "$ADB" shell am start -W -n com.rakkun.apotek/.MainActivity
+          for i in $(seq 20); do
+            "$ADB" shell uiautomator dump /sdcard/layar.xml > /dev/null 2>&1 || true
+            if "$ADB" shell cat /sdcard/layar.xml | grep -q "Kata sandi"; then echo "Layar masuk tampil."; break; fi
+            [ "$i" -lt 20 ] || { "$ADB" exec-out screencap -p > layar.png; "$ADB" logcat -d | tail -200; exit 1; }
+            sleep 3
+          done
+          "$ADB" exec-out screencap -p > layar.png
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: layar-android
+          path: layar.png
+          if-no-files-found: ignore
+          retention-days: 3
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bagian-android
+          path: hasil
+          retention-days: 3
+
+  manifest:
+    needs: [syarat, server, windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: bagian-*
+          merge-multiple: true
+          path: rilis
+      - name: Tulis checksum dan manifest
+        working-directory: rilis
+        env:
+          API: ${{ needs.syarat.outputs.api }}
+          VERSI: ${{ needs.syarat.outputs.versi }}
+        run: |
+          windows=$(tr -d '\r\n' < tanda-tangan-windows.txt) && sertifikat=$(cat sertifikat-android.txt)
+          rm tanda-tangan-windows.txt sertifikat-android.txt
+          case $GITHUB_REF_NAME in uji-*) jenis="uji jalur rilis, jangan dipasang" ;; *-rc.*) jenis="release candidate" ;; *) jenis=rilis ;; esac
+          sha256sum -- * > SHA256SUMS
+          jq -n --arg versi "$VERSI" --arg jenis "$jenis" --arg tag "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" --arg api "$API" \
+            --arg windows "$windows" --arg sertifikat "$sertifikat" --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --rawfile daftar SHA256SUMS '{versi: $versi, jenis: $jenis, tag: $tag, commit: $commit, api: $api, run: $run,
+              tanda_tangan: {windows: $windows, android_sertifikat_sha256: $sertifikat},
+              berkas: ($daftar | split("\n") | map(select(. != "") | split("  ") | {nama: .[1], sha256: .[0]}))}' > manifest.json
+          { echo '```json'; cat manifest.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat manifest.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: rilis-${{ github.ref_name }}
+          path: rilis
+          retention-days: 7

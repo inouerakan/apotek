@@ -51,6 +51,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - run: node --test scripts/tauri-plan.test.mjs
       - run: npm run build
         env:
           VITE_DATA_DRIVER: HTTP
