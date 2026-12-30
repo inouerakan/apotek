@@ -1,10 +1,11 @@
 # Semua berkas rilis dari satu commit: paket server dan web, installer Windows, dan APK bertanda tangan, lalu manifestnya.
 #   v1.0.0-rc.1, v1.0.0   memakai alamat API dan kunci tanda tangan dari pengaturan repository (docs/DEPLOYMENT.md bagian 3)
 #   uji-rilis-1           menguji jalurnya saja: alamat palsu dan kunci sekali pakai, hasilnya tidak untuk dipasang
+#   uat-online-1          UAT online: alamat staging dan kunci sekali pakai. Untuk dipasang di HP dan PC uji, bukan rilis
 name: Rilis
 on:
   push:
-    tags: ["v*", "uji-rilis-*"]
+    tags: ["v*", "uji-rilis-*", "uat-online-*"]
 permissions:
   contents: read
 
@@ -28,6 +29,7 @@ jobs:
           grep -q "^version = \"$versi\"" src-tauri/Cargo.toml || { echo "::error::Versi Cargo.toml berbeda dari package.json."; exit 1; }
           case $GITHUB_REF_NAME in
             uji-rilis-*) API=https://rilis.invalid/api/v1 ;;
+            uat-online-*) API=https://api.mandalamedika.my.id/api/v1 ;;
             "v$versi" | "v$versi"-rc.*)
               [ "$KUNCI" = true ] || { echo "::error::Isi secret ANDROID_KEYSTORE_BASE64 dan ANDROID_KEYSTORE_PASSWORD dulu."; exit 1; }
               case $API in https://*/api/v1) ;; *) echo "::error::Isi variable RELEASE_API_URL, misalnya https://apotek.contoh.com/api/v1."; exit 1 ;; esac ;;
@@ -120,7 +122,7 @@ jobs:
         run: |
           jks="$RUNNER_TEMP/rilis.jks"
           case $GITHUB_REF_NAME in
-            uji-rilis-*)
+            uji-rilis-*|uat-online-*)
               SANDI=$(openssl rand -hex 16)
               keytool -genkeypair -keystore "$jks" -alias apotek -keyalg RSA -keysize 4096 -validity 30 -dname "CN=Uji jalur rilis" -storepass "$SANDI" 2> /dev/null ;;
             *) printf %s "$KUNCI" | base64 -d > "$jks" ;;
@@ -193,7 +195,7 @@ jobs:
         run: |
           windows=$(tr -d '\r\n' < tanda-tangan-windows.txt) && sertifikat=$(cat sertifikat-android.txt)
           rm tanda-tangan-windows.txt sertifikat-android.txt
-          case $GITHUB_REF_NAME in uji-*) jenis="uji jalur rilis, jangan dipasang" ;; *-rc.*) jenis="release candidate" ;; *) jenis=rilis ;; esac
+          case $GITHUB_REF_NAME in uji-*) jenis="uji jalur rilis, jangan dipasang" ;; uat-online-*) jenis="UAT online dengan kunci sekali pakai, bukan release candidate" ;; *-rc.*) jenis="release candidate" ;; *) jenis=rilis ;; esac
           sha256sum -- * > SHA256SUMS
           jq -n --arg versi "$VERSI" --arg jenis "$jenis" --arg tag "$GITHUB_REF_NAME" --arg commit "$GITHUB_SHA" --arg api "$API" \
             --arg windows "$windows" --arg sertifikat "$sertifikat" --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
