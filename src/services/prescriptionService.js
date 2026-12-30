@@ -14,3 +14,6 @@ export const cancelPrescription = (id, reason) => post(`/prescriptions/${id}/can
 /** Bahan resep periode berikutnya. Resep baru tetap harus dibuat sendiri oleh dokter. */
 export const getContinuation = (id) => get(`/prescriptions/${id}/continuation-suggestions`);
 export const suggestDosage = (q, options) => get("/dosage-instructions/suggestions", { q }, options);
+export const listDosageInstructions = (q) => get("/dosage-instructions", q ? { q } : undefined);
+export const createDosageInstruction = (instructionText) => post("/dosage-instructions", { instructionText });
+export const deleteDosageInstruction = (id) => post(`/dosage-instructions/${id}/delete`);

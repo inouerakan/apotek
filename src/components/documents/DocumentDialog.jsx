@@ -44,10 +44,12 @@ export function DocumentDialog({ documents, onClose, ...props }) {
   return <DialogBody key={readable.map(({ id }) => id).join()} documents={readable} onClose={onClose} {...props} />;
 }
 
-function DialogBody({ documents, onClose, title, subtitle, banner, actions, closeLabel = "Tutup" }) {
+function DialogBody({ documents, onClose, title, subtitle, banner, actions, closeLabel = "Tutup", sequential = false }) {
   const [index, setIndex] = useState(0);
   const { type, id } = documents[index];
   const { View, paper, toText, label, maxWidth = "max-w-2xl", scrolls = false, countsPrints = true } = TYPES[type];
+  const isLast = index >= documents.length - 1;
+  const nextLabel = !isLast ? (documents[index + 1].label ?? TYPES[documents[index + 1].type].label) : null;
   const viewRef = useRef(null);
   const [busy, setBusy] = useState("");
   const load = useCallback(() => getDocument(type, id), [type, id]);
@@ -118,16 +120,22 @@ function DialogBody({ documents, onClose, title, subtitle, banner, actions, clos
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {actions}
-            <Button variant="secondary" onClick={onClose}>
-              {closeLabel}
-            </Button>
+            {sequential && !isLast ? (
+              <Button onClick={() => setIndex((current) => current + 1)}>
+                {nextLabel}
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={onClose}>
+                {closeLabel}
+              </Button>
+            )}
           </div>
         </div>
       }
     >
       <div className="space-y-4">
         {banner}
-        {documents.length > 1 && (
+        {!sequential && documents.length > 1 && (
           <SegmentedControl
             label="Dokumen"
             value={index}

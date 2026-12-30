@@ -375,13 +375,10 @@ function transition(ctx: Context, id: string, { action, expectedVersion, reason,
   });
 }
 
-/** Surat psikotropika, OOT, dan prekursor memuat zat aktif, bentuk, kekuatan, dan alamat PBF. */
+/** Surat psikotropika, OOT, dan prekursor wajib memiliki alamat PBF. */
 function assertComplete(content: LetterContent) {
   if (content.order.order_type === "REGULAR") return;
   if (!content.supplier.address) throw new AppError("CONFLICT", `Lengkapi alamat ${content.supplier.name} di data supplier dulu.`);
-  const incomplete = content.items.find((item) => !item.active_substance || !item.dosage_form || !item.strength);
-  if (!incomplete) return;
-  throw new AppError("CONFLICT", `Lengkapi nama generik, bentuk sediaan, dan kekuatan ${incomplete.medicine_name} di data obat dulu.`);
 }
 
 async function currentContent(tx: Executor, order: Order) {
@@ -453,8 +450,39 @@ export const markOrdered = (ctx: Context, id: string, expectedVersion: number) =
   transition(ctx, id, {
     action: "order",
     expectedVersion,
-    work: (_tx, order) => {
-      assertStatus(order, ["APPROVED", "VERIFIED"], "ditandai sudah dipesan");
+    work: async (tx, order) => {
+      assertStatus(order, ["DRAFT", "RECORDED", "APPROVED", "VERIFIED"], "ditandai sudah dipesan");
+      if (order.status === "DRAFT" || order.status === "RECORDED") {
+        const isManual = order.source === "MANUAL";
+        await activeSupplier(tx, order.supplierId);
+        if (isManual) {
+          await refreshItems(tx, order);
+        } else {
+          await refreshItems(tx, order);
+          const medicines = await lookupMedicines(tx, (await itemsOf(tx, id)).map((item) => item.medicineId));
+          for (const medicine of medicines.values()) {
+            assertActive(medicine);
+            assertOrderType(medicine, order.orderType);
+          }
+        }
+        const { settings, content } = await currentContent(tx, order);
+        if (!isManual) assertComplete(content);
+        await tx.insert(purchaseOrderDocuments).values({
+          purchaseOrderId: id,
+          revision: order.revision,
+          contentJson: content,
+          isSample: !isManual && !settings.orderLettersVerifiedAt,
+          approvedAt: ctx.now,
+          approvedBy: ctx.actor.userId,
+        });
+        return {
+          status: "ORDERED",
+          approvedAt: ctx.now,
+          approvedBy: ctx.actor.userId,
+          orderedAt: ctx.now,
+          orderedBy: ctx.actor.userId,
+        };
+      }
       return { status: "ORDERED", orderedAt: ctx.now, orderedBy: ctx.actor.userId };
     },
   });

@@ -62,20 +62,38 @@ export function OrderLetter({ data: letter, ref }) {
       {letter.watermark && <Watermark text={letter.watermark} />}
       <div className="relative space-y-3">
         <Letterhead pharmacy={letter.pharmacy} />
-        <div className="text-center">
-          <h3 className="text-[15px] font-bold tracking-[0.08em] uppercase leading-tight">{letter.title}</h3>
-          <div className="font-mono text-[12px]">
-            Nomor: {letter.order_no}
-            {revision}
-          </div>
-          {letter.note && <p className="text-[11px] text-[#B91C1C]">{letter.note}</p>}
-        </div>
-        <div className="grid grid-cols-2 gap-x-8">
-          {letter.parties.map((party) => (
-            <Block key={party.heading} {...party} />
-          ))}
-        </div>
-        <p>{letter.intro}</p>
+        {letter.order_type === "REGULAR" ? (
+          <>
+            <div className="flex items-start justify-between gap-6">
+              <Block {...letter.parties[0]} />
+              <div className="font-mono text-[12px] pt-3 shrink-0">
+                No : {letter.order_no}
+                {revision}
+              </div>
+            </div>
+            <div className="text-center pt-1">
+              <h3 className="text-[15px] font-bold tracking-[0.08em] uppercase underline underline-offset-4 leading-tight">{letter.title}</h3>
+              {letter.note && <p className="text-[11px] text-[#B91C1C] mt-1">{letter.note}</p>}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="text-center">
+              <h3 className="text-[15px] font-bold tracking-[0.06em] uppercase underline underline-offset-4 leading-tight">{letter.title}</h3>
+              <div className="font-mono text-[12px] mt-0.5">
+                Nomor : {letter.order_no}
+                {revision}
+              </div>
+              {letter.note && <p className="text-[11px] text-[#B91C1C]">{letter.note}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-x-8">
+              {letter.parties.map((party) => (
+                <Block key={party.heading} {...party} />
+              ))}
+            </div>
+            {letter.intro && <p>{letter.intro}</p>}
+          </>
+        )}
         <table className="w-full table-fixed border-collapse">
           <colgroup>
             {columns.map(({ label, width }) => (

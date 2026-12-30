@@ -56,7 +56,7 @@ function definition(letter: OrderLetter) {
       {
         columns: [
           letter.purpose ? block(letter.purpose) : { text: "" },
-          { width: 200, stack: [{ text: letter.place_date, alignment: "center", margin: [0, 0, 0, 2] }, { ...signature(role, name, license), width: 200 }] },
+          { width: 200, stack: [{ text: letter.place_date, alignment: "center", margin: [0, 0, 0, 2] }, { ...signature(role ?? "", name, license), width: 200 }] },
         ],
         columnGap: 24,
       },
@@ -83,11 +83,26 @@ function definition(letter: OrderLetter) {
     content: [
       letterhead(letter.pharmacy),
       { canvas: [{ type: "line", x1: 0, y1: 0, x2: inner, y2: 0, lineWidth: 1.4 }], margin: [0, 6, 0, 8] },
-      { text: letter.title.toUpperCase(), bold: true, fontSize: 12.5, characterSpacing: 1, alignment: "center" },
-      { text: `Nomor: ${letter.order_no}${revision}`, alignment: "center", margin: [0, 2, 0, 0] },
-      ...(letter.note ? [{ text: letter.note, color: RED, fontSize: 8.5, alignment: "center", margin: [0, 2, 0, 0] }] : []),
-      { columns: letter.parties.map(block), columnGap: 24, margin: [0, 10, 0, 8] },
-      { text: letter.intro, margin: [0, 0, 0, 4] },
+      ...(letter.order_type === "REGULAR"
+        ? [
+            {
+              columns: [
+                block(letter.parties[0]!),
+                { text: `No : ${letter.order_no}${revision}`, alignment: "right", width: 160, margin: [0, 12, 0, 0] },
+              ],
+              columnGap: 24,
+              margin: [0, 6, 0, 10],
+            },
+            { text: letter.title.toUpperCase(), bold: true, fontSize: 12.5, characterSpacing: 1, alignment: "center", decoration: "underline", margin: [0, 0, 0, 8] },
+            ...(letter.note ? [{ text: letter.note, color: RED, fontSize: 8.5, alignment: "center", margin: [0, 0, 0, 6] }] : []),
+          ]
+        : [
+            { text: letter.title.toUpperCase(), bold: true, fontSize: 12, characterSpacing: 0.8, alignment: "center", decoration: "underline" },
+            { text: `Nomor : ${letter.order_no}${revision}`, alignment: "center", margin: [0, 2, 0, 0] },
+            ...(letter.note ? [{ text: letter.note, color: RED, fontSize: 8.5, alignment: "center", margin: [0, 2, 0, 0] }] : []),
+            { columns: letter.parties.map(block), columnGap: 24, margin: [0, 10, 0, 8] },
+            ...(letter.intro ? [{ text: letter.intro, margin: [0, 0, 0, 4] }] : []),
+          ]),
       {
         table: {
           headerRows: 1,

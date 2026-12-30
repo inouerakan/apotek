@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
-import { Archive, ArchiveRestore, Ban, CalendarDays, CalendarPlus, CheckCircle2, Clock, FileText, Lock, Pencil, Printer, Repeat, Stethoscope } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, CalendarDays, CheckCircle2, Clock, FileText, Lock, Pencil, Printer, Stethoscope } from "lucide-react";
 import { useCan, useQuery, useSession } from "../../hooks/useApp";
-import { archivePrescription, cancelPrescription, getContinuation, getPrescription, listDispensingEvents, restorePrescription } from "../../services";
+import { archivePrescription, cancelPrescription, getPrescription, listDispensingEvents, restorePrescription } from "../../services";
 import { formatDateWIB, formatTimestampWIB } from "../../utils/dates";
 import { cn, formatNumber, formatQty, formatRupiah } from "../../utils/format";
 import { notify, notifyResult } from "../../utils/notify";
@@ -33,7 +33,7 @@ const Fact = ({ icon: Icon, children }) => (
   </span>
 );
 
-export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
+export function PrescriptionDetail({ id, onEdit, onChanged }) {
   const allow = useCan();
   const { user } = useSession();
   const [tab, setTab] = useState("obat");
@@ -78,16 +78,9 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
   const mayChange = data && (allow("prescriptions.update.any") || (allow("prescriptions.update.own") && data.doctor_id === user.doctor_id));
   const isOpen = data && ["ACTIVE", "PARTIALLY_DISPENSED"].includes(data.status);
   const wasDispensed = data?.items.some((item) => item.quantity_dispensed > 0);
-  const canContinue = data?.repeat_schedule === "MONTHLY" && !["DRAFT", "CANCELLED"].includes(data.status) && allow("prescriptions.create") && canReadFull;
 
   const actions = data && (
     <div className="flex flex-wrap items-center gap-2">
-      {canContinue && (
-        <Button size="sm" write onClick={() => onContinue(id)}>
-          <CalendarPlus className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
-          Buat resep bulan berikutnya
-        </Button>
-      )}
       {mayChange && EDITABLE.includes(data.status) && (
         <Button variant="secondary" size="sm" write onClick={() => onEdit(data)}>
           <Pencil className="w-3.5 h-3.5" strokeWidth={1.85} aria-hidden="true" />
@@ -168,11 +161,6 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-[#141416]">
                   <Fact icon={Stethoscope}>{prescription.doctor_name}</Fact>
                   <Fact icon={CalendarDays}>Resep {formatDateWIB(prescription.prescription_date)}</Fact>
-                  {prescription.repeat_schedule === "MONTHLY" && (
-                    <Fact icon={Repeat}>
-                      Bulanan, {formatDateWIB(prescription.period_start)} sampai {formatDateWIB(prescription.period_end)}
-                    </Fact>
-                  )}
                   <Fact icon={Lock}>{prescription.valid_until ? `Berlaku sampai ${formatDateWIB(prescription.valid_until)}` : "Tanpa batas berlaku"}</Fact>
                   <Fact icon={Clock}>
                     Dicatat {formatTimestampWIB(prescription.recorded_at)} oleh {prescription.created_by_name}
@@ -203,7 +191,6 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
                   {prescription.cancel_reason || LOCKED[prescription.status][1]}
                 </Notice>
               )}
-              {canContinue && prescription.has_continuation && <Notice>Resep bulan berikutnya sudah dibuat.</Notice>}
             </Card>
 
             {allow("dispensing.read") && (
@@ -255,8 +242,6 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
                 <EventHistory query={events} onOpen={(event) => setDialog({ type: "event", event })} />
               </div>
             )}
-
-            {canReadFull && prescription.repeat_schedule === "MONTHLY" && <MonthlyHistory id={id} />}
           </div>
         )}
       </QueryView>
@@ -264,9 +249,10 @@ export function PrescriptionDetail({ id, onEdit, onContinue, onChanged }) {
       {dialog?.type === "receipt" && (
         <DocumentDialog
           title="Obat diserahkan"
+          sequential
           documents={[
-            { type: "RECEIPT", id: dialog.result.sale.id },
             { type: "APOGRAPH", id: dialog.result.dispensing_event_id },
+            { type: "RECEIPT", id: dialog.result.sale.id },
           ]}
           banner={<ChangeBanner sale={dialog.result.sale} />}
           closeLabel="Selesai"
@@ -365,47 +351,6 @@ function EventHistory({ query, onOpen }) {
               );
             })}
           </ul>
-        )}
-      </QueryView>
-    </Card>
-  );
-}
-
-/** Obat dan aturan pakai dari bulan ke bulan, supaya dokter melihat perubahannya sebelum melanjutkan. */
-function MonthlyHistory({ id }) {
-  const load = useCallback(() => getContinuation(id), [id]);
-  const query = useQuery(load, { keepPrevious: false });
-  return (
-    <Card className="p-5 md:p-6 space-y-4">
-      <h3 className="text-[16px] font-semibold">Riwayat bulanan</h3>
-      <QueryView query={query} skeleton={<Skeleton rows={2} className="h-16" />}>
-        {({ history }) => (
-          <ol className="divide-y divide-[#EFEFEF]">
-            {history.map((month) => (
-              <li key={month.id} className="py-3.5 first:pt-0 last:pb-0 grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-x-5 gap-y-2">
-                <div>
-                  <button
-                    type="button"
-                    disabled={month.id === id}
-                    onClick={() => navigate(`resep/${month.id}`)}
-                    className="tap-clean min-h-11 md:min-h-0 text-left text-[13px] font-medium rounded-md enabled:underline enabled:underline-offset-4 enabled:decoration-[#C9C9CD] disabled:cursor-default"
-                  >
-                    {formatDateWIB(month.period_start)} sampai {formatDateWIB(month.period_end)}
-                  </button>
-                  <div className="font-mono text-[12px] text-[#5C5C60]">{month.id === id ? "Resep ini" : month.prescription_no}</div>
-                </div>
-                <ul className="space-y-1 text-[13px]">
-                  {month.items.map((item) => (
-                    <li key={item.id}>
-                      <span className="font-medium">{item.medicine_name}</span>{" "}
-                      <span className="font-mono text-[12.5px]">{formatQty(item.quantity_prescribed, item.unit)}</span>
-                      {item.dosage_instruction && <span className="text-[#5C5C60]">, {item.dosage_instruction}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
         )}
       </QueryView>
     </Card>

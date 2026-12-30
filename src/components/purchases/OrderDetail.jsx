@@ -56,11 +56,11 @@ function NextStep({ order, isManual }) {
   if (order.status === "RECORDED") {
     return (
       <Notice tone="warning">
-        Catatan ini belum diverifikasi. Unggah foto atau PDF surat aslinya, lalu apoteker mencocokkan isinya.
+        Catatan surat manual tersimpan. Setelah surat dikirim ke PBF, tekan Tandai sudah dipesan.
       </Notice>
     );
   }
-  if (order.status === "DRAFT") return <Notice tone="warning">Draf ini belum berlaku. Ajukan supaya apoteker bisa memeriksa dan mengesahkannya.</Notice>;
+  if (order.status === "DRAFT") return <Notice tone="warning">Draf surat siap. Setelah dikirim ke PBF, tekan Tandai sudah dipesan.</Notice>;
   if (order.status === "IN_REVIEW") return <Notice tone="warning">Isi surat terkunci dan menunggu pengesahan apoteker.</Notice>;
   if (order.status === "APPROVED") return <Notice>Cetak, tanda tangani, dan stempel suratnya. Setelah dikirim ke PBF, tandai sudah dipesan.</Notice>;
   if (order.status === "VERIFIED") return <Notice>Catatan sudah cocok dengan surat aslinya. Setelah surat dikirim ke PBF, tandai sudah dipesan.</Notice>;
@@ -71,17 +71,16 @@ function NextStep({ order, isManual }) {
 /** Langkah yang tersedia, sesuai aturan di server: [tombol utama, tombol lain]. */
 function actionsFor(order, allow) {
   const { status, revision } = order;
-  const isManual = order.source === "MANUAL";
   const canCreate = allow("purchase_orders.create");
   const canApprove = allow("purchase_orders.approve");
   const isPending = ["DRAFT", "IN_REVIEW", "RECORDED"].includes(status);
   const isIssued = ["APPROVED", "VERIFIED", "ORDERED"].includes(status);
   return {
     edit: canCreate && ["DRAFT", "RECORDED"].includes(status),
-    submit: canCreate && status === "DRAFT",
-    return: (canCreate || canApprove) && status === "IN_REVIEW",
-    approve: canApprove && status === (isManual ? "RECORDED" : "IN_REVIEW"),
-    order: canCreate && ["APPROVED", "VERIFIED"].includes(status),
+    submit: false,
+    return: false,
+    approve: false,
+    order: (canCreate || canApprove) && ["DRAFT", "RECORDED", "APPROVED", "VERIFIED"].includes(status),
     revise: canApprove && isIssued && order.receipts.length === 0,
     cancel:
       ((isPending && (canCreate || canApprove) && (revision === 0 || canApprove)) || (isIssued && canApprove)) &&

@@ -88,26 +88,26 @@ interface Column {
 }
 
 const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(", ") || null;
-const number: Column = { label: "No.", width: 5, align: "center", cell: (_item, index) => ({ text: String(index + 1) }) };
+const number: Column = { label: "No", width: 5, align: "center", cell: (_item, index) => ({ text: String(index + 1) }) };
 
 const regularColumns: Column[] = [
-  { ...number, width: 7 },
+  { label: "NO", width: 8, align: "center", cell: (_item, index) => ({ text: String(index + 1) }) },
   {
-    label: "Nama obat/barang",
-    width: 60,
+    label: "Nama Obat / Barang",
+    width: 62,
     align: "left",
     cell: (item) => ({ text: item.medicine_name, note: joined(item.dosage_form, item.notes) }),
   },
-  { label: "Jumlah", width: 33, align: "left", cell: (item) => ({ text: `${item.qty_text} ${item.unit}`, note: item.pack }) },
+  { label: "Jumlah", width: 30, align: "left", cell: (item) => ({ text: `${item.qty_text} ${item.unit}`, note: item.pack }) },
 ];
 
-/** Tabel tujuh kolom surat psikotropika, OOT, dan prekursor; yang berbeda judul kolom nama dan zat aktifnya. */
+/** Tabel tujuh kolom surat psikotropika, OOT, dan prekursor sesuai template fisik. */
 const controlledColumns = (name: string, substance: string): Column[] => [
   number,
   { label: name, width: 23, align: "left", cell: (item) => ({ text: item.medicine_name }) },
   { label: substance, width: 18, align: "left", cell: (item) => ({ text: item.active_substance ?? "-" }) },
   {
-    label: "Bentuk dan kekuatan sediaan",
+    label: "Bentuk Kekuatan Sediaan",
     width: 17,
     align: "left",
     cell: (item) => ({ text: joined(item.dosage_form, item.strength) ?? "-" }),
@@ -120,7 +120,6 @@ const controlledColumns = (name: string, substance: string): Column[] => [
 interface Template {
   title: string;
   orientation: "portrait" | "landscape";
-  /** Sebutan barangnya di kalimat pembuka dan penutup surat. */
   goods: string;
   columns: Column[];
 }
@@ -128,22 +127,22 @@ interface Template {
 const TEMPLATES: Record<OrderType, Template> = {
   REGULAR: { title: "Surat Pesanan", orientation: "portrait", goods: "obat/barang", columns: regularColumns },
   PSYCHOTROPIC: {
-    title: "Surat Pesanan Psikotropika",
+    title: "Surat Pesanan Obat Mengandung Psikotropika",
     orientation: "landscape",
-    goods: "psikotropika",
-    columns: controlledColumns("Nama obat", "Zat aktif"),
+    goods: "Psikotropika Farmasi",
+    columns: controlledColumns("Nama Obat Mengandung Psikotropika Farmasi", "Zat Adiktif Psikotropika Farmasi"),
   },
   OOT: {
-    title: "Surat Pesanan Obat-Obat Tertentu",
+    title: "Surat Pesanan Obat Mengandung Obat-Obat Tertentu (OOT)",
     orientation: "landscape",
-    goods: "obat-obat tertentu",
-    columns: controlledColumns("Nama obat-obat tertentu", "Zat aktif obat-obat tertentu"),
+    goods: "OOT Farmasi",
+    columns: controlledColumns("Nama Obat Mengandung OOT Farmasi", "Zat Adiktif OOT Farmasi"),
   },
   PRECURSOR: {
     title: "Surat Pesanan Obat Mengandung Prekursor Farmasi",
     orientation: "landscape",
-    goods: "obat mengandung prekursor farmasi",
-    columns: controlledColumns("Nama obat mengandung prekursor farmasi", "Zat aktif prekursor farmasi"),
+    goods: "Prekursor Farmasi",
+    columns: controlledColumns("Nama Obat Mengandung Prekursor Farmasi", "Zat Adiktif Prekursor Farmasi"),
   },
 };
 
@@ -159,9 +158,9 @@ export function buildLetter({ pharmacy, supplier, order, items }: LetterContent,
   const isRegular = order.order_type === "REGULAR";
   const [watermark, note] = state === "FINAL" ? [null, null] : MARKS[state];
   const recipient: [string, string | null][] = [
-    ["Nama", supplier.name],
+    ["Nama PBF", supplier.name],
     ["Alamat", supplier.address],
-    ["Telepon", supplier.phone],
+    ["Telp", supplier.phone],
   ];
   return {
     order_type: order.order_type,
@@ -173,34 +172,46 @@ export function buildLetter({ pharmacy, supplier, order, items }: LetterContent,
     note,
     pharmacy,
     parties: isRegular
-      ? [{ heading: "Kepada Yth.", fields: recipient }]
+      ? [
+          {
+            heading: "Kepada",
+            fields: [
+              ["Yth", supplier.name],
+              ["Di.", supplier.address],
+            ] as [string, string | null][],
+          },
+        ]
       : [
           {
-            heading: "Yang bertanda tangan di bawah ini:",
+            heading: "Yang bertanda tangan dibawah ini :",
             fields: [
               ["Nama", pharmacy.pharmacist_name],
               ["Jabatan", PHARMACIST],
-              ["Nomor SIPA", pharmacy.sipa_no],
+              ["No.SIPA", pharmacy.sipa_no],
             ] as [string, string | null][],
           },
-          { heading: `Mengajukan pesanan ${goods} kepada:`, fields: recipient },
+          { heading: `Mengajukan Pesanan Obat mengandung ${goods} Kepada :`, fields: recipient },
         ],
-    intro: isRegular ? `Mohon dikirim ${goods} berikut:` : `Jenis ${goods} yang dipesan adalah:`,
+    intro: isRegular ? null : `Jenis obat mengandung ${goods} yang di pesan adalah :`,
     columns: columns.map(({ label, width, align }) => ({ label, width, align })),
     rows: items.map((item, index) => columns.map(({ cell }) => cell(item, index))),
     purpose: isRegular
       ? null
       : {
-          heading: "Pesanan tersebut akan digunakan untuk:",
+          heading: "Obat tersebut akan digunakan memenuhi kebutuhan :",
           fields: [
-            ["Nama sarana", pharmacy.pharmacy_name],
+            ["Nama Sarana", pharmacy.pharmacy_name],
             ["Alamat", pharmacy.address],
-            ["Nomor SIA", pharmacy.sia_no],
+            ["SIA", pharmacy.sia_no],
           ] as [string, string | null][],
         },
     notes: order.notes,
     place_date: `${pharmacy.city ?? "...................."}, ${longDate.format(new Date(`${order.order_date}T00:00:00Z`))}`,
-    signature: { role: PHARMACIST, name: pharmacy.pharmacist_name, license: pharmacy.sipa_no && `SIPA ${pharmacy.sipa_no}` },
+    signature: {
+      role: isRegular ? PHARMACIST : null,
+      name: pharmacy.pharmacist_name,
+      license: pharmacy.sipa_no && `SIPA : ${pharmacy.sipa_no}`,
+    },
   };
 }
 

@@ -204,20 +204,50 @@ export async function listItems(db: Executor, prescriptionIds: readonly string[]
   return result.rows;
 }
 
-/** Instruksi dokter ini lebih dulu, lalu yang paling sering dan paling baru dipakai. */
+/** Instruksi dokter ini dan daftar global lebih dulu, lalu yang paling sering dan paling baru dipakai. */
 export async function suggestInstructions(db: Executor, doctorId: string | null, query: string) {
   const isOwn = sql`(doctor_id = ${doctorId}::uuid) is true`;
+  const isGlobal = sql`doctor_id is null`;
   const result = await db.execute<{ instruction_text: string; is_own: boolean }>(sql`
     select instruction_text, is_own from (
-      select distinct on (normalized_text) instruction_text, use_count, last_used_at, ${isOwn} as is_own
+      select distinct on (normalized_text) instruction_text, use_count, last_used_at, ${isOwn} as is_own, ${isGlobal} as is_global
       from dosage_instruction_history
       where normalized_text like ${contains(query)}
-      order by normalized_text, ${isOwn} desc, use_count desc
+      order by normalized_text, ${isGlobal} desc, ${isOwn} desc, use_count desc
     ) suggestions
-    order by is_own desc, use_count desc, last_used_at desc, instruction_text
-    limit 10
+    order by is_global desc, is_own desc, last_used_at desc, use_count desc, instruction_text
+    limit 20
   `);
   return result.rows;
+}
+
+export async function listGlobalInstructions(db: Executor, query: string) {
+  const result = await db.execute<{ id: string; instruction_text: string; created_at: string }>(sql`
+    select id, instruction_text, ${iso(sql`created_at`)} as created_at
+    from dosage_instruction_history
+    where doctor_id is null
+      ${query ? sql`and normalized_text like ${contains(query)}` : sql``}
+    order by lower(instruction_text), id
+  `);
+  return result.rows;
+}
+
+export async function createGlobalInstruction(db: Executor, text: string, normalized: string, now: Date) {
+  const result = await db.execute<{ id: string; instruction_text: string; created_at: string }>(sql`
+    insert into dosage_instruction_history (doctor_id, instruction_text, normalized_text, last_used_at, created_at)
+    values (null, ${text}, ${normalized}, ${now}, ${now})
+    on conflict (doctor_id, normalized_text) do update
+    set instruction_text = excluded.instruction_text, last_used_at = excluded.last_used_at
+    returning id, instruction_text, ${iso(sql`created_at`)} as created_at
+  `);
+  return result.rows[0]!;
+}
+
+export async function deleteGlobalInstruction(db: Executor, id: string) {
+  const result = await db.execute<{ id: string }>(sql`
+    delete from dosage_instruction_history where id = ${id} and doctor_id is null returning id
+  `);
+  return result.rows.length > 0;
 }
 
 /** Hanya teks instruksinya yang disimpan; tidak ada kaitan ke pasien maupun resep. */
