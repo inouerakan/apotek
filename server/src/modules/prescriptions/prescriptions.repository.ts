@@ -244,10 +244,10 @@ export async function createGlobalInstruction(db: Executor, text: string, normal
 }
 
 export async function deleteGlobalInstruction(db: Executor, id: string) {
-  const result = await db.execute<{ id: string }>(sql`
-    delete from dosage_instruction_history where id = ${id} and doctor_id is null returning id
+  const result = await db.execute<{ id: string; instruction_text: string }>(sql`
+    delete from dosage_instruction_history where id = ${id} and doctor_id is null returning id, instruction_text
   `);
-  return result.rows.length > 0;
+  return result.rows[0];
 }
 
 /** Hanya teks instruksinya yang disimpan; tidak ada kaitan ke pasien maupun resep. */

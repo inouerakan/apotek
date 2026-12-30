@@ -29,6 +29,7 @@ export async function createMedicine(
       name: options.name ?? unique("Obat Uji"),
       baseUnitId: await unitId(session, options.unit),
       minStock: options.minStock ?? 0,
+      purchaseOrderType: "REGULAR",
     }),
   );
   if (options.price !== undefined) {
@@ -52,16 +53,47 @@ export interface StockInput {
   batchNo?: string;
 }
 
-const invoiceItem = ({ medicineId, qty, cost = 1_000, expiry, batchNo }: StockInput) => ({
-  medicineId,
-  quantity: qty,
-  unitCost: cost,
-  expiryDate: expiry,
-  batchNo,
-});
+/** Tanggal yang tidak pernah terlewati jam tes. */
+export const FAR_EXPIRY = "2035-12-31";
 
-export const draftInvoice = async (session: Session, items: StockInput[], extra: Record<string, unknown> = {}) =>
-  ok(await session.post("/purchase-invoices", { purchaseDate: "2026-06-15", items: items.map(invoiceItem), ...extra }));
+/** Surat pesanan yang sudah dikirim, cukup untuk semua `lines`. Hasilnya: ID baris surat untuk setiap obat. */
+export async function orderedItems(session: Session, supplierId: string, lines: { medicineId: string; unitId?: string; qty: number | string }[]) {
+  const totals = new Map<string, { medicineId: string; unitId?: string; quantity: number }>();
+  for (const { medicineId, unitId, qty } of lines) {
+    const line = totals.get(medicineId) ?? { medicineId, unitId, quantity: 0 };
+    totals.set(medicineId, { ...line, quantity: line.quantity + Number(qty) });
+  }
+  const items = [...totals.values()];
+  const draft = ok(
+    await session.submit("/purchase-orders", { source: "DIGITAL", orderType: "REGULAR", supplierId, orderDate: "2026-06-01", items }),
+  );
+  const order = ok(await session.post(`/purchase-orders/${draft.id}/order`, { expectedVersion: draft.version }));
+  return new Map<string, string>(order.items.map((item: { id: string; medicine_id: string }) => [item.medicine_id, item.id]));
+}
+
+export const createSupplier = async (session: Session, name = unique("PBF Uji")): Promise<string> =>
+  ok(await session.post("/suppliers", { name })).id;
+
+/** Faktur draf beserta surat pesanan yang mendasarinya. */
+export async function draftInvoice(session: Session, items: StockInput[], extra: Record<string, unknown> = {}) {
+  const supplierId = await createSupplier(session);
+  const ordered = await orderedItems(session, supplierId, items);
+  return ok(
+    await session.post("/purchase-invoices", {
+      purchaseDate: "2026-06-15",
+      supplierId,
+      items: items.map(({ medicineId, qty, cost = 1_000, expiry, batchNo }) => ({
+        medicineId,
+        quantity: qty,
+        unitCost: cost,
+        expiryDate: expiry ?? FAR_EXPIRY,
+        batchNo,
+        purchaseOrderItemId: ordered.get(medicineId),
+      })),
+      ...extra,
+    }),
+  );
+}
 
 /** Stok masuk lewat jalur yang sama dengan pengguna: faktur dibuat lalu diposting. */
 export async function receiveStock(session: Session, ...items: StockInput[]) {

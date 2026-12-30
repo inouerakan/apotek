@@ -142,6 +142,12 @@ export function MedicineFormModal({ medicine = null, onClose, onSaved }) {
             options={Object.entries(ORDER_TYPES).map(([value, label]) => ({ value, label }))}
             {...form.field("purchaseOrderType")}
           />
+          {!["", "REGULAR"].includes(form.values.purchaseOrderType) && (
+            <>
+              <PillInput label="Zat aktif" helper="Dicetak di surat pesanan golongan ini." maxLength={160} {...form.field("genericName")} />
+              <PillInput label="Bentuk sediaan" placeholder="Tablet, sirup, salep" maxLength={60} {...form.field("dosageForm")} />
+            </>
+          )}
           <PillInput label="SKU" helper="Boleh kosong." maxLength={40} inputClassName="font-mono" {...form.field("sku")} />
         </div>
       </FormModal>

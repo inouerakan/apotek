@@ -411,6 +411,32 @@ export const returnOrder = (ctx: Context, id: string, expectedVersion: number, r
     },
   });
 
+/** Memeriksa isi surat, lalu menyimpannya sebagai dokumen revisi ini. Sesudahnya hanya bisa diubah lewat revisi. */
+async function issueDocument(tx: Tx, ctx: Context, order: Order) {
+  const isManual = order.source === "MANUAL";
+  await activeSupplier(tx, order.supplierId);
+  if (order.status === "IN_REVIEW") {
+    const medicines = await lookupMedicines(tx, (await itemsOf(tx, order.id)).map((item) => item.medicineId));
+    for (const medicine of medicines.values()) {
+      assertActive(medicine);
+      assertOrderType(medicine, order.orderType);
+    }
+  } else {
+    await refreshItems(tx, order);
+  }
+  const { settings, content } = await currentContent(tx, order);
+  if (!isManual) assertComplete(content);
+  await tx.insert(purchaseOrderDocuments).values({
+    purchaseOrderId: order.id,
+    revision: order.revision,
+    contentJson: content,
+    isSample: !isManual && !settings.orderLettersVerifiedAt,
+    approvedAt: ctx.now,
+    approvedBy: ctx.actor.userId,
+  });
+  return { approvedAt: ctx.now, approvedBy: ctx.actor.userId };
+}
+
 /** Pengesahan surat digital, atau verifikasi catatan terhadap foto atau PDF surat manual. */
 export const approveOrder = (ctx: Context, id: string, expectedVersion: number) =>
   transition(ctx, id, {
@@ -419,71 +445,26 @@ export const approveOrder = (ctx: Context, id: string, expectedVersion: number) 
     work: async (tx, order) => {
       const isManual = order.source === "MANUAL";
       assertStatus(order, [isManual ? "RECORDED" : "IN_REVIEW"], isManual ? "diverifikasi" : "disahkan");
-      await activeSupplier(tx, order.supplierId);
       if (isManual) {
         const a = purchaseOrderAttachments;
         const original = await tx.$count(a, and(eq(a.purchaseOrderId, id), isNull(a.removedAt)));
         if (original === 0) throw new AppError("CONFLICT", "Unggah foto atau PDF surat aslinya sebelum memverifikasi.");
-        await refreshItems(tx, order);
-      } else {
-        const medicines = await lookupMedicines(tx, (await itemsOf(tx, id)).map((item) => item.medicineId));
-        for (const medicine of medicines.values()) {
-          assertActive(medicine);
-          assertOrderType(medicine, order.orderType);
-        }
       }
-      const { settings, content } = await currentContent(tx, order);
-      if (!isManual) assertComplete(content);
-      await tx.insert(purchaseOrderDocuments).values({
-        purchaseOrderId: id,
-        revision: order.revision,
-        contentJson: content,
-        isSample: !isManual && !settings.orderLettersVerifiedAt,
-        approvedAt: ctx.now,
-        approvedBy: ctx.actor.userId,
-      });
-      return { status: isManual ? "VERIFIED" : "APPROVED", approvedAt: ctx.now, approvedBy: ctx.actor.userId };
+      return { status: isManual ? "VERIFIED" : "APPROVED", ...(await issueDocument(tx, ctx, order)) };
     },
   });
 
+/** Surat yang belum disahkan ikut disahkan di sini, jadi penandanya harus berhak mengesahkan. */
 export const markOrdered = (ctx: Context, id: string, expectedVersion: number) =>
   transition(ctx, id, {
     action: "order",
     expectedVersion,
     work: async (tx, order) => {
-      assertStatus(order, ["DRAFT", "RECORDED", "APPROVED", "VERIFIED"], "ditandai sudah dipesan");
-      if (order.status === "DRAFT" || order.status === "RECORDED") {
-        const isManual = order.source === "MANUAL";
-        await activeSupplier(tx, order.supplierId);
-        if (isManual) {
-          await refreshItems(tx, order);
-        } else {
-          await refreshItems(tx, order);
-          const medicines = await lookupMedicines(tx, (await itemsOf(tx, id)).map((item) => item.medicineId));
-          for (const medicine of medicines.values()) {
-            assertActive(medicine);
-            assertOrderType(medicine, order.orderType);
-          }
-        }
-        const { settings, content } = await currentContent(tx, order);
-        if (!isManual) assertComplete(content);
-        await tx.insert(purchaseOrderDocuments).values({
-          purchaseOrderId: id,
-          revision: order.revision,
-          contentJson: content,
-          isSample: !isManual && !settings.orderLettersVerifiedAt,
-          approvedAt: ctx.now,
-          approvedBy: ctx.actor.userId,
-        });
-        return {
-          status: "ORDERED",
-          approvedAt: ctx.now,
-          approvedBy: ctx.actor.userId,
-          orderedAt: ctx.now,
-          orderedBy: ctx.actor.userId,
-        };
-      }
-      return { status: "ORDERED", orderedAt: ctx.now, orderedBy: ctx.actor.userId };
+      assertStatus(order, [...AWAITING_APPROVAL, "APPROVED", "VERIFIED"], "ditandai sudah dipesan");
+      const ordered = { status: "ORDERED" as const, orderedAt: ctx.now, orderedBy: ctx.actor.userId };
+      if (!AWAITING_APPROVAL.includes(order.status)) return ordered;
+      requirePermission(ctx, "purchase_orders.approve");
+      return { ...ordered, ...(await issueDocument(tx, ctx, order)) };
     },
   });
 

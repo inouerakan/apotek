@@ -368,7 +368,8 @@ describe("Ekspor", () => {
     expect(await rows({ type: "STOCK_MOVEMENTS", filters: { ...june, movementType: "DISPENSE_OUT" } })).toBe(1);
     expect(await rows({ type: "PURCHASES", filters: { ...june, status: "POSTED" } })).toBe(2);
     expect(await rows({ type: "PRESCRIPTIONS", filters: { ...june, doctorId: otherDoctor.id } })).toBe(0);
-    expect(await rows({ type: "STOCK", filters: { orderType: "NONE" } })).toBeGreaterThan(0);
+    expect(await rows({ type: "STOCK", filters: { orderType: "REGULAR" } })).toBeGreaterThan(0);
+    expect(await rows({ type: "STOCK", filters: { orderType: "NONE" } })).toBe(0);
     expect(await rows({ type: "STOCK", filters: { orderType: "OOT" } })).toBe(0);
     expect((await admin.post("/exports", { type: "STOCK", format: "CSV", filters: { receiptNo: "X" } })).status).toBe(422);
   });

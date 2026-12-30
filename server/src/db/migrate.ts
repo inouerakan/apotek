@@ -17,6 +17,7 @@ const DELETABLE = [
   "role_permissions",
   "purchase_invoice_items",
   "purchase_order_items",
+  "dosage_instruction_history",
 ];
 const APPEND_ONLY = [
   "stock_movements",

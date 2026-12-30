@@ -60,7 +60,7 @@ function NextStep({ order, isManual }) {
       </Notice>
     );
   }
-  if (order.status === "DRAFT") return <Notice tone="warning">Draf surat siap. Setelah dikirim ke PBF, tekan Tandai sudah dipesan.</Notice>;
+  if (order.status === "DRAFT") return <Notice tone="warning">Cetakan surat ini masih bertanda DRAFT. Tekan Tandai sudah dipesan untuk mengesahkannya, lalu cetak, tanda tangani, dan kirim ke PBF.</Notice>;
   if (order.status === "IN_REVIEW") return <Notice tone="warning">Isi surat terkunci dan menunggu pengesahan apoteker.</Notice>;
   if (order.status === "APPROVED") return <Notice>Cetak, tanda tangani, dan stempel suratnya. Setelah dikirim ke PBF, tandai sudah dipesan.</Notice>;
   if (order.status === "VERIFIED") return <Notice>Catatan sudah cocok dengan surat aslinya. Setelah surat dikirim ke PBF, tandai sudah dipesan.</Notice>;
@@ -80,7 +80,7 @@ function actionsFor(order, allow) {
     submit: false,
     return: false,
     approve: false,
-    order: (canCreate || canApprove) && ["DRAFT", "RECORDED", "APPROVED", "VERIFIED"].includes(status),
+    order: isPending ? canApprove : canCreate && ["APPROVED", "VERIFIED"].includes(status),
     revise: canApprove && isIssued && order.receipts.length === 0,
     cancel:
       ((isPending && (canCreate || canApprove) && (revision === 0 || canApprove)) || (isIssued && canApprove)) &&
@@ -120,8 +120,15 @@ function dialogFor(action, { order, isManual }) {
         },
     order: {
       title: "Tandai sudah dipesan",
-      confirmLabel: "Sudah dikirim ke PBF",
-      children: "Pakai setelah surat bertanda tangan benar-benar dikirim ke PBF. Sesudah ini barangnya bisa dicatat lewat faktur.",
+      ...(!isManual && ["DRAFT", "IN_REVIEW"].includes(order.status)
+        ? {
+            confirmLabel: "Sahkan dan tandai dipesan",
+            children: "Surat ini disahkan atas nama Anda. Isinya, identitas apotek, dan data PBF hanya bisa diubah lagi lewat revisi. Cetak dan kirim suratnya sesudah ini.",
+          }
+        : {
+            confirmLabel: "Sudah dikirim ke PBF",
+            children: "Pakai setelah surat bertanda tangan benar-benar dikirim ke PBF. Sesudah ini barangnya bisa dicatat lewat faktur.",
+          }),
       done: `${no} ditandai sudah dipesan.`,
     },
     revise: {

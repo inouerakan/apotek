@@ -339,6 +339,30 @@ describe("riwayat aturan pakai", () => {
     );
     expect(rows.map((row) => row.use_count)).toEqual([10, 10, 10]);
   });
+
+  it("menyimpan daftar global yang dipakai bersama, dan mencatat penambahan serta penghapusannya", async () => {
+    const tag = unique("global").toLowerCase();
+    const list = async (session: Session) =>
+      (ok(await session.get(`/dosage-instructions?q=${encodeURIComponent(tag)}`)) as { id: string; instruction_text: string }[]).map((row) => row.instruction_text);
+    const created = ok(await doctor.session.post("/dosage-instructions", { instructionText: `2 x 1 ${tag}` }));
+    expect(ok(await pharmacist.post("/dosage-instructions", { instructionText: `2 X 1  ${tag}` })).id).toBe(created.id);
+    expect([await list(doctor.session), await list(cashier)]).toEqual([[`2 X 1  ${tag}`], [`2 X 1  ${tag}`]]);
+
+    const remove = (session: Session) => session.post(`/dosage-instructions/${created.id}/delete`);
+    expect((await cashier.post("/dosage-instructions", { instructionText: tag })).status).toBe(403);
+    expect([(await remove(cashier)).status, (await remove(doctor.session)).status]).toEqual([403, 403]);
+    expect((await remove(pharmacist)).status).toBe(200);
+    expect((await remove(pharmacist)).status).toBe(404);
+    expect(await list(pharmacist)).toEqual([]);
+    const { rows } = await t.owner.query("select action from audit_logs where entity_id = $1 order by created_at, id", [created.id]);
+    expect(rows.map((row) => row.action).sort()).toEqual(["dosage_instruction.create", "dosage_instruction.create", "dosage_instruction.delete"]);
+  });
+
+  it("tidak memasukkan tulisan dari resep ke daftar global", async () => {
+    const text = `Dari resep ${unique("uji")}`;
+    await createPrescription(pharmacist, simple({ doctorId: doctor.id, items: [{ medicineId: medicine.id, quantityPrescribed: 1, dosageInstruction: text }] }));
+    expect(ok(await pharmacist.get(`/dosage-instructions?q=${encodeURIComponent(text)}`))).toEqual([]);
+  });
 });
 
 describe("biaya konsultasi per resep", () => {

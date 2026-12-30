@@ -10,7 +10,7 @@ import { PatientFormModal } from "../patients/PatientFormModal";
 import { Button, Combobox, DateField, PillInput, QtyInput, Textarea } from "../ui";
 
 let nextKey = 0;
-const emptyItem = () => ({ key: ++nextKey, id: null, medicine: null, name: "", unit: "", quantity: "", dosage: "", dispensed: 0 });
+const emptyItem = () => ({ key: ++nextKey, id: null, medicine: null, name: "", unit: "", quantity: "", dosage: "", notes: "", dispensed: 0 });
 const itemOf = (item) => ({
   key: ++nextKey,
   id: item.id ?? null,
@@ -21,6 +21,8 @@ const itemOf = (item) => ({
   unit: item.unit,
   quantity: toQtyInput(item.quantity_prescribed),
   dosage: item.dosage_instruction ?? "",
+  /** Tidak punya isian di sini, tetapi catatan lama ikut dikirim supaya tidak terhapus saat resep diubah. */
+  notes: item.notes ?? "",
   dispensed: item.quantity_dispensed ?? 0,
 });
 
@@ -79,16 +81,13 @@ export function PrescriptionFormModal({ prescription = null, continuation = null
         patientId: current.patient.id,
         prescriptionDate: current.prescriptionDate,
         validUntil: current.validUntil,
-        repeatSchedule: "ONCE",
-        periodStart: null,
-        periodEnd: null,
         notes: current.notes,
         items: current.items.map((item) => ({
           ...(item.id ? { id: item.id } : {}),
           ...(item.medicine ? { medicineId: item.medicine.id } : { medicineId: null, medicineName: item.name, unit: item.unit }),
           quantityPrescribed: item.quantity.replace(",", "."),
           dosageInstruction: item.dosage,
-          notes: "",
+          notes: item.notes,
         })),
       };
       if (prescription) {

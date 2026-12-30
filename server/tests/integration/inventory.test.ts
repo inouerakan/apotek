@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, LONG_SESSION, type Session, type TestApp } from "../helpers/app.js";
-import { batchesOf, createMedicine, draftInvoice, ok, receiveStock, stockOf, unitId } from "../helpers/fixtures.js";
+import { batchesOf, createMedicine, createSupplier, draftInvoice, FAR_EXPIRY, ok, orderedItems, receiveStock, stockOf, unitId } from "../helpers/fixtures.js";
 
 let t: TestApp;
 let admin: Session;
@@ -64,8 +64,14 @@ describe("faktur pembelian", () => {
 
   it("menghitung harga pokok per satuan dasar dari satuan beli dan diskon baris", async () => {
     const boxId = await unitId(pharmacist, "Box");
+    const supplierId = await createSupplier(pharmacist);
+    const purchaseOrderItemId = (await orderedItems(pharmacist, supplierId, [{ medicineId: medicine.id, qty: 300 }])).get(medicine.id);
     const send = (item: Record<string, unknown>) =>
-      pharmacist.post("/purchase-invoices", { purchaseDate: "2026-06-15", items: [{ medicineId: medicine.id, unitCost: 100_000, ...item }] });
+      pharmacist.post("/purchase-invoices", {
+        purchaseDate: "2026-06-15",
+        supplierId,
+        items: [{ medicineId: medicine.id, unitCost: 100_000, expiryDate: FAR_EXPIRY, purchaseOrderItemId, ...item }],
+      });
     expect(await send({ unitId: boxId, quantity: 1 })).toMatchObject({ status: 422, body: { code: "VALIDATION_ERROR" } });
 
     ok(await pharmacist.put(`/medicines/${medicine.id}/conversions`, { conversions: [{ unitId: boxId, toBaseFactor: 100 }] }));
@@ -77,13 +83,19 @@ describe("faktur pembelian", () => {
     expect(await batchesOf(pharmacist, medicine.id)).toMatchObject([{ received_qty: 300, unit_cost: 917 }]);
   });
 
-  it("menolak jumlah pecahan untuk satuan utuh, diskon berlebih, dan total kiriman client", async () => {
+  it("menolak jumlah pecahan untuk satuan utuh, diskon berlebih, total kiriman client, dan baris tanpa surat pesanan atau kedaluwarsa", async () => {
+    const supplierId = await createSupplier(pharmacist);
+    const purchaseOrderItemId = (await orderedItems(pharmacist, supplierId, [{ medicineId: medicine.id, qty: 5 }])).get(medicine.id);
     const send = (item: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
       pharmacist.post("/purchase-invoices", {
         purchaseDate: "2026-06-15",
-        items: [{ medicineId: medicine.id, quantity: 1, unitCost: 1_000, ...item }],
+        supplierId,
+        items: [{ medicineId: medicine.id, quantity: 1, unitCost: 1_000, expiryDate: FAR_EXPIRY, purchaseOrderItemId, ...item }],
         ...extra,
       });
+    expect((await send({})).status).toBe(201);
+    expect((await send({ purchaseOrderItemId: undefined })).status).toBe(422);
+    expect((await send({ expiryDate: undefined })).status).toBe(422);
     expect((await send({ quantity: 1.5 })).status).toBe(422);
     expect((await send({ lineDiscount: 1_001 })).status).toBe(422);
     expect((await send({}, { discountAmount: 1_001 })).status).toBe(422);
@@ -125,12 +137,16 @@ describe("faktur pembelian", () => {
       ok(await pharmacist.post("/suppliers", { name: "Supplier Uji Satu" })),
       ok(await pharmacist.post("/suppliers", { name: "Supplier Uji Dua" })),
     ];
+    const ordered = new Map<string, string | undefined>();
+    for (const { id } of [first, second]) {
+      ordered.set(id, (await orderedItems(pharmacist, id, [{ medicineId: medicine.id, qty: 5 }])).get(medicine.id));
+    }
     const send = (supplierId: string) =>
       pharmacist.post("/purchase-invoices", {
         supplierId,
         supplierInvoiceNo: "INV/001",
         purchaseDate: "2026-06-15",
-        items: [{ medicineId: medicine.id, quantity: 1, unitCost: 1 }],
+        items: [{ medicineId: medicine.id, quantity: 1, unitCost: 1, expiryDate: FAR_EXPIRY, purchaseOrderItemId: ordered.get(supplierId) }],
       });
     const original = ok(await send(first.id));
     expect((await send(first.id)).body.code).toBe("DUPLICATE_INVOICE");
@@ -140,12 +156,14 @@ describe("faktur pembelian", () => {
   });
 
   it("mengubah draf dengan pemeriksaan versi dan mengunci faktur terposting", async () => {
-    const draft = await draftInvoice(pharmacist, [{ medicineId: medicine.id, qty: 1 }]);
+    const draft = await draftInvoice(pharmacist, [{ medicineId: medicine.id, qty: 7 }]);
+    const [{ purchase_order_item_id: purchaseOrderItemId }] = draft.items;
     const change = (expectedVersion: number) =>
       pharmacist.patch(`/purchase-invoices/${draft.id}`, {
         expectedVersion,
         purchaseDate: "2026-06-10",
-        items: [{ medicineId: medicine.id, quantity: 7, unitCost: 2_000 }],
+        supplierId: draft.supplier_id,
+        items: [{ medicineId: medicine.id, quantity: 7, unitCost: 2_000, expiryDate: FAR_EXPIRY, purchaseOrderItemId }],
       });
     expect(ok(await change(1))).toMatchObject({ version: 2, grand_total_cost: 14_000, purchase_date: "2026-06-10" });
     expect((await change(1)).body.code).toBe("VERSION_CONFLICT");
@@ -232,7 +250,7 @@ describe("ketersediaan", () => {
   it("menemukan obat dari potongan kata apa pun, termasuk kekuatannya", async () => {
     const baseUnitId = await unitId(pharmacist);
     for (const strength of ["250 mg", "500 mg"]) {
-      const { id } = ok(await pharmacist.post("/medicines", { name: "Carisilin", genericName: "Zat Uji", strength, baseUnitId }));
+      const { id } = ok(await pharmacist.post("/medicines", { name: "Carisilin", genericName: "Zat Uji", strength, baseUnitId, purchaseOrderType: "REGULAR" }));
       await receiveStock(pharmacist, { medicineId: id, qty: 5, batchNo: "CARI-1" });
     }
     const found = async (path: string, search: string) =>

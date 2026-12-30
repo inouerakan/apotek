@@ -514,13 +514,20 @@ export const listGlobalInstructions = (ctx: Context, query: string | undefined) 
 export async function createGlobalInstruction(ctx: Context, text: string) {
   const normalized = normalizeInstruction(text);
   if (!normalized) throw invalid("Aturan pakai wajib diisi.");
-  return repository.createGlobalInstruction(ctx.db, text.trim(), normalized, ctx.now);
+  return inTransaction(ctx.db, async (tx) => {
+    const created = await repository.createGlobalInstruction(tx, text.trim(), normalized, ctx.now);
+    await audit(tx, ctx, { action: "dosage_instruction.create", entityType: "dosage_instruction", entityId: created.id, after: created });
+    return created;
+  });
 }
 
 export async function deleteGlobalInstruction(ctx: Context, id: string) {
-  const deleted = await repository.deleteGlobalInstruction(ctx.db, id);
-  if (!deleted) throw notFound("Aturan pakai");
-  return { id };
+  return inTransaction(ctx.db, async (tx) => {
+    const deleted = await repository.deleteGlobalInstruction(tx, id);
+    if (!deleted) throw notFound("Aturan pakai");
+    await audit(tx, ctx, { action: "dosage_instruction.delete", entityType: "dosage_instruction", entityId: id, before: deleted });
+    return { id };
+  });
 }
 
 export async function printData(ctx: Context, id: string) {

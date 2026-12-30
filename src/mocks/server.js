@@ -90,6 +90,11 @@ function seed() {
   save();
 }
 
+/** Daftar awalnya diambil dari resep contoh; yang dihapus hanya ditandai supaya nomor ID tidak terpakai ulang. */
+const dosages = () =>
+  (db.dosages ??= [...new Set(db.prescriptions.flatMap((rx) => rx.items.map((item) => item.dosage_instruction)).filter(Boolean))].map(
+    (instruction_text, index) => ({ id: `mock-aturan-pakai-${index + 1}`, instruction_text })
+  ));
 const find = (rows, id, label) => rows.find((row) => row.id === id) ?? refuse("NOT_FOUND", `${label} tidak ditemukan.`);
 const nextId = (prefix, rows) => `mock-${prefix}-${rows.length + 1}`;
 const numberFor = (prefix, date, rows) => `${prefix}-${date.slice(2).replaceAll("-", "")}-${String(rows.length + 1).padStart(5, "0")}`;
@@ -579,6 +584,18 @@ const ROUTES = {
   "POST /prescriptions/:id/archive": ({ id }) => ok(changePrescription(id, {}, (rx) => Object.assign(rx, { status: "ARCHIVED" }))),
   "POST /prescriptions/:id/restore": ({ id }) => ok(changePrescription(id, {}, (rx) => Object.assign(rx, { status: "ACTIVE" }))),
   "GET /prescriptions/:id/continuation-suggestions": ({ id }) => ok(continuation(id)),
+  "GET /dosage-instructions": ({ query }) => ok(dosages().filter((row) => !row.removed && matches(query.q, row.instruction_text))),
+  "POST /dosage-instructions": ({ body }) => {
+    const known = dosages().find((row) => row.instruction_text.toLowerCase() === body.instructionText.toLowerCase());
+    if (known) return ok(Object.assign(known, { removed: false }));
+    const created = { id: nextId("aturan-pakai", dosages()), instruction_text: body.instructionText };
+    db.dosages.push(created);
+    return ok(created);
+  },
+  "POST /dosage-instructions/:id/delete": ({ id }) => {
+    find(dosages(), id, "Aturan pakai").removed = true;
+    return ok({ id });
+  },
   "GET /dosage-instructions/suggestions": ({ query }) => {
     const known = new Map();
     for (const item of db.prescriptions.flatMap((rx) => rx.items)) if (item.dosage_instruction) known.set(item.dosage_instruction, (known.get(item.dosage_instruction) ?? 0) + 1);

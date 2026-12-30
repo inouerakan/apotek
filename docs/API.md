@@ -4,7 +4,7 @@ Dibuat otomatis dari kode dengan `npm run docs:api` di folder `server`. Jangan d
 
 Bentuk respons, kode error, dan aturan umum ada di [DATA_CONTRACT.md](DATA_CONTRACT.md).
 
-Jumlah endpoint: 130, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
+Jumlah endpoint: 133, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
 
 ## Autentikasi
 
@@ -268,6 +268,7 @@ Body `POST /api/v1/medicines`
 {
   name: string
   baseUnitId: uuid
+  purchaseOrderType: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR"
   sku?: string | null
   genericName?: string | null
   brandName?: string | null
@@ -276,7 +277,6 @@ Body `POST /api/v1/medicines`
   strength?: string | null
   barcode?: string | null
   minStock?: string,number
-  purchaseOrderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | null
 }
 ```
 
@@ -286,6 +286,7 @@ Body `PATCH /api/v1/medicines/:id`
 {
   name?: string
   baseUnitId?: uuid
+  purchaseOrderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR"
   sku?: string | null
   genericName?: string | null
   brandName?: string | null
@@ -294,7 +295,6 @@ Body `PATCH /api/v1/medicines/:id`
   strength?: string | null
   barcode?: string | null
   minStock?: string,number
-  purchaseOrderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | null
 }
 ```
 
@@ -632,8 +632,8 @@ Body `POST /api/v1/purchase-invoices`
     unitCost: integer
     lineDiscount?: integer
     batchNo?: string | null
-    expiryDate?: string | "" | null
-    purchaseOrderItemId?: uuid | null
+    expiryDate: string
+    purchaseOrderItemId: uuid
   }]
 }
 ```
@@ -655,8 +655,8 @@ Body `PATCH /api/v1/purchase-invoices/:id`
     unitCost: integer
     lineDiscount?: integer
     batchNo?: string | null
-    expiryDate?: string | "" | null
-    purchaseOrderItemId?: uuid | null
+    expiryDate: string
+    purchaseOrderItemId: uuid
   }]
 }
 ```
@@ -798,7 +798,10 @@ Body `POST /api/v1/inventory/adjustments`
 | `POST /api/v1/prescriptions/:id/cancel` | `prescriptions.cancel` | Membatalkan resep yang obatnya belum diserahkan |
 | `GET /api/v1/prescriptions/:id/print-data` | `prescriptions.read.all` atau `prescriptions.read.own` | Data surat resep |
 | `GET /api/v1/prescriptions/:id/continuation-suggestions` | `prescriptions.create` | Bahan resep periode berikutnya; tidak membuat resep |
-| `GET /api/v1/dosage-instructions/suggestions` | `prescriptions.create` | Saran teks aturan pakai dari riwayat |
+| `GET /api/v1/dosage-instructions/suggestions` | `prescriptions.create` | Saran teks aturan pakai dari daftar global dan riwayat |
+| `GET /api/v1/dosage-instructions` | `medicines.read` atau `prescriptions.create` | Daftar global aturan pakai |
+| `POST /api/v1/dosage-instructions` | `medicines.create` atau `medicines.update` atau `prescriptions.create` | Menambahkan aturan pakai global |
+| `POST /api/v1/dosage-instructions/:id/delete` | `medicines.create` atau `medicines.update` | Menghapus aturan pakai global |
 
 Query `GET /api/v1/prescriptions`
 
@@ -913,6 +916,22 @@ Query `GET /api/v1/dosage-instructions/suggestions`
 ```ts
 {
   q?: string
+}
+```
+
+Query `GET /api/v1/dosage-instructions`
+
+```ts
+{
+  q?: string
+}
+```
+
+Body `POST /api/v1/dosage-instructions`
+
+```ts
+{
+  instructionText: string
 }
 ```
 

@@ -89,9 +89,10 @@ describe("pasien", () => {
 });
 
 describe("obat", () => {
+  const purchaseOrderType = "REGULAR";
   it("menolak obat kembar dan menghormati kekuatan yang berbeda", async () => {
     const baseUnitId = await unitId(pharmacist);
-    const create = (strength: string) => pharmacist.post("/medicines", { name: "Obat Kembar", strength, baseUnitId });
+    const create = (strength: string) => pharmacist.post("/medicines", { name: "Obat Kembar", strength, baseUnitId, purchaseOrderType });
     expect((await create("500 mg")).status).toBe(201);
     expect((await create("500 MG")).body.code).toBe("CONFLICT");
     expect((await create("250 mg")).status).toBe(201);
@@ -99,10 +100,10 @@ describe("obat", () => {
 
   it("mengurutkan menurut nama, kecuali barcode yang persis dicari", async () => {
     const baseUnitId = await unitId(pharmacist);
-    ok(await pharmacist.post("/medicines", { name: "Urut Zeta", baseUnitId }));
-    ok(await pharmacist.post("/medicines", { name: "Urut Alfa", barcode: "8990000999001", baseUnitId }));
-    ok(await pharmacist.post("/medicines", { name: "Urut 8990000999002", baseUnitId }));
-    ok(await pharmacist.post("/medicines", { name: "Urut Beta", barcode: "8990000999002", baseUnitId }));
+    ok(await pharmacist.post("/medicines", { name: "Urut Zeta", baseUnitId, purchaseOrderType }));
+    ok(await pharmacist.post("/medicines", { name: "Urut Alfa", barcode: "8990000999001", baseUnitId, purchaseOrderType }));
+    ok(await pharmacist.post("/medicines", { name: "Urut 8990000999002", baseUnitId, purchaseOrderType }));
+    ok(await pharmacist.post("/medicines", { name: "Urut Beta", barcode: "8990000999002", baseUnitId, purchaseOrderType }));
     const names = async (search: string) => ok(await pharmacist.get(`/medicines?search=${search}`)).map((row: { name: string }) => row.name);
     expect(await names("urut")).toEqual(["Urut 8990000999002", "Urut Alfa", "Urut Beta", "Urut Zeta"]);
     expect(await names("8990000999002")).toEqual(["Urut Beta", "Urut 8990000999002"]);

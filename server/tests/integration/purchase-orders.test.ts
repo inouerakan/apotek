@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { countViolations } from "../../src/modules/backups/facts.js";
 import { MAX_ATTACHMENT_BYTES } from "../../src/modules/purchase-orders/attachment-check.js";
 import { createTestApp, LONG_SESSION, type Reply, type Session, type TestApp } from "../helpers/app.js";
-import { batchesOf, ok, stockOf, unique, unitId } from "../helpers/fixtures.js";
+import { batchesOf, FAR_EXPIRY, ok, stockOf, unique, unitId } from "../helpers/fixtures.js";
 
 const NOON = "2026-06-15T05:00:00Z";
 const TYPES = ["REGULAR", "PSYCHOTROPIC", "OOT", "PRECURSOR"] as const;
@@ -35,10 +35,12 @@ async function classified(orderType: OrderType | null, input: Record<string, unk
       dosageForm: "Tablet",
       strength: "10 mg",
       baseUnitId: await unitId(pharmacist),
-      purchaseOrderType: orderType,
+      purchaseOrderType: orderType ?? "REGULAR",
       ...input,
     }),
   );
+  // Obat tanpa golongan hanya ada di data yang dibuat sebelum golongan diwajibkan.
+  if (!orderType) await t.owner.query("update medicines set purchase_order_type = null where id = $1", [created.id]);
   ok(await pharmacist.put(`/medicines/${created.id}/conversions`, { conversions: [{ unitId: boxId, toBaseFactor: 100 }] }));
   return created;
 }
@@ -78,6 +80,7 @@ const invoiceBody = (lines: Line[], input: Record<string, unknown> = {}) => ({
     unitId: unit,
     quantity,
     unitCost: 1_000,
+    expiryDate: FAR_EXPIRY,
     purchaseOrderItemId: item?.id,
   })),
   ...input,
@@ -130,7 +133,7 @@ describe("surat digital", () => {
 
   it("menolak obat yang belum bergolongan atau golongannya lain, tanpa menebak dari namanya", async () => {
     const unclassified = await classified(null, { name: unique("Psikotropika Uji") });
-    expect(unclassified.purchase_order_type).toBeNull();
+    expect(ok(await pharmacist.get(`/medicines/${unclassified.id}`)).purchase_order_type).toBeNull();
     const send = (medicineId: string, orderType: OrderType) =>
       pharmacist.submit("/purchase-orders", orderBody({ orderType, items: [{ medicineId, quantity: 1 }] }));
     for (const type of TYPES) {
@@ -166,7 +169,7 @@ describe("surat digital", () => {
     const draft = await create();
     const edit = (order: Order, items: unknown[] = tenBoxes()) =>
       pharmacist.patch(`/purchase-orders/${order.id}`, { expectedVersion: order.version, supplierId, orderDate: "2026-06-15", items });
-    for (const action of ["approve", "order"]) expect((await act(draft, action)).status).toBe(409);
+    expect((await act(draft, "approve")).status).toBe(409);
     for (const action of ["revise", "return"]) expect((await act(draft, action, "Alasan uji")).status).toBe(409);
 
     const edited = ok(await edit(draft, [{ medicineId: medicine.id, unitId: boxId, quantity: 7 }]));
@@ -185,13 +188,26 @@ describe("surat digital", () => {
     expect(await history(issued)).toEqual(["create", "update", "submit", "return", "update", "submit", "approve"]);
   });
 
-  it("menahan pengajuan surat bergolongan khusus sampai data obat dan alamat PBF lengkap", async () => {
+  it("menandai draf sudah dipesan sekaligus mengesahkannya, dan mengunci isinya", async () => {
+    const draft = await create();
+    const [reply, repeat] = await Promise.all([act(draft, "order"), act(draft, "order", undefined, admin)]);
+    expect([reply.status, repeat.status].sort()).toEqual([200, 409]);
+    const issued = await read(draft.id);
+    expect(issued).toMatchObject({ status: "ORDERED", approved_by_name: expect.any(String), revisions: [{ revision: 0, is_sample: true }] });
+    expect(issued.approved_at).toBe(issued.ordered_at);
+    expect(ok(await pharmacist.get(`/purchase-orders/${draft.id}/letter`)).watermark).toBe("SAMPLE");
+    expect(await history(draft)).toEqual(["create", "order"]);
+    expect(await movements()).toHaveLength(0);
+    const waiting = ok(await act(await create(), "submit"));
+    expect(ok(await act(waiting, "order")).status).toBe("ORDERED");
+  });
+
+  it("menahan surat bergolongan khusus sampai alamat PBF lengkap, dan memakai data obat terbaru", async () => {
     medicine = await classified("OOT", { strength: null });
     const bare = await createSupplier({ address: null });
     const order = await create({ orderType: "OOT", supplierId: bare.id });
-    expect((await act(order, "submit")).body.error).toContain("Lengkapi alamat");
+    for (const action of ["submit", "order"]) expect((await act(order, action)).body.error).toContain("Lengkapi alamat");
     ok(await pharmacist.patch(`/suppliers/${bare.id}`, { address: "Jl. Uji No. 3" }));
-    expect((await act(order, "submit")).body.error).toContain("kekuatan");
     ok(await pharmacist.patch(`/medicines/${medicine.id}`, { strength: "5 mg" }));
     expect(ok(await act(order, "submit")).items[0].strength).toBe("5 mg");
   });
@@ -217,8 +233,10 @@ describe("surat digital", () => {
     try {
       const clerk = await t.as("CASHIER");
       const draft = ok(await clerk.submit("/purchase-orders", orderBody()));
+      expect((await act(draft, "order", undefined, clerk)).status).toBe(403);
       const submitted = ok(await act(draft, "submit", undefined, clerk));
       expect((await act(submitted, "approve", undefined, clerk)).status).toBe(403);
+      expect((await act(submitted, "order", undefined, clerk)).status).toBe(403);
       const issued = ok(await act(submitted, "approve"));
       expect((await act(issued, "cancel", "Salah pesan obat", clerk)).status).toBe(403);
       expect((await act(issued, "revise", "Salah pesan obat", clerk)).status).toBe(403);
@@ -275,7 +293,6 @@ describe("surat manual", () => {
     expect((await manual(null)).body.details.fields.orderNo).toContain("sesuai surat aslinya");
     const recorded = ok(await manual(unique("SP/MANUAL")));
     expect(recorded).toMatchObject({ source: "MANUAL", status: "RECORDED", approved_at: null });
-    expect((await act(recorded, "order")).status).toBe(409);
     expect((await act(recorded, "submit")).status).toBe(409);
     expect((await act(recorded, "approve")).body.error).toContain("Unggah foto atau PDF");
     ok(await attach(recorded));
@@ -285,6 +302,12 @@ describe("surat manual", () => {
     expect(ok(await act(verified, "order")).status).toBe("ORDERED");
     expect(await movements()).toHaveLength(0);
     expect(await history(recorded)).toEqual(["create", "attach", "approve", "order"]);
+  });
+
+  it("bisa langsung ditandai sudah dipesan tanpa menyentuh stok", async () => {
+    const recorded = ok(await manual(unique("SP/LANGSUNG")));
+    expect(ok(await act(recorded, "order"))).toMatchObject({ status: "ORDERED", approved_by_name: expect.any(String) });
+    expect(await movements()).toHaveLength(0);
   });
 
   it("menjaga nomor surat tetap unik per jenis dan tahun, dan bisa dipakai lagi setelah dibatalkan", async () => {
@@ -364,7 +387,7 @@ describe("pengesahan dan revisi", () => {
     const again = ok(await act(ok(await act(reopened, "submit")), "approve"));
     expect(again.revisions).toMatchObject([{ revision: 0 }, { revision: 1 }]);
     expect(ok(await letter(0))).toMatchObject({ rows: frozen.rows, revision: 0, watermark: "TIDAK BERLAKU" });
-    expect(ok(await letter())).toMatchObject({ revision: 1, parties: [{ fields: expect.arrayContaining([["Alamat", "Alamat Baru Uji"]]) }] });
+    expect(ok(await letter())).toMatchObject({ revision: 1, parties: [{ fields: expect.arrayContaining([["Di.", "Alamat Baru Uji"]]) }] });
     expect(ok(await letter()).rows[0][1].text).toContain("Nama Baru Uji");
     expect((await letter(2)).status).toBe(404);
     ok(await pharmacist.patch(`/suppliers/${supplierId}`, { address: "Jl. Uji No. 2, Kota Uji" }));
@@ -476,8 +499,9 @@ describe("penerimaan barang", () => {
     // Dijumlahkan dalam satuan dasar walau ditulis di dua baris dengan satuan berbeda.
     expect(await send([{ item, quantity: 9, unitId: boxId }, { item, quantity: 101 }])).toBe(409);
     expect(await send([{ item, quantity: 9, unitId: boxId }, { item, quantity: 100 }])).toBe(201);
-    // Barang lebih dicatat di baris tanpa tautan.
-    expect(await send([{ item, quantity: 10, unitId: boxId }, { item: null, quantity: 5 }])).toBe(201);
+    // Setiap baris harus berasal dari surat, dan semuanya dari surat yang sama.
+    expect(await send([{ item, quantity: 10, unitId: boxId }, { item: null, quantity: 5 }])).toBe(422);
+    expect(await send([{ item, quantity: 1 }, { item: (await ordered()).items[0], quantity: 1 }])).toBe(422);
     expect(await send([{ item: (await approved()).items[0], quantity: 1 }])).toBe(409);
   });
 
@@ -498,8 +522,8 @@ describe("penerimaan barang", () => {
   });
 
   it("menautkan faktur yang sudah diposting tanpa menambah stok", async () => {
-    const [order, another] = [await ordered(), await ordered()];
-    const plain = ok(await post(ok(await invoice([{ item: null, quantity: 5, unitId: boxId }]))));
+    const [order, another, original] = [await ordered(), await ordered(), await ordered()];
+    const plain = ok(await post(ok(await invoice([{ item: original.items[0], quantity: 5, unitId: boxId }]))));
     const before = await movements();
     const link = (purchaseOrderItemId: string | null, version: number, session = pharmacist) =>
       session.post(`/purchase-invoices/${plain.id}/order-links`, {
@@ -521,7 +545,7 @@ describe("penerimaan barang", () => {
 
   it("menolak menautkan faktur yang dibatalkan atau baris yang bukan miliknya", async () => {
     const order = await ordered();
-    const draft = ok(await invoice([{ item: null, quantity: 1 }]));
+    const draft = ok(await invoice([{ item: (await ordered()).items[0], quantity: 1 }]));
     const link = (invoiceItemId: string) =>
       pharmacist.post(`/purchase-invoices/${draft.id}/order-links`, {
         expectedVersion: draft.version,
@@ -532,14 +556,15 @@ describe("penerimaan barang", () => {
     expect((await link(draft.items[0].id)).body.code).toBe("ALREADY_VOIDED");
   });
 
-  it("mempertahankan tautan saat draf faktur diubah, dan melepasnya bila barisnya dihapus", async () => {
+  it("mempertahankan tautan saat draf faktur diubah, dan menolak melepasnya", async () => {
     const order = await ordered();
     const draft = ok(await invoice([{ item: order.items[0], quantity: 1, unitId: boxId }]));
-    const save = async (version: number, item: Line["item"]) =>
-      ok(await pharmacist.patch(`/purchase-invoices/${draft.id}`, { ...invoiceBody([{ item, quantity: 2, unitId: boxId }]), expectedVersion: version }));
-    const kept = await save(draft.version, order.items[0]);
+    const save = (version: number, item: Line["item"]) =>
+      pharmacist.patch(`/purchase-invoices/${draft.id}`, { ...invoiceBody([{ item, quantity: 2, unitId: boxId }]), expectedVersion: version });
+    const kept = ok(await save(draft.version, order.items[0]));
     expect(kept.items[0]).toMatchObject({ purchase_order_item_id: order.items[0].id, base_qty: 200 });
-    expect((await save(kept.version, null)).items[0].purchase_order_item_id).toBeNull();
+    expect((await save(kept.version, null)).status).toBe(422);
+    ok(await pharmacist.post(`/purchase-invoices/${draft.id}/void`, { reason: "Faktur salah tulis" }));
     expect(ok(await act(order, "cancel", "PBF menolak pesanan")).status).toBe("CANCELLED");
   });
 });
