@@ -232,7 +232,7 @@ Hasil pada kode rilis 1.0.0, 30 Desember 2026:
 | Pengujian | Hasil | Sebelum surat pesanan |
 | :-- | :-- | :-- |
 | Server, dengan PostgreSQL sungguhan | 353 lulus, 0 gagal | 290 lulus |
-| Antarmuka | 63 lulus, 0 gagal | 62 lulus |
+| Antarmuka | 65 lulus, 0 gagal | 62 lulus |
 | E2E browser, build production | 49 lulus, 0 gagal | 41 lulus |
 
 Tes untuk aplikasi di folder `e2e` butuh aplikasi yang terpasang, jadi dijalankan di GitHub Actions. Apoteker mengesahkan surat, menyimpan PDF-nya lewat dialog simpan bawaan sistem, lalu melampirkan foto dan PDF ke surat manual lewat pemilih berkas bawaan sistem. SHA-256 berkas di server sama dengan aslinya.

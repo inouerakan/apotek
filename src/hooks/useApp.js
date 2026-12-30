@@ -25,8 +25,11 @@ const EMPTY_QUERY = { data: null, meta: null, error: null, stale: false };
 export function useQuery(load, { keepPrevious = true } = {}) {
   const [state, setState] = useState({ ...EMPTY_QUERY, loading: Boolean(load), source: load });
   const latest = useRef(0);
+  const shown = useRef(load);
 
   const reload = useCallback(async () => {
+    // Dipanggil dari pekerjaan yang dimulai sebelum `load` berganti, misalnya mencetak dokumen sebelumnya.
+    if (shown.current !== load) return null;
     const ticket = ++latest.current;
     if (!load) {
       setState({ ...EMPTY_QUERY, loading: false, source: load });
@@ -50,6 +53,7 @@ export function useQuery(load, { keepPrevious = true } = {}) {
   }, [load, keepPrevious]);
 
   useEffect(() => {
+    shown.current = load;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- layar menyamakan diri dengan server, dan tanda memuat harus langsung tampil
     void reload();
     const unsubscribe = refreshBus.subscribe(reload);
@@ -57,7 +61,7 @@ export function useQuery(load, { keepPrevious = true } = {}) {
       unsubscribe();
       latest.current += 1;
     };
-  }, [reload]);
+  }, [reload, load]);
 
   // Render pertama setelah `load` berganti terjadi sebelum efek di atas berjalan.
   if (!keepPrevious && state.source !== load) return { ...EMPTY_QUERY, loading: Boolean(load), reload };

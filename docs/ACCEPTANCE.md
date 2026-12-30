@@ -43,7 +43,7 @@ Pada kode rilis 1.0.0. Hasil CI untuk commit terakhir selalu terlihat di [PR #3]
 | Pengujian | Hasil |
 | :-- | :-- |
 | Server, dengan PostgreSQL sungguhan | 353 lulus, 0 gagal |
-| Antarmuka | 63 lulus, 0 gagal |
+| Antarmuka | 65 lulus, 0 gagal |
 | E2E browser, build production | 49 lulus, 0 gagal |
 | Installer Windows, dan APK debug di emulator Android 17, alur lengkap | 2 skenario lulus |
 | Pemasangan dan rilis dengan skrip `deploy/`, backup, lalu uji restore | 9 langkah lulus, 40 tabel sama |
