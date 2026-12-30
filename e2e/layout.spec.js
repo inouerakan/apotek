@@ -1,9 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { DESKTOP, PHONE, dialog, expect, go, makeOrder, test, visible } from "./support.js";
+import {
+  DESKTOP, PHONE, closed, dialog, expect, go, invoiceFor, makeOrder, openDispense, payButton, prescribe, receipt, test, visible,
+} from "./support.js";
 
 const PAGES = {
   "admin.demo": [
-    ...["resep", "kasir", "pasien", "obat", "pembelian", "pembelian/surat", "pembelian/surat/baru/digital", "pembelian/surat/baru/manual"],
+    ...["resep", "pasien", "obat", "pembelian", "pembelian/baru", "pembelian/surat", "pembelian/surat/baru/digital", "pembelian/surat/baru/manual"],
     ...["histori", "ringkasan", "laporan", "pengaturan/pengguna", "pengaturan/akses", "pengaturan/backup", "pengaturan/audit"],
   ],
   "dokter.demo": ["resep", "pasien", "obat", "ringkasan", "laporan", "pengaturan/akun"],
@@ -47,7 +49,7 @@ for (const [username, paths] of Object.entries(PAGES)) {
 }
 
 test("detail surat pesanan dan faktur dari surat: tidak melebar di layar mana pun dan memenuhi WCAG AA", async ({ device, api }) => {
-  const order = await makeOrder(await api("apoteker.demo"), "PRECURSOR", ["submit", "approve", "order"]);
+  const order = await makeOrder(await api("apoteker.demo"), "PRECURSOR", ["order"]);
   const page = await device("apoteker.demo", { ...DESKTOP, reducedMotion: "reduce" });
   await checkPage(page, `pembelian/surat/${order.id}`);
   await checkPage(page, `pembelian/baru/surat/${order.id}`);
@@ -76,30 +78,24 @@ test("layar masuk dan dialog utama memenuhi WCAG AA di ponsel", async ({ device,
   await open("histori", /^TRX-/);
 
   const pharmacist = await api("apoteker.demo");
-  const order = await makeOrder(pharmacist, "PSYCHOTROPIC", ["submit", "approve", "order"]);
-  const [item] = order.items;
-  const invoice = await pharmacist.post("/purchase-invoices", {
-    supplierId: order.supplier_id,
-    purchaseDate: order.order_date,
-    items: [{ medicineId: item.medicine_id, unitId: item.unit_id, quantity: 1, unitCost: 50000 }],
-  });
+  const order = await makeOrder(pharmacist, "PSYCHOTROPIC", ["order"]);
+  const invoice = await pharmacist.post("/purchase-invoices", invoiceFor(order, [[0, 1]]));
   await open("pembelian/surat", "Format surat");
   await open(`pembelian/surat/${order.id}`, "Lihat surat");
   await open(`pembelian/surat/${order.id}`, "Unggah");
   await open(`pembelian/${invoice.id}`, "Tautkan surat pesanan");
 });
 
-test("navigasi bawah menyingkir selama keyboard layar ponsel terbuka, dan ketukan yang menutupnya tidak meleset", async ({ device }) => {
+test("navigasi bawah menyingkir selama keyboard layar ponsel terbuka, dan ketukan yang menutupnya tidak meleset", async ({ device, api }) => {
   const page = await device("kasir.demo", PHONE);
+  await openDispense(page, await prescribe(api, [["OBT-0007", 5]]));
   const nav = visible(page.getByRole("navigation", { name: "Navigasi utama" }));
   await expect(nav).toHaveCount(1);
   await page.setViewportSize({ width: 360, height: 477 });
-  const field = page.getByRole("combobox", { name: /obat/i }).first();
-  await field.fill("8990000000007");
-  await field.press("Enter");
+  await page.getByLabel(/^Catatan penyerahan/).fill("Diambil keluarga");
   await expect(nav).toHaveCount(0);
-  const pay = visible(page.getByRole("button", { name: /^Bayar/ })).last();
-  await expect(pay).toBeEnabled();
+  const pay = payButton(page);
+  await pay.scrollIntoViewIfNeeded();
   const { x, y, width, height } = await pay.boundingBox();
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   await dialog(page).getByRole("button", { name: "Tutup" }).click();
@@ -107,24 +103,25 @@ test("navigasi bawah menyingkir selama keyboard layar ponsel terbuka, dan ketuka
   await expect(nav).toHaveCount(1);
 });
 
-test("seluruh alur kasir bisa dijalankan dengan papan ketik", async ({ device }) => {
+test("seluruh alur kasir bisa dijalankan dengan papan ketik", async ({ device, api }) => {
+  const prescription = await prescribe(api, [["OBT-0007", 5]]);
   const page = await device("kasir.demo");
-  const field = page.getByRole("combobox", { name: /obat/i }).first();
-  await expect(field).toBeFocused();
-  await page.keyboard.type("8990000000007");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("list", { name: "Isi keranjang" }).getByRole("listitem")).toHaveCount(1);
-  const pay = visible(page.getByRole("button", { name: /^Bayar/ })).last();
-  await expect(pay).toBeEnabled();
-  for (let step = 0; step < 15 && !(await pay.evaluate((node) => node === document.activeElement)); step += 1) await page.keyboard.press("Tab");
-  await expect(pay).toBeFocused();
-  expect(await pay.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
-  await page.keyboard.press("Enter");
+  await go(page, `resep/${prescription.id}`);
+  const focused = (locator) => locator.evaluate((node) => node === document.activeElement);
+  const press = async (locator) => {
+    await expect(locator).toBeEnabled();
+    for (let count = 0; count < 60 && !(await focused(locator)); count += 1) await page.keyboard.press("Tab");
+    await expect(locator).toBeFocused();
+    expect(await locator.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
+    await page.keyboard.press("Enter");
+  };
+  await press(page.getByRole("button", { name: "Isi semua sisa" }));
+  await press(page.getByRole("button", { name: /^Bayar dan serahkan Rp/ }));
   await expect(dialog(page).getByLabel("Uang diterima", { exact: true })).toBeFocused();
-  await page.keyboard.type("5000");
+  await page.keyboard.type("50000");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("article", { name: "Struk pembelian" })).toBeVisible();
+  await press(dialog(page).getByRole("button", { name: "Struk", exact: true }));
+  await expect(receipt(page)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(field).toBeFocused();
+  await closed(page);
 });

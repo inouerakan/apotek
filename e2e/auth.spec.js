@@ -13,7 +13,7 @@ test("kata sandi salah ditolak dengan pesan yang jelas, lalu bisa masuk", async 
 test("sesi bertahan saat halaman dimuat ulang, tanpa token di penyimpanan browser", async ({ device }) => {
   const page = await device("kasir.demo");
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
   const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]));
   expect(stored).not.toMatch(/eyJ|token/i);
 
@@ -31,7 +31,7 @@ test("kasir tidak bisa membuka halaman yang bukan haknya dan tidak pernah meneri
     if (response.url().includes("/api/v1/") && response.ok()) received.push(await response.text().catch(() => ""));
   });
   await go(page, "pembelian");
-  await expect(page).toHaveURL(/#\/kasir/);
+  await expect(page).toHaveURL(/#\/resep/);
   await go(page, "obat");
   await page.getByLabel("Cari obat").fill("Amoxicillin");
   await visible(page.getByRole("button", { name: /Amoxicillin/ })).first().click();
@@ -63,5 +63,5 @@ test("akun baru wajib mengganti kata sandi sementaranya", async ({ device }) => 
   await page.getByLabel("Kata sandi baru", { exact: true }).fill("Sandi-Baru-2026");
   await page.getByLabel("Ulangi kata sandi baru", { exact: true }).fill("Sandi-Baru-2026");
   await page.getByRole("button", { name: "Simpan dan lanjutkan" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
 });

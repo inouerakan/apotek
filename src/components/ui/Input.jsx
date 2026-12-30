@@ -8,7 +8,7 @@ function renderLabel(label) {
   return (
     <>
       {main}
-      <span className="opacity-45 font-normal">(boleh kosong)</span>
+      <span className="text-[#6B6B70] font-normal">(boleh kosong)</span>
       {rest}
     </>
   );
@@ -50,7 +50,7 @@ export function FieldWrapper({ label, info, helper, error, className, id, childr
           role={error ? "alert" : undefined}
           className={cn(
             "text-[12px] px-1 leading-snug",
-            error ? "text-[#B91C1C]" : helper === "Boleh kosong." ? "text-[#5C5C60]/45" : "text-[#5C5C60]"
+            error ? "text-[#B91C1C]" : helper === "Boleh kosong." ? "text-[#6B6B70]" : "text-[#5C5C60]"
           )}
         >
           {error || helper}

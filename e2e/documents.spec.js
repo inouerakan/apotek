@@ -68,7 +68,7 @@ test("struk, salinan resep, dan surat resep adalah tiga dokumen dengan ukuran ke
 test("laporan bisa diekspor dan diunduh", async ({ device }) => {
   const page = await device("apoteker.demo");
   await go(page, "laporan");
-  await page.getByRole("button", { name: "Ekspor", exact: true }).click();
+  await page.getByRole("button", { name: "Ekspor data", exact: true }).click();
   const [download] = await Promise.all([page.waitForEvent("download"), dialog(page).getByRole("button", { name: /^(Buat|Unduh|Ekspor)/ }).click()]);
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
   expect((await readFile(await download.path())).subarray(0, 2).toString()).toBe("PK");

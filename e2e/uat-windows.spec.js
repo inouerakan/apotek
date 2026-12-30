@@ -8,7 +8,7 @@ import { connectWebView, expect, sellInApp, test } from "./support.js";
 
 /**
  * Menguji installer UAT Windows (docs/UAT-ANDROID.md) seperti pemakainya: alamat laptop diisi di aplikasi, lalu masuk
- * dan menjual. Runner CI berperan sebagai laptop dengan alamat jaringannya sendiri. Port 8080 diteruskan ke API tes,
+ * dan menyerahkan resep. Runner CI berperan sebagai laptop dengan alamat jaringannya sendiri. Port 8080 diteruskan ke API tes,
  * seperti jalur ponsel di uat.spec.js. UAT_DESKTOP_APP berisi letak apotek.exe yang sudah terpasang.
  */
 const APP = process.env.UAT_DESKTOP_APP;
@@ -35,7 +35,8 @@ async function teruskan(host) {
   return server;
 }
 
-test("installer UAT Windows: alamat laptop diisi di aplikasi, lalu masuk dan menjual", async () => {
+test("installer UAT Windows: alamat laptop diisi di aplikasi, lalu masuk dan menyerahkan resep", async ({ api }) => {
+  test.skip(!APP, "UAT_DESKTOP_APP belum diisi.");
   const host = alamatLokal();
   const server = await teruskan(host);
   const app = spawn(APP, [], {
@@ -50,7 +51,7 @@ test("installer UAT Windows: alamat laptop diisi di aplikasi, lalu masuk dan men
     await page.getByLabel("Alamat laptop").fill(host);
     await page.getByRole("button", { name: "Sambungkan" }).click();
     await expect(page.getByText(`Server: ${host}`)).toBeVisible();
-    await sellInApp(page);
+    await sellInApp(page, api);
   } finally {
     app.kill();
     await closed;

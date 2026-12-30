@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { DESKTOP, PHONE, PHOTO, choose, closed, confirm, dialog, expect, fillOrder, go, makeOrder, status, step, test, visible } from "./support.js";
+import {
+  DESKTOP, PHONE, PHOTO, TITLES, choose, closed, confirm, dialog, expect, fillOrder, go, invoiceFor, makeOrder, status, step, test, visible,
+} from "./support.js";
 
 /** Obat fiktif dari seed; setiap golongan punya kekuatan 10 mg dan 25 mg. */
 const sample = async (api, name, strength = "10 mg") =>
   (await api.get(`/medicines?search=${encodeURIComponent(`Obat Contoh ${name}`)}`)).find((medicine) => medicine.strength === strength);
 
-test("surat digital: disusun, disahkan, dikirim, lalu diterima bertahap lewat dua faktur", async ({ device, api }) => {
+test("surat digital: disusun, disahkan sekaligus ditandai dipesan, lalu diterima bertahap lewat dua faktur", async ({ device, api }) => {
   const pharmacist = await api("apoteker.demo");
   const medicine = await sample(pharmacist, "Psikotropika");
   const page = await device("apoteker.demo");
@@ -20,20 +22,16 @@ test("surat digital: disusun, disahkan, dikirim, lalu diterima bertahap lewat du
   await status(page, "Draf");
   const id = page.url().split("/").pop();
 
-  await step(page, "Ajukan", "Ajukan");
-  await status(page, "Perlu disahkan");
-  await step(page, "Sahkan", "Sahkan");
-  await status(page, "Disahkan");
+  await step(page, "Tandai sudah dipesan", "Sahkan dan tandai dipesan");
+  await status(page, "Sudah dipesan");
   await page.getByRole("button", { name: "Lihat surat" }).click();
-  const letter = dialog(page).getByRole("article", { name: "Surat Pesanan Psikotropika" });
+  const letter = dialog(page).getByRole("article", { name: TITLES.PSYCHOTROPIC });
   await expect(letter).toContainText("5 (lima)");
   await expect(letter).toContainText("Zat Contoh Psikotropika");
   const [download] = await Promise.all([page.waitForEvent("download"), dialog(page).getByRole("button", { name: "PDF", exact: true }).click()]);
   expect(download.suggestedFilename()).toMatch(/^surat-pesanan-psychotropic-SP-PSI-\d{6}-\d{5}\.pdf$/);
   expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe("%PDF-");
   await dialog(page).getByRole("button", { name: "Tutup" }).last().click();
-  await step(page, "Tandai sudah dipesan", "Sudah dikirim ke PBF");
-  await status(page, "Sudah dipesan");
   expect((await sample(pharmacist, "Psikotropika")).stock_qty).toBe(medicine.stock_qty);
 
   const receive = async (quantity, batchNo) => {
@@ -43,6 +41,7 @@ test("surat digital: disusun, disahkan, dikirim, lalu diterima bertahap lewat du
     await page.getByLabel("Jumlah", { exact: true }).fill(quantity);
     await page.getByLabel(/^Harga/).fill("50000");
     await page.getByLabel("No. batch").fill(batchNo);
+    await page.getByLabel("Kedaluwarsa", { exact: true }).fill("31122030");
     await page.getByRole("button", { name: "Simpan draf" }).click();
     await page.getByRole("button", { name: "Posting ke stok" }).click();
     await expect(page.getByText("Terposting", { exact: true })).toBeVisible();
@@ -57,7 +56,7 @@ test("surat digital: disusun, disahkan, dikirim, lalu diterima bertahap lewat du
   expect((await sample(pharmacist, "Psikotropika")).stock_qty).toBe(medicine.stock_qty + 500);
 });
 
-test("surat manual: dicatat, dicocokkan dengan fotonya, lalu faktur yang sudah ada ditautkan tanpa mengubah stok", async ({ device, api }) => {
+test("surat manual: dicatat, dilampiri fotonya, ditandai dipesan, lalu tautan fakturnya diubah tanpa mengubah stok", async ({ device, api }) => {
   const pharmacist = await api("apoteker.demo");
   // Berkas yang ditolak server (422) ikut dicatat browser sebagai galat jaringan.
   const page = await device("apoteker.demo", DESKTOP, { breaksNetwork: true });
@@ -68,7 +67,6 @@ test("surat manual: dicatat, dicocokkan dengan fotonya, lalu faktur yang sudah a
   await fillOrder(page, "Obat Contoh Reguler", "2");
   await page.getByRole("button", { name: "Simpan catatan" }).click();
   await status(page, "Dicatat");
-  await expect(page.getByRole("button", { name: "Verifikasi", exact: true })).toBeDisabled();
   const id = page.url().split("/").pop();
 
   await page.getByRole("button", { name: "Unggah", exact: true }).click();
@@ -84,27 +82,25 @@ test("surat manual: dicatat, dicocokkan dengan fotonya, lalu faktur yang sudah a
   await expect(dialog(page).getByRole("img", { name: "Lampiran surat asli.png" })).toHaveJSProperty("naturalWidth", 1);
   await page.keyboard.press("Escape");
   await closed(page);
-  await step(page, "Verifikasi", "Sudah cocok, verifikasi");
-  await status(page, "Terverifikasi");
-  await expect(page.getByRole("button", { name: "Lepas surat asli.png" })).toHaveCount(0);
   await step(page, "Tandai sudah dipesan", "Sudah dikirim ke PBF");
+  await status(page, "Sudah dipesan");
+  await expect(page.getByRole("button", { name: "Lepas surat asli.png" })).toHaveCount(0);
 
   const order = await pharmacist.get(`/purchase-orders/${id}`);
-  const [item] = order.items;
-  const invoice = await pharmacist.post("/purchase-invoices", {
-    supplierId: order.supplier_id,
-    supplierInvoiceNo: `F-${orderNo}`,
-    purchaseDate: order.order_date,
-    items: [{ medicineId: item.medicine_id, unitId: item.unit_id, quantity: 2, unitCost: 50000 }],
-  });
+  const invoice = await pharmacist.post("/purchase-invoices", { ...invoiceFor(order, [[0, 2]]), supplierInvoiceNo: `F-${orderNo}` });
   await pharmacist.post(`/purchase-invoices/${invoice.id}/post`);
   const { stock_qty: stock } = await sample(pharmacist, "Reguler");
   await go(page, `pembelian/${invoice.id}`);
+  const link = page.getByRole("button", { name: `Surat pesanan ${orderNo}` });
+  await page.getByRole("button", { name: "Tautkan surat pesanan" }).click();
+  await dialog(page).getByRole("checkbox").uncheck();
+  await confirm(page, "Simpan tautan");
+  await expect(link).toHaveCount(0);
   await page.getByRole("button", { name: "Tautkan surat pesanan" }).click();
   await dialog(page).getByLabel("Surat pesanan").selectOption(id);
   await expect(dialog(page).getByText("Dipesan 2 Box, belum diterima 2 Box")).toBeVisible();
   await confirm(page, "Simpan tautan");
-  await page.getByRole("button", { name: `Surat pesanan ${orderNo}` }).click();
+  await link.click();
   await status(page, "Diterima lengkap");
   expect((await sample(pharmacist, "Reguler")).stock_qty).toBe(stock);
 });
@@ -123,10 +119,10 @@ test("surat bertanda SAMPLE sampai format dan identitasnya diperiksa, lalu revis
   await go(page, "pembelian/surat");
   await page.getByRole("button", { name: "Format surat" }).click();
   for (const [name, title] of [
-    ["Reguler", "Surat Pesanan"],
-    ["Psikotropika", "Surat Pesanan Psikotropika"],
-    ["Obat-obat tertentu", "Surat Pesanan Obat-Obat Tertentu"],
-    ["Prekursor farmasi", "Surat Pesanan Obat Mengandung Prekursor Farmasi"],
+    ["Reguler", TITLES.REGULAR],
+    ["Psikotropika", TITLES.PSYCHOTROPIC],
+    ["Obat-obat tertentu", TITLES.OOT],
+    ["Prekursor farmasi", TITLES.PRECURSOR],
   ]) {
     await dialog(page).getByRole("button", { name, exact: true }).click();
     await expect(dialog(page).getByRole("article", { name: title, exact: true })).toContainText("SAMPLE");
@@ -143,9 +139,8 @@ test("surat bertanda SAMPLE sampai format dan identitasnya diperiksa, lalu revis
   await page.getByRole("button", { name: "Ubah", exact: true }).click();
   await page.getByLabel("Jumlah", { exact: true }).first().fill("7");
   await page.getByRole("button", { name: "Simpan draf" }).click();
-  await step(page, "Ajukan", "Ajukan");
-  await step(page, "Sahkan", "Sahkan");
-  await status(page, "Disahkan");
+  await step(page, "Tandai sudah dipesan", "Sahkan dan tandai dipesan");
+  await status(page, "Sudah dipesan");
   await expect(page.getByText("Surat ini bertanda SAMPLE")).toHaveCount(0);
   await page.getByRole("button", { name: "Lihat surat" }).click();
   const letter = dialog(page).getByRole("article");

@@ -116,16 +116,50 @@ export const androidFiles = {
   },
 };
 
-/** Bagian yang sama untuk aplikasi Windows dan Android: masuk sebagai kasir, lalu menjual satu obat secara tunai. */
-export async function sellInApp(page) {
-  await logIn(page, "kasir.demo");
-  const field = page.getByRole("combobox", { name: /obat/i }).first();
-  await field.fill("8990000000007");
-  await field.press("Enter");
-  await visible(page.getByRole("button", { name: /^Bayar/ })).last().click();
-  await dialog(page).getByRole("button", { name: "Uang pas" }).click();
+/** Resep untuk pasien baru, ditulis dokter lewat API. `lines`: [[kode obat, jumlah], ...]. */
+export async function prescribe(api, lines, name = `Uji ${randomUUID().slice(0, 8)}`) {
+  const [admin, doctor] = [await api("admin.demo"), await api("dokter.demo")];
+  const patient = await admin.post("/patients", { name });
+  const items = [];
+  for (const [sku, quantityPrescribed] of lines) {
+    const [medicine] = await admin.get(`/medicines?search=${sku}`);
+    items.push({ medicineId: medicine.id, quantityPrescribed, dosageInstruction: "1 x 1" });
+  }
+  return doctor.post("/prescriptions", { patientId: patient.id, items });
+}
+
+export const payButton = (page) => page.getByRole("button", { name: /^(Bayar dan serahkan|Pilih obat dulu)/ });
+export const receipt = (page) => page.getByRole("article", { name: "Struk pembelian" });
+
+/** Membuka resep dan memilih seluruh sisanya untuk diserahkan. */
+export async function openDispense(page, prescription) {
+  await go(page, `resep/${prescription.id}`);
+  await page.getByRole("button", { name: "Isi semua sisa" }).click();
+  await expect(payButton(page)).toBeEnabled();
+}
+
+/** Tanpa `amount`, dibayar dengan uang pas. */
+export async function payCash(page, amount) {
+  if (amount) await dialog(page).getByLabel("Uang diterima", { exact: true }).fill(String(amount));
+  else await dialog(page).getByRole("button", { name: "Uang pas" }).click();
   await dialog(page).getByRole("button", { name: "Selesaikan" }).click();
-  await expect(page.getByRole("article", { name: "Struk pembelian" })).toBeVisible();
+}
+
+/** Sesudah penyerahan, salinan resep tampil lebih dulu, baru struknya. */
+export async function showReceipt(page) {
+  await dialog(page).getByRole("button", { name: "Struk", exact: true }).click();
+  await expect(receipt(page)).toBeVisible();
+}
+
+/** Bagian yang sama untuk aplikasi Windows dan Android: masuk sebagai kasir, lalu menyerahkan resep secara tunai. */
+export async function sellInApp(page, api) {
+  const prescription = await prescribe(api, [["OBT-0007", 5]]);
+  await logIn(page, "kasir.demo");
+  await expect(visible(page.getByRole("navigation"))).toBeVisible();
+  await openDispense(page, prescription);
+  await payButton(page).click();
+  await payCash(page);
+  await showReceipt(page);
   // Token hanya boleh ada di brankas perangkat.
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }) + document.cookie)).not.toMatch(/token|eyJ/i);
 }
@@ -133,6 +167,12 @@ export async function sellInApp(page) {
 /** Satu piksel PNG utuh, sebagai pengganti foto surat. */
 export const PHOTO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
+export const TITLES = {
+  REGULAR: "Surat Pesanan",
+  PSYCHOTROPIC: "Surat Pesanan Obat Mengandung Psikotropika",
+  OOT: "Surat Pesanan Obat Mengandung Obat-Obat Tertentu (OOT)",
+  PRECURSOR: "Surat Pesanan Obat Mengandung Prekursor Farmasi",
+};
 export const confirm = (page, name) => dialog(page).getByRole("button", { name, exact: true }).click();
 export const closed = (page) => expect(page.getByRole("dialog")).toHaveCount(0);
 /** Menekan tombol di halaman surat pesanan, lalu menjawab dialog konfirmasinya. */
@@ -156,14 +196,14 @@ export async function fillOrder(page, medicine, quantity) {
  */
 export async function orderInApp(page, api, files) {
   const pharmacist = await api("apoteker.demo");
-  const digital = await makeOrder(pharmacist, "PSYCHOTROPIC", ["submit"]);
+  const digital = await makeOrder(pharmacist, "PSYCHOTROPIC");
   await logIn(page, "apoteker.demo");
   await expect(visible(page.getByRole("navigation"))).toBeVisible();
 
   await go(page, `pembelian/surat/${digital.id}`);
-  await step(page, "Sahkan", "Sahkan");
+  await step(page, "Tandai sudah dipesan", "Sahkan dan tandai dipesan");
   await page.getByRole("button", { name: "Lihat surat" }).click();
-  await expect(dialog(page).getByRole("article", { name: "Surat Pesanan Psikotropika" })).toContainText("5 (lima)");
+  await expect(dialog(page).getByRole("article", { name: TITLES.PSYCHOTROPIC })).toContainText("5 (lima)");
   const letter = await files.save(`surat-pesanan-psychotropic-${digital.order_no}.pdf`, () => confirm(page, "PDF"));
   expect(letter.subarray(0, 5).toString()).toBe("%PDF-");
   await dialog(page).getByRole("button", { name: "Tutup" }).last().click();
@@ -189,8 +229,8 @@ export async function orderInApp(page, api, files) {
   await expect(dialog(page).getByRole("img", { name: `Lampiran ${photo}` })).toHaveJSProperty("naturalWidth", 1);
   await dialog(page).getByRole("button", { name: "Tutup" }).last().click();
   await closed(page);
-  await step(page, "Verifikasi", "Sudah cocok, verifikasi");
-  await status(page, "Terverifikasi");
+  await step(page, "Tandai sudah dipesan", "Sudah dikirim ke PBF");
+  await status(page, "Sudah dipesan");
 
   // Yang sampai di server sama persis dengan berkas di perangkat.
   const saved = await pharmacist.get(`/purchase-orders/${new URL(page.url()).hash.split("/").pop()}`);
@@ -274,6 +314,16 @@ export async function makeOrder(api, orderType, steps = [], input = {}) {
   for (const step of steps) order = await api.post(`/purchase-orders/${order.id}/${step}`, { expectedVersion: order.version });
   return order;
 }
+
+/** Isi faktur yang menerima `lines` ([[nomor baris surat, jumlah], ...]) dari surat yang sudah dipesan. */
+export const invoiceFor = (order, lines) => ({
+  supplierId: order.supplier_id,
+  purchaseDate: order.order_date,
+  items: lines.map(([index, quantity]) => {
+    const { id, medicine_id: medicineId, unit_id: unitId } = order.items[index];
+    return { medicineId, unitId, quantity, unitCost: 50_000, expiryDate: "2030-12-31", purchaseOrderItemId: id };
+  }),
+});
 
 export async function stockOf(api, sku) {
   const [medicine] = await api.get(`/medicines?search=${sku}`);

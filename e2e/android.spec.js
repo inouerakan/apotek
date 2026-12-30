@@ -27,19 +27,17 @@ test("aplikasi Android: masuk, berjualan, jaringan putus, dibuka ulang, keluar, 
   let page, closed;
   try {
     ({ page, closed } = await launchAndroid(PACKAGE));
-    await sellInApp(page);
+    await sellInApp(page, api);
     // Android tidak bisa mencetak langsung, jadi hanya PDF yang ditawarkan.
     await expect(dialog(page).getByRole("button", { name: "PDF", exact: true })).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "Cetak", exact: true })).toHaveCount(0);
 
     back();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    // Kolom barcode kembali difokus. Bila keyboard ikut terbuka, Kembali menutupnya dulu.
-    if (adb("shell", "dumpsys", "input_method").includes("mInputShown=true")) back();
     await visible(page.getByRole("button", { name: "Pasien", exact: true })).click();
     await expect(page.getByRole("heading", { level: 1, name: "Pasien" })).toBeVisible();
     back();
-    await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Detail resep" })).toBeVisible();
 
     const banner = page.getByText("Server tidak terjangkau, mode baca saja");
     connectNetwork(false);
@@ -48,7 +46,7 @@ test("aplikasi Android: masuk, berjualan, jaringan putus, dibuka ulang, keluar, 
     await expect(banner).toHaveCount(0, { timeout: 30_000 });
 
     ({ page, closed } = await launchAndroid(PACKAGE));
-    await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
     await page.getByRole("button", { name: "Lainnya" }).click();
     await dialog(page).getByRole("button", { name: "Keluar" }).click();
     await expect(page.getByLabel("Username")).toBeVisible();

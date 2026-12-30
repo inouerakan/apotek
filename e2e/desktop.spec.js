@@ -48,7 +48,7 @@ test("aplikasi Windows: masuk, berjualan, tetap masuk setelah dibuka ulang, kelu
   const profile = test.info().outputPath("webview2");
   let app = await launch(profile);
   try {
-    await sellInApp(app.page);
+    await sellInApp(app.page, api);
     expect(await app.page.context().cookies()).toEqual([]);
 
     // Aplikasi tidak bisa menghubungi server selain API-nya.
@@ -64,7 +64,7 @@ test("aplikasi Windows: masuk, berjualan, tetap masuk setelah dibuka ulang, kelu
 
     await app.close();
     app = await launch(profile);
-    await expect(app.page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+    await expect(app.page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
 
     await app.page.getByRole("button", { name: /menu akun/ }).click();
     await app.page.getByRole("menuitem", { name: "Keluar" }).click();

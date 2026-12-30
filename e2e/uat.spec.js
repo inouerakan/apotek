@@ -4,7 +4,7 @@ import { createConnection, createServer } from "node:net";
 import process from "node:process";
 import { API_ORIGIN } from "./settings.js";
 import {
-  DESKTOP, adb, androidFiles, choose, dialog, expect, go, launchAndroid, logIn, orderInApp, screenshot, stockOf, tapInAndroid, test, visible,
+  DESKTOP, adb, androidFiles, choose, dialog, expect, go, launchAndroid, logIn, orderInApp, receipt, screenshot, showReceipt, stockOf, tapInAndroid, test, visible,
 } from "./support.js";
 
 /**
@@ -115,7 +115,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
         await expect(page.getByRole("status", { name: /Memuat/ })).toHaveCount(0);
         expect(await page.locator("body").innerText()).not.toMatch(/laba|margin|markup|harga beli|harga pokok/i);
       }
-      await go(page, "kasir");
+      await go(page, "pembelian");
       await expect(page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
       await logOut(page);
     });
@@ -180,10 +180,10 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
       const retry = visible(dialog(page).getByRole("button", { name: "Coba lagi" })).first();
       await expect(retry).toBeEnabled({ timeout: 30_000 });
       await retry.click();
-      const receipt = page.getByRole("article", { name: "Struk pembelian" });
-      await expect(receipt).toContainText("Rp 32.000");
+      await showReceipt(page);
+      await expect(receipt(page)).toContainText("Rp 32.000");
       screenshot("struk");
-      [receiptNo] = /TRX-\d+-\d+/.exec(await receipt.innerText());
+      [receiptNo] = /TRX-\d+-\d+/.exec(await receipt(page).innerText());
       expect(await sales()).toHaveLength(1);
       expect(await stockOf(admin, "OBT-0015")).toBe(stock - 10);
     });
@@ -222,7 +222,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
         const recreated = page.context().waitForEvent("page");
         adb("shell", "cmd", "locale", "set-app-locales", PACKAGE, ...locales);
         page = await recreated;
-        await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
         await expect.poll(() => old.isClosed()).toBe(true);
       }
     });
@@ -230,7 +230,7 @@ test("APK UAT: dari izin jaringan sampai struk, dengan jawaban pembayaran yang h
     await test.step("ditutup dari daftar aplikasi, lalu langsung dibuka lagi: alamat dan sesi masih tersimpan", async () => {
       const [, task] = new RegExp(`taskId=(\\d+): ${PACKAGE}/`).exec(adb("shell", "am", "stack", "list"));
       ({ page, closed } = await launchAndroid(PACKAGE, ["am", "stack", "remove", task]));
-      await expect(page.getByRole("heading", { level: 1, name: "Kasir" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Resep" })).toBeVisible();
       await logOut(page);
       await expect(page.getByText(`Server: ${HOST}`)).toBeVisible();
     });
