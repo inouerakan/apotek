@@ -20,7 +20,9 @@ test("build production hanya mengizinkan alamat API dari VITE_API_BASE_URL", () 
     assert.doesNotMatch(override.app.security.csp["connect-src"], /8080/);
     assert.equal(override.identifier, undefined);
     assert.equal(override.productName, undefined);
-    assert.equal(override.build, undefined);
+    assert.equal(override.build.devUrl, null);
+    assert.equal(override.build.beforeDevCommand, null);
+    assert.equal(override.build.beforeBuildCommand, undefined);
   } finally {
     delete process.env.VITE_API_BASE_URL;
   }
@@ -48,6 +50,7 @@ test("APK UAT hanya dari android build --debug", () => {
   assert.match(override.app.security.csp["connect-src"], /http:\/\/\*:8080$/);
   assert.equal(override.bundle.android.debugApplicationIdSuffix, ".uat");
   assert.equal(override.identifier, undefined);
+  assert.equal(override.build.devUrl, null);
   assert.match(override.build.beforeBuildCommand, /-- --mode uat$/);
 });
 

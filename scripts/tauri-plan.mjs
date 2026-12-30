@@ -17,9 +17,13 @@ export function planBuild(args, env, config, cwd) {
   }
   const api = isUat ? "http://*:8080" : URL.parse(loadEnv("production", cwd, "VITE_").VITE_API_BASE_URL ?? "")?.origin;
   if (!api) throw new Error("VITE_API_BASE_URL wajib diisi, misalnya https://api.example.com/api/v1.");
-  const override = { app: { security: { csp: { "connect-src": `${config.app.security.csp["connect-src"]} ${api}` } } } };
+  // Build tidak pernah memakai dev server. devUrl (localhost:1420) dan perintah dev dibuang agar tidak ikut ke APK atau biner.
+  const override = {
+    app: { security: { csp: { "connect-src": `${config.app.security.csp["connect-src"]} ${api}` } } },
+    build: { devUrl: null, beforeDevCommand: null },
+  };
   if (isUat) {
-    override.build = { beforeBuildCommand: `${config.build.beforeBuildCommand} -- --mode uat` };
+    override.build.beforeBuildCommand = `${config.build.beforeBuildCommand} -- --mode uat`;
     if (isAndroid) {
       // Terpasang berdampingan dengan aplikasi resmi, bukan menggantikannya.
       override.bundle = { android: { debugApplicationIdSuffix: ".uat" } };
