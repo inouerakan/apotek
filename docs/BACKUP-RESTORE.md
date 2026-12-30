@@ -76,14 +76,14 @@ Unduh berkas dari **Pengaturan → Backup** secara berkala dan simpan di luar se
 
 Lakukan sebelum aplikasi dipakai sungguhan, lalu minimal tiap tiga bulan. Peringatan muncul bila sudah lewat 100 hari.
 
-Jalankan di komputer lain, jangan di server production. Unduh backup dari **Pengaturan → Backup** dan taruh satu folder dengan private key. Pada perintah di bawah, ganti `0.1.0` dengan versi yang dipakai server. Dengan Docker, dari folder itu (terminal Linux, macOS, atau WSL di Windows):
+Jalankan di komputer lain, jangan di server production. Unduh backup dari **Pengaturan → Backup** dan taruh satu folder dengan private key. Pada perintah di bawah, ganti `1.0.0-rc.1` dengan nama rilis yang dipakai server. Dengan Docker, dari folder itu (terminal Linux, macOS, atau WSL di Windows):
 
 ```bash
 docker network create uji-restore
 docker run -d --rm --name pg-uji --network uji-restore -e POSTGRES_PASSWORD=uji postgres:17-alpine
 until docker exec pg-uji pg_isready -q -h 127.0.0.1; do sleep 1; done
 docker run --rm --user root --network uji-restore -v "$PWD:/kerja" \
-  -e ADMIN_DATABASE_URL=postgresql://postgres:uji@pg-uji:5432/postgres apotek-api:0.1.0 \
+  -e ADMIN_DATABASE_URL=postgresql://postgres:uji@pg-uji:5432/postgres apotek-api:1.0.0-rc.1 \
   node dist/scripts/restore-check.js --file /kerja/apotek-....tar --identity /kerja/backup-key.txt --report /kerja/hasil.json
 docker stop pg-uji && docker network rm uji-restore
 ```
@@ -111,9 +111,9 @@ Pemulihan selalu ke database baru yang kosong. Database yang sudah berisi tabel 
      sed -i 's#:5432/apotek$#:5432/apotek_pulih#' api.env migrate.env
      ```
 2. Salin berkas backup dan private key ke `/root/pulih/`.
-3. Buat database kosong, pulihkan, lalu nyalakan aplikasi. Ganti `0.1.0` dengan versi terakhir yang dirilis. Aplikasi yang lebih lama daripada backup-nya tidak akan siap (`/health/ready` menjawab 503):
+3. Buat database kosong, pulihkan, lalu nyalakan aplikasi. Ganti `1.0.0-rc.1` dengan rilis terakhir yang dipasang. Aplikasi yang lebih lama daripada backup-nya tidak akan siap (`/health/ready` menjawab 503):
    ```bash
-   sed -i 's/^RILIS=.*/RILIS=0.1.0/' .env
+   sed -i 's/^RILIS=.*/RILIS=1.0.0-rc.1/' .env
    docker compose run --rm migrate node dist/scripts/db-provision.js
    docker compose run --rm --user root -v /root/pulih:/pulih:ro migrate \
      node dist/scripts/restore.js --file /pulih/apotek-....tar --identity /pulih/backup-key.txt

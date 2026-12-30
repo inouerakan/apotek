@@ -2,7 +2,7 @@
 
 Keadaan 30 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari `SDD-BACKEND.md` bagian 17.
 
-**Kesimpulan:** semua kriteria terpenuhi di lingkungan uji, dan uji restore berhasil. Aplikasi **siap untuk UAT, belum siap production**. Yang masih kurang ada di dua daftar pertama di bawah.
+**Kesimpulan:** semua kriteria terpenuhi di lingkungan uji, dan uji restore berhasil. Dua kemampuan hanya tersedia di server, tidak di aplikasi 1.0.0: penjualan tanpa resep dan resep bulanan. Aplikasi **belum siap production**. Status rilisnya ada di [RILIS-1.0.0.md](RILIS-1.0.0.md).
 
 ## 1. Belum pernah diuji pada keadaan sungguhan
 
@@ -10,9 +10,10 @@ Keadaan 30 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | :-- | :-- | :-- |
 | Server publik | Panduan pemasangan dijalankan dari awal sampai akhir di Ubuntu 24.04 pada komputer pengembangan | VPS dan domain milik apotek, serta sertifikat Let's Encrypt asli |
 | Google Drive | Unggah, verifikasi checksum, coba ulang, dan pembersihan, dengan server Drive tiruan | Unggahan dengan akun Google asli |
-| Perangkat | Emulator Android 14 dan 17, dan Windows 11 | Ponsel fisik (APK dan panduannya siap, lihat [UAT-ANDROID.md](UAT-ANDROID.md)), printer struk, printer A4, dan pemindai barcode |
+| Perangkat | Emulator Android 14 dan 17, dan Windows 11 | Ponsel fisik (APK dan panduannya siap, lihat [UAT-ANDROID.md](UAT-ANDROID.md)), printer struk, dan printer A4 |
 | APK untuk ponsel (ARM) | APK UAT dengan pustaka ARM64 lulus alur UAT di emulator Android 14 dan 17, lewat penerjemah. Pustaka ARMv7 untuk ponsel lama baru dibangun | Dijalankan di ponsel |
 | Installer Windows resmi | Installer dari toolchain MSVC dibangun dan dipasang di CI, lalu aplikasinya lulus tes | Build dengan domain apotek, dan tanda tangan sertifikat |
+| APK rilis | APK bertanda tangan kunci sekali pakai dibangun di CI, lalu dipasang dan dibuka sampai layar masuk di emulator | Kunci milik apotek, dan alur lengkap lewat server online |
 
 ## 2. Risiko yang tersisa
 
@@ -24,6 +25,8 @@ Keadaan 30 Desember 2026, untuk pemilik apotek dan pengembang. Kriterianya dari 
 | Template surat resep, salinan resep, dan surat pesanan belum disahkan | Belum boleh dipakai sebagai dokumen resmi | Persetujuan apoteker penanggung jawab |
 | Satuan dan stok awal salah saat dimasukkan | Stok dan harga pokok salah sejak hari pertama | Sepakati satuan dasar tiap obat, lalu cocokkan stok awal dengan hitung fisik |
 | Impor data lama belum dibuat | Data lama harus dimasukkan lewat aplikasi | Tentukan sumber dan pemetaannya dulu bila diperlukan |
+| Surat pesanan disahkan dan dipesan dalam satu langkah, dan surat golongan khusus bisa terbit dengan zat aktif "-" | Kesalahan isi surat tidak tertangkap orang kedua | APJ memutuskan `PROCUREMENT-01.md` bagian 4 nomor 5, 6, dan 13 |
+| Faktur baru harus punya surat pesanan | Barang bonus atau pembelian mendadak tidak bisa langsung masuk stok | Sepakati caranya sebelum stok awal dimasukkan |
 | Hanya ada satu server | Selama server mati, semua perangkat hanya bisa membaca | Ikuti pemulihan di `BACKUP-RESTORE.md` bagian 5 |
 | Retur sebagian belum ada | Pembatalan hanya untuk satu transaksi penuh | Putuskan kebijakan retur |
 | Installer tidak bertanda tangan | Windows menampilkan peringatan SmartScreen saat pemasangan | Beli sertifikat, atau beri tahu petugas |
@@ -35,34 +38,27 @@ Keputusan yang menunggu pemilik ada di bagian akhir [DECISIONS.md](DECISIONS.md)
 
 ## 3. Pengujian pada kode akhir
 
-Angka di bagian ini untuk aplikasi **sebelum** surat pesanan ditambahkan. Hasil uji surat pesanan, beserta pengulangan tes lama, ada di [PROCUREMENT-01.md](PROCUREMENT-01.md) bagian 10.
+Pada kode rilis 1.0.0. Hasil CI untuk commit terakhir selalu terlihat di [PR #3](https://github.com/inouerakan/apotek/pull/3).
 
 | Pengujian | Hasil |
 | :-- | :-- |
-| Server, dengan PostgreSQL sungguhan | 290 lulus, 0 gagal |
-| Antarmuka | 62 lulus, 0 gagal |
-| E2E browser, build production | 41 lulus, 0 gagal |
-| APK UAT di emulator Android 14 dan 17, masing-masing dengan pustaka x86_64 dan ARM64 | 4 lulus, 0 gagal |
+| Server, dengan PostgreSQL sungguhan | 353 lulus, 0 gagal |
+| Antarmuka | 63 lulus, 0 gagal |
+| E2E browser, build production | 49 lulus, 0 gagal |
+| Installer Windows, dan APK debug di emulator Android 17, alur lengkap | 2 skenario lulus |
+| Pemasangan dan rilis dengan skrip `deploy/`, backup, lalu uji restore | 9 langkah lulus, 40 tabel sama |
+| Jalur rilis (`rilis.yml`): paket server, installer, APK bertanda tangan, checksum, manifest | Lulus |
+
+Dijalankan sebelum perbaikan UAT terakhir, dan belum diulang:
+
+| Pengujian | Hasil |
+| :-- | :-- |
 | APK UAT ditutup dari daftar aplikasi lalu langsung dibuka lagi | 348 percobaan di emulator Android 14 dan 17, 0 gagal. Tanpa perbaikan: 6 gagal dari 186 di Android 14 |
-
-Dijalankan sebelum dukungan UAT di ponsel ditambahkan, dan belum diulang:
-
-| Pengujian | Hasil |
-| :-- | :-- |
 | E2E browser terhadap staging HTTPS | 38 lulus, 0 gagal |
 | Aplikasi Windows dan Android terhadap staging HTTPS | 4 lulus, 0 gagal |
 | Uji restore dari backup staging | 9 langkah lulus, 36 tabel dan 1.716 baris sama, 2,0 detik |
 
-Yang tidak butuh staging diulang oleh GitHub Actions setiap kali pull request berubah. Hasil pada commit `31cafb0`:
-
-| Job | Yang dijalankan | Hasil |
-| :-- | :-- | :-- |
-| `server` | Tes server dengan PostgreSQL 17, di Linux | 290 lulus, 0 gagal |
-| `frontend` | Tes antarmuka dan build production | 62 lulus, 0 gagal |
-| `e2e` | E2E browser di Chromium, dengan API dan PostgreSQL sungguhan | 41 lulus, 0 gagal |
-| `image` | Image server, pemasangan dan rilis dengan skrip `deploy/`, backup, lalu uji restore | Lulus: 9 langkah, 36 tabel |
-| `windows` | Installer MSVC dibangun dan dipasang, lalu alur lengkap di aplikasinya | 1 skenario lulus |
-| `android` | APK debug dibangun, lalu alur lengkap di emulator Android 17 | 1 skenario lulus |
+Yang tidak butuh staging diulang GitHub Actions setiap kali pull request berubah.
 
 ## 4. Bukti tiap kriteria
 
@@ -107,8 +103,8 @@ Berkas `*.test` ada di `server/tests`, dan `*.spec` di `e2e`. Nama tesnya bisa d
 | Tanggal boleh mundur, waktu pencatatan tetap dari server | `prescriptions.test`; diulang lewat layar saat gladi UAT |
 | Dokter menulis resep untuk pasien yang dipilih | `prescriptions.test`, `pharmacy.spec` |
 | Jadwal bulanan dan periodenya tersimpan | `prescriptions.test`, `prescription-rules.test`: termasuk akhir bulan dan tahun kabisat |
-| Lanjutan bulan berikutnya dibuat dokter dan tertaut ke resep asal | `prescriptions.test`, `pharmacy.spec` |
-| Aturan pakai berupa teks bebas dengan saran | `prescriptions.test`: teks disimpan persis |
+| Lanjutan bulan berikutnya dibuat dokter dan tertaut ke resep asal | `prescriptions.test`. Hanya di server; tidak ada tombolnya di aplikasi 1.0.0 |
+| Aturan pakai berupa teks bebas dengan saran | `prescriptions.test`: teks disimpan persis, dan daftar bersamanya tercatat di audit |
 | Dokter hanya membuka resep yang diizinkan | `prescriptions.test`: di setiap jalur |
 
 ### E. Penyerahan dan konsultasi

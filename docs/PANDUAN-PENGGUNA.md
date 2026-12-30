@@ -29,10 +29,9 @@ Di ponsel, empat menu utama ada di bawah dan sisanya di **Lainnya**. Di komputer
 
 | Menu | Kasir | Dokter | Apoteker | Admin |
 | :-- | :-- | :-- | :-- | :-- |
-| Resep | Menyerahkan dan menagih | Menulis resep sendiri | Semua resep | Semua resep |
-| Kasir | Ya | | Ya, bisa memberi diskon | Ya, bisa memberi diskon |
+| Resep | Menyerahkan dan menagih | Menulis resep sendiri | Semua resep, bisa memberi diskon | Semua resep, bisa memberi diskon |
 | Pasien | Melihat, menambah | Melihat | Mengelola | Mengelola |
-| Obat | Stok dan harga jual | Ketersediaan | Obat, harga, dan stok | Obat, harga, dan stok |
+| Obat | Stok, harga jual, aturan pakai | Ketersediaan, aturan pakai | Obat, harga, stok, aturan pakai | Obat, harga, stok, aturan pakai |
 | Pembelian | | | Faktur, surat pesanan, supplier | Sama, dan membatalkan faktur |
 | Histori | Melihat, mencetak ulang | | Melihat, mencetak ulang | Sama, dan membatalkan transaksi |
 | Ringkasan | Penjualan sendiri hari ini | Resep sendiri | Penjualan, resep, stok | Sama, dan laba |
@@ -59,30 +58,25 @@ Bila muncul **Server tidak terjangkau, mode baca saja**, data terakhir masih bis
 
 ## 2. Kasir
 
-### Menjual obat tanpa resep
+### Menyerahkan obat dan menerima pembayaran
 
-1. Buka **Kasir**. Pindai barcode, atau ketik sebagian nama dan kekuatannya, misalnya "amox 500", lalu pilih dari daftar.
-2. Atur jumlahnya dengan **−** dan **+**. Pasien boleh dikosongkan.
-3. Tekan **Bayar**, pilih cara bayar, lalu isi uang yang diterima. **Uang pas** mengisinya sebesar tagihan.
-4. Tekan **Selesaikan**. Struk tampil dan stok langsung berkurang.
-5. Tekan **Cetak**. Di aplikasi Android simpan **PDF**-nya, lalu cetak atau kirim dari aplikasi lain.
-6. Tekan **Transaksi baru** untuk pembeli berikutnya.
+1. Buka **Resep**, cari nama pasien, No. RM, atau nomor resep, lalu buka resepnya.
+2. Cocokkan nama pasien dan No. RM. Isi jumlah yang diserahkan, atau tekan **Isi semua sisa**.
+3. Tekan **Bayar dan serahkan**, pilih cara bayar, lalu isi uang yang diterima. **Uang pas** mengisinya sebesar tagihan.
+4. Tekan **Selesaikan**. Stok langsung berkurang, dan **Salinan resep** tampil.
+5. Tekan **Struk**, lalu **Cetak**. Di aplikasi Android simpan **PDF**-nya, lalu cetak atau kirim dari aplikasi lain.
+
+Obat boleh diambil sebagian. Sisanya diserahkan lain hari dari resep yang sama. Biaya konsultasi ditagih sekali, pada penyerahan pertama.
 
 Bila pelanggan membayar dengan dua cara, misalnya tunai dan QRIS, tekan **Bagi pembayaran**.
 
 > Untuk QRIS, transfer, dan debit, aplikasi hanya mencatat. Pastikan uangnya sudah masuk sebelum menekan **Selesaikan**.
 
-| Keranjang | Pembayaran | Struk | Penyerahan resep |
-| :-: | :-: | :-: | :-: |
-| ![Keranjang kasir](panduan/keranjang.png) | ![Dialog pembayaran](panduan/bayar.png) | ![Struk](panduan/struk.png) | ![Penyerahan resep](panduan/serah.png) |
+| Penyerahan resep | Pembayaran | Struk |
+| :-: | :-: | :-: |
+| ![Penyerahan resep](panduan/serah.png) | ![Dialog pembayaran](panduan/bayar.png) | ![Struk](panduan/struk.png) |
 
-### Menyerahkan obat resep
-
-1. Buka **Resep**, cari nama pasien, No. RM, atau nomor resep, lalu buka resepnya.
-2. Cocokkan nama pasien dan No. RM. Isi jumlah yang diserahkan, atau tekan **Isi semua sisa**.
-3. Tekan **Bayar dan serahkan**, lalu bayar seperti penjualan biasa.
-
-Obat boleh diambil sebagian. Sisanya diserahkan lain hari dari resep yang sama. Biaya konsultasi ditagih sekali, pada penyerahan pertama.
+Penjualan tanpa resep belum tersedia di versi ini.
 
 ### Pasien baru
 
@@ -101,18 +95,14 @@ Bila transaksi salah, minta admin membatalkannya, lalu buat transaksi baru. Kasi
 1. Buka **Resep**, lalu tekan **Resep baru** (tombol **+** di kanan atas ponsel).
 2. Pilih pasiennya dengan nama atau No. RM. Pasien baru didaftarkan oleh kasir atau apoteker.
 3. Isi tanggal resep. Tanggal yang sudah lewat boleh dipakai; waktu pencatatannya tetap waktu sekarang.
-4. Pilih obat, lalu isi jumlah dan aturan pakainya. Aturan yang pernah Anda pakai muncul sebagai saran. Tekan **Tambah obat** untuk obat berikutnya.
+4. Pilih obat, lalu isi jumlah dan aturan pakainya. Pilih aturan dari daftar, atau ketik yang baru lalu tekan **Tambah aturan pakai**. Tekan **Tambah obat** untuk obat berikutnya.
 5. Tekan **Simpan resep**. Resepnya langsung terlihat di kasir.
 
 **Simpan sebagai draf** menyimpan resep yang belum selesai. Kasir belum bisa menyerahkannya sampai Anda membukanya lagi lewat **Ubah** dan menekan **Simpan resep**.
 
-| Resep baru | Resep tersimpan | Resep bulanan |
-| :-: | :-: | :-: |
-| ![Formulir resep](panduan/resep-baru.png) | ![Detail resep](panduan/resep-tersimpan.png) | ![Resep bulanan](panduan/resep-bulanan.png) |
-
-### Resep bulanan
-
-Pilih jadwal **Bulanan** saat menulis resep. Menjelang periodenya habis, buka resep itu, tekan **Buat resep bulan berikutnya**, periksa isinya, lalu simpan. Resep berikutnya tidak pernah dibuat otomatis.
+| Resep baru | Resep tersimpan |
+| :-: | :-: |
+| ![Formulir resep](panduan/resep-baru.png) | ![Detail resep](panduan/resep-tersimpan.png) |
 
 ### Mengubah, membatalkan, dan mencetak
 
@@ -124,36 +114,41 @@ Pilih jadwal **Bulanan** saat menulis resep. Menjelang periodenya habis, buka re
 
 ### Menambah obat
 
-1. Buka **Obat → Obat baru**. Isi nama dan satuan stoknya, yaitu satuan terkecil yang dijual, misalnya Tablet. Satuan ini tidak bisa diganti setelah dipakai transaksi.
+1. Buka **Obat → Obat baru**. Isi nama dan satuan stoknya, yaitu satuan terkecil yang dijual, misalnya Tablet. Satuan ini tidak bisa diganti setelah dipakai transaksi. Pilih juga **Golongan surat pesanan** menurut kemasannya. Untuk Psikotropika, OOT, dan Prekursor, isi zat aktif dan bentuk sediaannya.
 2. Buka obat itu dan tekan **Atur konversi** bila membelinya dalam satuan lain, misalnya 1 Box = 100 Tablet.
 3. Tekan **Atur harga**, lalu isi harga beli dan markup dalam persen atau rupiah. Harga jual dan labanya langsung terlihat. Obat tanpa harga jual tidak bisa dijual.
 
+Daftar aturan pakai yang bisa dipilih dokter ada di **Obat → Aturan pakai**. Aturan yang dihapus dari daftar tidak mengubah resep yang sudah ditulis.
+
+### Memesan obat dengan surat pesanan
+
+1. Buka **Pembelian → Surat pesanan → Buat surat**. Isi jenis, PBF, dan obatnya, lalu **Simpan draf**.
+2. Periksa isinya lewat **Lihat surat**.
+3. Tekan **Tandai sudah dipesan → Sahkan dan tandai dipesan**. Surat disahkan atas nama Anda dan isinya terkunci.
+4. Cetak, tanda tangani, stempel, lalu kirim ke PBF.
+
+**Surat yang ditulis tangan:** tekan **Catat surat manual**, salin isinya, lalu **Unggah** foto atau PDF-nya, paling besar 8 MB. Di ponsel, potret dulu suratnya dengan aplikasi Kamera, lalu pilih fotonya. Setelah surat dikirim, tekan **Tandai sudah dipesan**.
+
+> Suratnya bertanda **SAMPLE** dan belum boleh dikirim ke PBF sampai apoteker penanggung jawab menyatakan format dan identitasnya benar. Panduan lengkapnya ada di [PROCUREMENT-01.md](PROCUREMENT-01.md).
+
 ### Barang datang dari supplier
 
-1. Buka **Pembelian → Faktur baru**. Isi supplier, nomor, dan tanggal fakturnya.
-2. Untuk tiap obat, isi jumlah, satuan, harga, nomor batch, dan tanggal kedaluwarsa.
+1. Buka surat pesanannya dan tekan **Catat barang datang**, atau buka **Pembelian → Faktur baru** dan pilih suratnya. Setiap faktur harus berasal dari surat pesanan yang sudah dipesan.
+2. Isi nomor dan tanggal faktur. Untuk tiap obat, betulkan jumlahnya menurut barang yang datang, lalu isi harga, nomor batch, dan tanggal kedaluwarsa.
 3. Tekan **Simpan draf**. Stok belum berubah.
 4. Cocokkan dengan faktur kertas, lalu tekan **Posting ke stok**. Setelah itu faktur tidak bisa diubah; bila salah, minta admin membatalkannya.
 
-| Atur harga | Draf faktur | Pengesahan surat pesanan |
+Bila barangnya datang bertahap, ulangi dari surat yang sama. Sisa pesanannya berkurang sendiri.
+
+| Atur harga | Pengesahan surat pesanan | Draf faktur |
 | :-: | :-: | :-: |
-| ![Atur harga jual](panduan/harga.png) | ![Draf faktur](panduan/faktur.png) | ![Surat pesanan menunggu pengesahan](panduan/surat-pesanan.png) |
+| ![Atur harga jual](panduan/harga.png) | ![Dialog pengesahan surat pesanan](panduan/surat-pesanan.png) | ![Draf faktur](panduan/faktur.png) |
 
 ### Memeriksa stok
 
 - **Obat → Batch** menampilkan sisa dan kedaluwarsa tiap batch. Penjualan otomatis mengambil batch yang paling dekat kedaluwarsa, dan batch kedaluwarsa tidak bisa dijual.
 - **Obat → Mutasi stok** menampilkan setiap barang masuk dan keluar.
 - **Obat → Penyesuaian** dipakai setelah stok opname. Tekan **Penyesuaian baru**, isi alasan dan hasil hitungnya, lalu **Simpan draf**. Stok baru berubah setelah **Terapkan ke stok** ditekan.
-
-### Surat pesanan
-
-**Surat digital:** **Pembelian → Surat pesanan → Buat surat**, isi jenis, PBF, dan obatnya, lalu **Ajukan**. Apoteker memeriksanya lewat **Lihat surat** dan menekan **Sahkan**. Cetak, tanda tangani, kirim, lalu tekan **Tandai sudah dipesan**.
-
-**Surat manual:** **Catat surat manual**, salin isinya dari surat kertas, lalu **Unggah** foto atau PDF-nya, paling besar 8 MB. Di ponsel, potret dulu suratnya dengan aplikasi Kamera, lalu pilih fotonya. Setelah dicocokkan, tekan **Verifikasi**.
-
-**Barang datang:** buka suratnya, tekan **Catat barang datang**, lalu lanjutkan seperti faktur biasa. Sisa pesanan berkurang sendiri.
-
-Suratnya bertanda **SAMPLE** dan belum boleh dikirim ke PBF sampai apoteker penanggung jawab menyatakan format dan identitasnya benar. Panduan lengkapnya ada di [PROCUREMENT-01.md](PROCUREMENT-01.md).
 
 ## 5. Admin
 
@@ -177,7 +172,7 @@ Stok dan sisa resep kembali seperti semula. Struk lama tetap tersimpan dengan ta
 
 ### Laporan
 
-Buka **Laporan**, pilih jenis dan periodenya. Tekan **Ekspor** untuk membuat berkas Excel, PDF, atau CSV. Laba dihitung dari harga pokok saat obat terjual, tanpa biaya konsultasi.
+Buka **Laporan**, pilih jenis dan periodenya. Tekan **Ekspor** untuk membuat berkas Excel, PDF, atau CSV. Di komputer, tombolnya ada di deretan sebelah kiri dengan nama **Ekspor data**. Laba dihitung dari harga pokok saat obat terjual, tanpa biaya konsultasi.
 
 ### Data apotek
 
@@ -200,6 +195,7 @@ Seminggu sekali, buka **Pengaturan → Backup**. Pastikan backup terakhirnya bar
 | "Ditulis manual dan belum terhubung ke master obat" | Apoteker membuka resepnya, menekan **Ubah**, lalu memilih obat yang benar dari daftar |
 | "Data baru saja diperbarui dari perangkat lain" | Orang lain mengubah data yang sama. Muat ulang, periksa isinya, lalu ulangi |
 | "Akun Anda belum terhubung ke profil dokter" | Admin memilih akun itu di **Pengaturan → Dokter** |
+| Obat tidak bisa dipilih di faktur | Faktur baru hanya memuat obat dari surat pesanan yang sudah dipesan. Buat dan tandai suratnya dulu |
 | Lampiran ditolak | Pakai JPG, PNG, atau PDF tanpa kata sandi, paling besar 8 MB. Foto yang terlalu besar bisa diambil ulang dengan resolusi lebih kecil |
 
 Bila masih bermasalah, catat jam kejadian, nama akun, dan pesan yang tampil, lalu hubungi pengelola aplikasi. Jangan mengirim foto layar yang memuat data pasien.

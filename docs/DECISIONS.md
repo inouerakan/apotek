@@ -86,6 +86,13 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | B47 | Grafik tren memuat paling banyak 12 obat terlaris, dan jumlah dengan satuan berbeda tidak pernah dijumlahkan. | Tablet dan botol tidak bisa dibandingkan dalam satu angka. |
 | B48 | Teks keterangan memakai abu-abu yang lebih gelap (`#5C5C60`) daripada rancangan awal (`#8E8E93`). | Warna lama hanya 3,26:1 terhadap putih dan gagal WCAG AA. |
 | B49 | Server memasang pembaruan keamanan Ubuntu sendiri dan boleh menyala ulang pukul 04.00 WIB bila pembaruan memintanya. | Apotek tutup pada jam itu dan backup terjadwal sudah selesai. Jam bisa diganti di `docs/DEPLOYMENT.md` bagian 2. |
+| B50 | Aplikasi 1.0.0 tidak punya halaman Kasir. Obat hanya keluar lewat penyerahan resep. | Perubahan pemilik saat UAT. Server masih menerima penjualan bebas, jadi B31, B32, dan B44 berlaku lagi bila halamannya dikembalikan. |
+| B51 | Resep bulanan dan lanjutannya tidak bisa dibuat dari aplikasi. Resep bulanan yang sudah ada tetap tampil. | Perubahan pemilik saat UAT. A1, B24, B34, dan B46 hanya berlaku di server. |
+| B52 | Setiap faktur baru harus berasal dari satu surat pesanan yang sudah dipesan, dan tanggal kedaluwarsa wajib di tiap baris. | Perubahan pemilik saat UAT. Barang bonus, kelebihan kirim, dan pembelian mendadak perlu surat pesanan dulu. Kelonggaran A5 untuk batch tanpa tanggal tidak lagi berlaku di faktur. |
+| B53 | Golongan surat pesanan wajib untuk obat baru. Zat aktif, bentuk, dan kekuatan boleh kosong. | Bila kosong, surat golongan khusus mencetak "-". Lihat `PROCUREMENT-01.md` bagian 4 nomor 13. |
+| B54 | Surat pesanan disahkan dan ditandai dipesan dalam satu langkah, hanya oleh yang berhak mengesahkan. Surat manual bisa ditandai dipesan tanpa lampiran. | Lebih singkat, tetapi tidak ada pemeriksaan orang kedua. Alur pemeriksaan terpisah masih ada di server. |
+| B55 | Daftar aturan pakai dipakai bersama. Semua role yang menulis resep boleh menambah, dan penghapusan tidak mengubah resep lama. | Penambahan dan penghapusan tercatat di audit. |
+| B56 | Barcode tidak bisa diisi di formulir obat, tetapi yang sudah tersimpan tetap bisa dicari. | Tidak dipakai selama tidak ada halaman Kasir. |
 
 ---
 
@@ -139,6 +146,10 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 | T44 | `unzipper` dan `uuid`, bawaan `exceljs`, dipaksa ke versi yang sudah ditambal lewat `overrides`. | `npm audit --omit=dev` menemukan 0 celah di server dan aplikasi. Aplikasi hanya menulis XLSX dan tidak pernah membongkar arsip. |
 | T45 | APK UAT adalah varian debug tersendiri (`com.rakkun.apotek.uat`). Alamat laptop diisi di aplikasi dan hanya menerima IPv4 jaringan lokal. HTTP, izin jaringan lokal, dan kolom alamat itu tidak ada di build rilis. | Alamat laptop berubah mengikuti router. APK-nya dibangun di repository publik, jadi tidak memuat alamat atau kata sandi. |
 | T46 | Server UAT hanya mendengar di alamat Wi-Fi, memutus klien di luar jaringan itu lewat `ALLOWED_CLIENTS`, dan dilengkapi aturan Windows Firewall yang menolak alamat lain. | Izin bawaan Windows untuk `node.exe` sering mencakup jaringan publik. Aturan tolak menang atas aturan izin, jadi izin itu tidak perlu diubah. |
+| T47 | Paket server, web, installer, dan APK dibangun GitHub Actions dari satu tag, lengkap dengan checksum dan manifest. Berkas yang lulus UAT dipakai langsung di production. | Yang diuji sama persis dengan yang dipakai. Kunci Android hanya ada di secret GitHub selama build, dan tidak pernah di repository. |
+| T48 | Domain apotek melayani staging dulu, lalu dipindah ke production lewat Nginx. | Alamat server tertulis di installer dan APK. Domain staging tersendiri berarti aplikasi production tidak pernah diuji. |
+| T49 | API dan PostgreSQL berjalan di Docker Compose, dan `systemd` menyalakan Docker serta Nginx. Tidak ada unit `systemd` tersendiri untuk API. | Ubuntu 24.04 membawa Node.js 18 dan PostgreSQL 16, bukan versi yang diuji. Versi lama bisa dikembalikan dengan mengganti nama image. |
+| T50 | Bila 8 koneksi database terpakai semua lebih dari 5 detik, permintaan berikutnya dijawab `503` tanpa mencatat apa pun, dan aplikasi mengulangnya sendiri. | Terukur di CI: 20 pembayaran bersamaan untuk obat yang sama selesai semua setelah diulang, dan stoknya berkurang tepat sekali untuk tiap pembayaran. |
 
 ---
 
@@ -148,17 +159,17 @@ Status seluruh butir: `ASSUMPTION — owner confirmation required`
 2. Tarif biaya konsultasi, dan apakah aturan sekali tagih per resep sudah benar (A2, B11).
 3. Format No. RM (B1).
 4. Satuan dasar dan faktor konversi tiap obat sebelum stok awal dimasukkan (A9).
-5. Batas penjualan mendekati kedaluwarsa dan urutan batch tanpa tanggal (A5, B2).
+5. Batas penjualan mendekati kedaluwarsa (B2), dan faktur yang wajib punya surat pesanan serta tanggal kedaluwarsa (B52).
 6. Perlakuan diskon faktur dan PPN terhadap harga pokok (B4, A10).
 7. Kebijakan retur/refund sebagian (B12).
 8. Siapa yang boleh void, memberi diskon, melihat laba, dan membebaskan biaya konsultasi (B8, B11).
 9. Akses dokter terhadap data pasien (B9).
-10. Persetujuan apoteker penanggung jawab atas template surat resep, salinan resep, dan struk.
+10. Persetujuan apoteker penanggung jawab atas template surat resep, salinan resep, struk, dan surat pesanan (B53, B54, dan 13 butir di `PROCUREMENT-01.md` bagian 4).
 11. Masa simpan data dan arsip backup (A12).
 12. Apakah penyesuaian stok perlu disahkan orang kedua (B23).
 13. Batas waktu void, bila ada (B30).
-14. Aturan penjualan obat keras tanpa resep (B31).
-15. VPS, domain, sertifikat HTTPS, akun Google Drive untuk backup, serta penyimpanan private key backup dan kunci penandatanganan APK.
+14. Apakah benar versi 1.0.0 tidak melayani penjualan tanpa resep dan resep bulanan (B50, B51).
+15. VPS, domain, tempat penyimpanan berkas rilis, akun Google Drive untuk backup, serta penyimpanan private key backup dan kunci penandatanganan APK.
 16. Lama simpan backup (B37) dan siapa yang memegang private key-nya.
 17. Identitas aplikasi `com.rakkun.apotek` dan nomor versi pertama. Identitas ini tidak bisa diganti setelah aplikasi terpasang di ponsel tanpa memasang ulang.
 18. Sertifikat penandatanganan installer Windows. Tanpa sertifikat, Windows SmartScreen menampilkan peringatan saat pemasangan pertama.

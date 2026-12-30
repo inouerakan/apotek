@@ -2,6 +2,8 @@
 
 Mencoba aplikasi di ponsel sungguhan, dengan server dan PostgreSQL di laptop, lewat Wi-Fi yang sama. Tidak butuh VPS atau internet.
 
+Ini latihan sebelum VPS siap. Keputusan rilis memakai [UAT-CHECKLIST.md](UAT-CHECKLIST.md), dengan aplikasi resmi dan server online.
+
 > Pakai data fiktif saja. Sambungannya HTTP tanpa enkripsi, jadi gunakan Wi-Fi sendiri, bukan Wi-Fi umum.
 
 ## 1. Nyalakan server di laptop
@@ -83,8 +85,8 @@ Kolom **Ponsel** diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) ata
 | :-- | :-- | :-- | :-- | :-- |
 | 4 ★ | Di laptop sebagai admin, tambahkan pasien baru dengan nama karangan | Pasien itu bisa dicari di ponsel | Lulus | PENDING OWNER UAT |
 | 5 ★ | Sebagai dokter, **Resep → Resep baru** untuk pasien tadi: Cetirizine 10 mg, jumlah 10 | Resep tersimpan dan mendapat nomor RX | Lulus | PENDING OWNER UAT |
-| 6 ★ | Masih sebagai dokter, buka semua menu | Tidak ada harga beli, markup, laba, atau menu Kasir | Lulus | PENDING OWNER UAT |
-| 7 ★ | Sebagai kasir, buka resep itu, **Isi semua sisa → Bayar dan serahkan → Uang pas → Selesaikan** | Struk tampil: obat Rp7.000, konsultasi Rp25.000, total Rp32.000 | Lulus | PENDING OWNER UAT |
+| 6 ★ | Masih sebagai dokter, buka semua menu | Tidak ada harga beli, markup, atau laba | Lulus | PENDING OWNER UAT |
+| 7 ★ | Sebagai kasir, buka resep itu, **Isi semua sisa → Bayar dan serahkan → Uang pas → Selesaikan**, lalu tekan **Struk** | Salinan resep tampil, lalu struknya: obat Rp7.000, konsultasi Rp25.000, total Rp32.000 | Lulus | PENDING OWNER UAT |
 | 8 | Di layar struk, tekan **PDF → Simpan**, lalu buka berkasnya dari folder Download | Isinya sama dengan di layar | Lulus | PENDING OWNER UAT |
 | 9 ★ | Di laptop, buka **Histori** dan **Obat** | Transaksi tadi ada satu, dan stok Cetirizine berkurang 10 | Lulus | PENDING OWNER UAT |
 
@@ -93,7 +95,7 @@ Kolom **Ponsel** diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) ata
 | No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
 | :-- | :-- | :-- | :-- | :-- |
 | 10 | Matikan Wi-Fi ponsel, lalu coba membayar | Muncul "Server tidak terjangkau, mode baca saja" dan tombol bayar mati. Pulih sendiri setelah Wi-Fi menyala | Lulus, dengan mode pesawat | PENDING OWNER UAT |
-| 11 ★ | Buat transaksi lain. Tekan **Selesaikan**, lalu langsung matikan Wi-Fi. Nyalakan lagi, dan tekan **Coba lagi** bila diminta | Struk tampil. Di Histori hanya ada satu transaksi, dan stok berkurang sekali | Lulus, jawaban server sengaja diputus | PENDING OWNER UAT |
+| 11 ★ | Buat transaksi lain. Tekan **Selesaikan**, lalu langsung matikan Wi-Fi. Nyalakan lagi, dan tekan **Coba lagi** bila diminta | Salinan resep tampil. Di Histori hanya ada satu transaksi, dan stok berkurang sekali | Lulus, jawaban server sengaja diputus | PENDING OWNER UAT |
 
 ### D. Kenyamanan di ponsel
 
@@ -101,16 +103,16 @@ Kolom **Ponsel** diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) ata
 | :-- | :-- | :-- | :-- | :-- |
 | 12 | Tutup aplikasi dari daftar aplikasi, lalu langsung buka lagi | Masih masuk, dan alamatnya masih tersimpan | Lulus | PENDING OWNER UAT |
 | 13 | Isi formulir dengan papan ketik ponsel, lalu tekan tombol Kembali | Kolom yang diisi tetap terlihat. Tombol Kembali menutup dialog dulu, baru berpindah halaman. Dari halaman pertama, aplikasinya tersembunyi, dan isinya masih ada saat dibuka lagi | Sebagian: papan ketik baru dicoba di halaman Masuk | PENDING OWNER UAT |
-| 14 | Saat keranjang atau resep sedang diisi, putar layar dan ubah ukuran huruf ponsel. Bila ada, colokkan pemindai barcode dan pindai satu obat | Isian tidak hilang, dan obat yang dipindai masuk keranjang | Lulus, dengan pemindai tiruan | PENDING OWNER UAT |
+| 14 | Saat jumlah penyerahan sedang diisi, putar layar dan ubah ukuran huruf ponsel | Isian tidak hilang | Lulus | PENDING OWNER UAT |
 
 ### E. Surat pesanan, sebagai apoteker
 
 | No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
 | :-- | :-- | :-- | :-- | :-- |
-| 15 | **Lainnya → Pembelian → Surat pesanan → Buat surat**. Jenis Psikotropika, PBF PT Contoh Farma Utama, Obat Contoh Psikotropika 10 mg, 5 Box. **Simpan draf**, **Ajukan**, lalu **Sahkan** | Surat berstatus Disahkan dan bernomor SP-PSI | Pengesahan lulus; pembuatannya lulus di browser | PENDING OWNER UAT |
+| 15 | **Lainnya → Pembelian → Surat pesanan → Buat surat**. Jenis Psikotropika, PBF PT Contoh Farma Utama, Obat Contoh Psikotropika 10 mg, 5 Box. **Simpan draf**, periksa lewat **Lihat surat**, lalu **Tandai sudah dipesan → Sahkan dan tandai dipesan** | Surat berstatus Sudah dipesan dan bernomor SP-PSI | Pengesahan lulus; pembuatannya lulus di browser | PENDING OWNER UAT |
 | 16 | **Lihat surat → PDF → Simpan**, lalu buka berkasnya | Kertasnya mendatar, jumlahnya tertulis 5 (lima), tempat tanda tangannya kosong, dan bertanda SAMPLE | Lulus | PENDING OWNER UAT |
-| 17 | Potret selembar kertas dengan aplikasi Kamera. Tekan **Catat surat manual**, isi nomor bebas, PBF yang sama, Obat Contoh Reguler, 2 Box, lalu **Simpan catatan**. Tekan **Unggah** dan pilih foto tadi | Foto yang dibuka lagi sama dengan aslinya. **Verifikasi** baru bisa ditekan setelah ada lampiran | Lulus, dengan foto dan PDF | PENDING OWNER UAT |
-| 18 | Buka surat nomor 15, **Tandai sudah dipesan → Catat barang datang**. Ubah jumlahnya menjadi 2, isi nomor faktur, harga, batch, dan kedaluwarsa karangan, lalu **Simpan draf → Posting ke stok** | Surat menjadi Diterima sebagian dengan sisa 3 Box. Stok obat itu bertambah 200 | Lulus di browser, belum di APK | PENDING OWNER UAT |
+| 17 | Potret selembar kertas dengan aplikasi Kamera. Tekan **Catat surat manual**, isi nomor bebas, PBF yang sama, Obat Contoh Reguler, 2 Box, lalu **Simpan catatan**. Tekan **Unggah**, pilih foto tadi, lalu **Tandai sudah dipesan** | Foto yang dibuka lagi sama dengan aslinya, dan surat berstatus Sudah dipesan | Lulus, dengan foto dan PDF | PENDING OWNER UAT |
+| 18 | Buka surat dari langkah 15, lalu **Catat barang datang**. Ubah jumlahnya menjadi 2, isi nomor faktur, harga, batch, dan kedaluwarsa karangan, lalu **Simpan draf → Posting ke stok** | Surat menjadi Diterima sebagian dengan sisa 3 Box. Stok obat itu bertambah 200 | Lulus di browser, belum di APK | PENDING OWNER UAT |
 | 19 | Masuk sebagai kasir, lalu sebagai dokter | Tidak ada menu Pembelian | Lulus di browser, belum di APK | PENDING OWNER UAT |
 
 ### Hasil

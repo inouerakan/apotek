@@ -1,6 +1,6 @@
 # Apotek Mandala Medika
 
-Aplikasi resep, stok, kasir, dan laporan untuk satu apotek. Satu server online dipakai bersama oleh aplikasi web, Windows, dan Android.
+Aplikasi resep, pembayaran, stok, surat pesanan, dan laporan untuk satu apotek. Satu server online dipakai bersama oleh aplikasi web, Windows, dan Android.
 
 | Folder | Isi |
 | :-- | :-- |
@@ -58,6 +58,7 @@ ANDROID_APP=.../app-universal-debug.apk npx playwright test android      # butuh
 
 | Dokumen | Untuk |
 | :-- | :-- |
+| [docs/RILIS-1.0.0.md](docs/RILIS-1.0.0.md) | Isi dan status rilis 1.0.0, serta hal yang masih ditunggu |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Memasang server, merilis versi baru, membangun aplikasi Windows dan Android |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Pemantauan, log, dan penanganan masalah |
 | [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md) | Backup, uji restore, dan pemulihan |

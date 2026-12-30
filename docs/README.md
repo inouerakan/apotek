@@ -19,10 +19,11 @@
 | `DECISIONS.md` | Asumsi yang perlu dikonfirmasi owner dan keputusan teknis. |
 | `API.md` | Daftar endpoint, dibuat otomatis dari kode (`npm run docs:api`). |
 | `BACKUP-RESTORE.md` | Panduan kunci, jadwal, Google Drive, uji restore, dan pemulihan setelah bencana. |
+| `RILIS-1.0.0.md` | Manifest rilis 1.0.0: isi, berkas, pemisahan lingkungan, status gerbang rilis, dan hal yang ditunggu. |
 | `DEPLOYMENT.md` | Pemasangan server, HTTPS, web, staging, rilis, rollback, installer Windows, dan APK Android. |
 | `OPERATIONS.md` | Pemeriksaan rutin, ambang peringatan, log, penanganan gangguan, dan penggantian rahasia. |
 | `PANDUAN-PENGGUNA.md` | Cara memakai aplikasi untuk kasir, dokter, apoteker, dan admin, dengan gambar. |
-| `UAT-CHECKLIST.md` | Daftar uji penerimaan per role yang ditandatangani owner sebelum production. |
+| `UAT-CHECKLIST.md` | Daftar uji online terakhir untuk rilis 1.0.0, ditandatangani pemilik dan APJ sebelum production. |
 | `PROCUREMENT-01.md` | Surat pesanan obat: panduan digital dan manual, aturan, format surat, keputusan yang ditunggu APJ, rancangan, dan bukti uji. |
 | `ACCEPTANCE.md` | Bukti tiap kriteria penerimaan, yang belum diuji, dan risiko yang tersisa. |
 | `UI-QUALITY-GATE.md` | Hasil pemeriksaan akhir antarmuka: aksesibilitas, ponsel, dan pengujian klik setiap kontrol. |
