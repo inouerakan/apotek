@@ -104,14 +104,16 @@ export const androidFiles = {
     await tapInAndroid(`text="${name}`, `pilih-${name}`);
   },
   async save(name, open) {
-    const find = () => adb("shell", `find /sdcard/ -name '${name.replace(/\.\w+$/, "")}*' 2>/dev/null || true`);
+    const find = (action = "") => adb("shell", `find /sdcard/ -name '${name.replace(/\.\w+$/, "")}*' ${action} 2>/dev/null || true`);
+    // Sisa tes sebelumnya dihapus di sini, bukan setelah menyimpan: penyedia unduhan Android jatuh bila berkasnya hilang
+    // sebelum selesai dicatat, dan Android ikut menutup aplikasi yang sedang memakainya.
+    find("-delete");
     await open();
     await tapInAndroid("android:id/button1", `simpan-${name}`);
     await expect.poll(find, { timeout: 30_000 }).toMatch(new RegExp(`/${name}$`));
     await expect.poll(() => adb("shell", "cat", find()), { timeout: 30_000 }).toMatch(/%%EOF$/);
     const local = test.info().outputPath(name);
     adb("pull", find(), local);
-    adb("shell", "rm", find());
     return readFileSync(local);
   },
 };
