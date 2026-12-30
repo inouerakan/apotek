@@ -28,7 +28,7 @@ function VoidStamp() {
   );
 }
 
-function Letterhead({ pharmacy }) {
+export function Letterhead({ pharmacy }) {
   const contact = [pharmacy.address, pharmacy.phone && `Telp. ${pharmacy.phone}`].filter(Boolean).join(" · ");
   const pharmacist = [pharmacy.pharmacist_name, pharmacy.sipa_no && `SIPA ${pharmacy.sipa_no}`].filter(Boolean).join(" · ");
   return (

@@ -18,7 +18,6 @@ const page = (load, name) => Object.assign(lazy(() => load().then((module) => ({
 /** Resep dimuat bersama aplikasi; halaman lain diunduh di belakang setelah masuk. */
 const VIEWS = {
   resep: Prescriptions,
-  kasir: page(() => import("./pages/Pos"), "Pos"),
   pasien: page(() => import("./pages/Patients"), "Patients"),
   obat: page(() => import("./pages/Medicines"), "Medicines"),
   pembelian: page(() => import("./pages/Purchases"), "Purchases"),

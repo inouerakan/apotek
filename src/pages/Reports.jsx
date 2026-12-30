@@ -5,6 +5,7 @@ import { ExportButton } from "../components/reports/ExportButton";
 import { PaymentTotals } from "../components/sales/TransactionParts";
 import { Button, SegmentedControl, StatusBadge } from "../components/ui";
 import { useCan, useQuery } from "../hooks/useApp";
+import { usePageExport } from "../services/exportBus";
 import {
   downloadExport,
   getInventoryReport,
@@ -64,13 +65,16 @@ const DATE_COLUMN = {
 };
 const nameColumn = (key, header) => ({ key, header, mobile: "title", render: (row) => <span className="font-semibold">{row[key]}</span> });
 
-const ReportToolbar = ({ period, onPeriod, choices, children }) => (
-  <Toolbar>
-    <PeriodFilter value={period} onChange={onPeriod} />
-    {children}
-    <ExportButton className="md:ml-auto" period={period} choices={choices} />
-  </Toolbar>
-);
+function ReportToolbar({ period, onPeriod, choices, children }) {
+  usePageExport({ period, choices });
+  return (
+    <Toolbar>
+      <PeriodFilter value={period} onChange={onPeriod} />
+      {children}
+      <ExportButton className="lg:hidden md:ml-auto" period={period} choices={choices} />
+    </Toolbar>
+  );
+}
 
 /** Ringkasan di atas, tabel di bawah, dari satu jawaban server. */
 function ReportView({ query, summary, rows, columns, rowKey, minWidth }) {

@@ -35,6 +35,16 @@ const VIOLATIONS = `
       where s.subtotal <> coalesce(i.total, 0))::int as sales_off_items
 `;
 
+const ORDER_VIOLATIONS = `
+  select count(*)::int as orders_off_receipts from purchase_order_items o
+    left join (
+      select i.purchase_order_item_id, sum(i.base_qty) as qty
+      from purchase_invoice_items i join purchase_invoices p on p.id = i.purchase_invoice_id
+      where p.status = 'POSTED' group by i.purchase_order_item_id
+    ) r on r.purchase_order_item_id = o.id
+    where o.received_base_qty <> coalesce(r.qty, 0)
+`;
+
 export async function databaseFacts(client: pg.ClientBase): Promise<DatabaseFacts> {
   const version = await client.query<{ version: string }>(
     "select coalesce(max(created_at), 0)::text as version from drizzle.__drizzle_migrations",
@@ -58,5 +68,8 @@ export async function databaseFacts(client: pg.ClientBase): Promise<DatabaseFact
 
 export async function countViolations(client: Pick<pg.ClientBase, "query">): Promise<Record<string, number>> {
   const result = await client.query<Record<string, number>>(VIOLATIONS);
-  return result.rows[0]!;
+  // Backup dari sebelum migration 0004 diperiksa apa adanya, sebelum dinaikkan ke versi ini: tabelnya belum ada.
+  const orders = await client.query("select 1 where to_regclass('public.purchase_order_items') is not null");
+  if (orders.rowCount === 0) return result.rows[0]!;
+  return { ...result.rows[0]!, ...(await client.query<Record<string, number>>(ORDER_VIOLATIONS)).rows[0]! };
 }

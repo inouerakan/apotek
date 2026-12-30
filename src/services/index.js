@@ -7,6 +7,7 @@ export * from "./medicineService";
 export * from "./pricingService";
 export * from "./supplierService";
 export * from "./purchaseService";
+export * from "./purchaseOrderService";
 export * from "./inventoryService";
 export * from "./prescriptionService";
 export * from "./dispensingService";

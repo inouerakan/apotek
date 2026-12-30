@@ -4,7 +4,7 @@ import { formatDateWIB, formatTimestampWIB } from "../../utils/dates";
 import { cn, formatNumber, formatQty, formatRupiah } from "../../utils/format";
 import { PAYMENT_METHODS } from "../../utils/labels";
 import { Notice } from "../common";
-import { DocField, LetterDocument, RecipeLine, Signature, reprintLabel, scheduleLabel } from "./LetterDocument";
+import { DocField, LetterDocument, RecipeLine, Signature, reprintLabel } from "./LetterDocument";
 
 const GENDER = { MALE: "Laki-laki", FEMALE: "Perempuan" };
 
@@ -29,7 +29,6 @@ export function PrescriptionDocument({ data, ref }) {
           <DocField label="No. RM" mono>
             {patient.medical_record_no}
           </DocField>
-          <DocField label="Jadwal">{scheduleLabel(prescription)}</DocField>
           <DocField label="Lahir">{birth}</DocField>
           {prescription.valid_until && <DocField label="Berlaku s.d.">{formatDateWIB(prescription.valid_until)}</DocField>}
         </>
@@ -90,7 +89,6 @@ export function ApographDocument({ data, ref }) {
           </DocField>
           <DocField label="Dokter">{data.doctor?.name}</DocField>
           <DocField label="Diserahkan">{formatTimestampWIB(data.dispensed_at)}</DocField>
-          <DocField label="Jadwal">{scheduleLabel(data)}</DocField>
           <DocField label="Penyerahan">ke-{data.event_no}</DocField>
         </>
       }

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import { audit } from "../../common/audit.js";
 import { requirePermission, type Context } from "../../common/context.js";
 import { divideRoundHalfUp, moneyToNumber, multiplyQtyPrice, QTY_ONE, qtyToNumber, sum } from "../../common/decimal.js";
@@ -8,18 +8,26 @@ import { nextDocumentNo } from "../../common/numbering.js";
 import { inTransaction, type Executor, type Tx } from "../../db/client.js";
 import {
   inventoryBatches,
-  medicineUnitConversions,
   purchaseInvoiceItems,
   purchaseInvoices,
+  purchaseOrderItems,
+  purchaseOrders,
   stockMovements,
   suppliers,
-  units,
   users,
 } from "../../db/schema/index.js";
 import { contains, pageOf, totalRows } from "../../db/sql.js";
 import { lockBatches, moveStock, receiveBatch } from "../inventory/stock.service.js";
-import { assertActive, assertPrecision, lookupMedicines } from "../medicines/medicines.lookup.js";
-import type { InvoiceFilter, InvoiceInput, ListInvoicesQuery, UpdateInvoiceInput } from "./purchases.schemas.js";
+import { assertActive, convertToBase, lookupMedicines } from "../medicines/medicines.lookup.js";
+import { applyReceipt, assertReceivable, lockOrders, type ReceiptLine } from "../purchase-orders/purchase-orders.receipts.js";
+import { activeSupplier } from "../suppliers/suppliers.lookup.js";
+import type {
+  InvoiceFilter,
+  InvoiceInput,
+  ListInvoicesQuery,
+  OrderLinksInput,
+  UpdateInvoiceInput,
+} from "./purchases.schemas.js";
 
 type Invoice = typeof purchaseInvoices.$inferSelect;
 type Item = typeof purchaseInvoiceItems.$inferSelect;
@@ -31,49 +39,28 @@ export const baseUnitCost = (lineTotal: bigint, baseQty: bigint) => divideRoundH
 /** Menghitung ulang seluruh baris di server; total kiriman client tidak pernah dipakai. */
 async function prepareItems(tx: Tx, items: InvoiceInput["items"]): Promise<NewItem[]> {
   const medicines = await lookupMedicines(tx, items.map((item) => item.medicineId));
-  const conversions = await tx
-    .select({
-      medicineId: medicineUnitConversions.medicineId,
-      unitId: medicineUnitConversions.fromUnitId,
-      factor: medicineUnitConversions.toBaseFactor,
-      unit: units.code,
-    })
-    .from(medicineUnitConversions)
-    .innerJoin(units, eq(units.id, medicineUnitConversions.fromUnitId))
-    .where(
-      and(inArray(medicineUnitConversions.medicineId, [...medicines.keys()]), eq(medicineUnitConversions.isActive, true)),
-    );
+  medicines.forEach(assertActive);
+  const converted = await convertToBase(tx, items, medicines);
 
   return items.map((item, index) => {
     const medicine = medicines.get(item.medicineId)!;
-    assertActive(medicine);
-    const isBaseUnit = !item.unitId || item.unitId === medicine.unitId;
-    const conversion = isBaseUnit
-      ? { factor: QTY_ONE, unit: medicine.unit, unitId: medicine.unitId }
-      : conversions.find((row) => row.medicineId === medicine.id && row.unitId === item.unitId);
-    if (!conversion) {
-      throw invalid(`${medicine.label}: isi per satuan belum diatur. Lengkapi konversi satuan obat ini terlebih dahulu.`);
-    }
-    const scaled = item.quantity * conversion.factor;
-    if (scaled % QTY_ONE !== 0n) throw invalid(`${medicine.label}: hasil konversi tidak genap dalam satuan dasar.`);
-    const baseQty = scaled / QTY_ONE;
-    assertPrecision(baseQty, medicine.unitPrecision, medicine.label, medicine.unit);
-
+    const { unitId, unit, factor, baseQty } = converted[index]!;
     const gross = multiplyQtyPrice(item.quantity, item.unitCost);
     if (item.lineDiscount > gross) throw invalid(`${medicine.label}: diskon melebihi nilai baris.`);
     return {
       medicineId: medicine.id,
       medicineNameSnapshot: medicine.label,
-      unitId: conversion.unitId,
-      unitLabelSnapshot: conversion.unit,
+      unitId,
+      unitLabelSnapshot: unit,
       qty: item.quantity,
       unitCost: item.unitCost,
       lineDiscount: item.lineDiscount,
       lineTotal: gross - item.lineDiscount,
-      toBaseFactor: conversion.factor,
+      toBaseFactor: factor,
       baseQty,
       batchNo: item.batchNo ?? null,
       expiryDate: item.expiryDate ?? null,
+      purchaseOrderItemId: item.purchaseOrderItemId ?? null,
       sortOrder: index,
     };
   });
@@ -85,11 +72,19 @@ function totals(items: readonly NewItem[], discountAmount: bigint) {
   return { subtotalCost, discountAmount, grandTotalCost: subtotalCost - discountAmount };
 }
 
-async function assertSupplier(tx: Tx, supplierId: string | null | undefined) {
-  if (!supplierId) return;
-  const [supplier] = await tx.select().from(suppliers).where(eq(suppliers.id, supplierId));
-  if (!supplier) throw notFound("Supplier");
-  if (!supplier.isActive) throw new AppError("CONFLICT", `Supplier ${supplier.name} sudah dinonaktifkan.`);
+const orderItemIds = (lines: readonly ReceiptLine[]) => lines.map((line) => line.purchaseOrderItemId);
+
+/** Tautan pada faktur draf hanya diperiksa. Jumlah diterima di surat pesanan baru berubah saat posting. */
+async function assertDraftLinks(tx: Tx, supplierId: string | null | undefined, lines: readonly ReceiptLine[]) {
+  if (lines.some((line) => !line.purchaseOrderItemId)) {
+    throw invalid("Setiap obat pada faktur wajib berasal dari surat pesanan.");
+  }
+  const locked = await lockOrders(tx, orderItemIds(lines), "share");
+  const orderIds = new Set(lines.map((line) => locked.items.get(line.purchaseOrderItemId!)?.purchaseOrderId).filter(Boolean));
+  if (orderIds.size > 1) {
+    throw invalid("Satu faktur hanya boleh merujuk ke satu surat pesanan.");
+  }
+  assertReceivable(locked, supplierId, lines);
 }
 
 const itemsOf = (db: Executor, invoiceId: string) =>
@@ -99,7 +94,7 @@ const itemsOf = (db: Executor, invoiceId: string) =>
     .where(eq(purchaseInvoiceItems.purchaseInvoiceId, invoiceId))
     .orderBy(asc(purchaseInvoiceItems.sortOrder));
 
-function invoiceDto(invoice: Invoice, supplierName: string | null, extra: Record<string, unknown> = {}) {
+function invoiceDto<Extra extends object>(invoice: Invoice, supplierName: string | null, extra: Extra) {
   return {
     id: invoice.id,
     invoice_no: invoice.invoiceNo,
@@ -123,7 +118,7 @@ function invoiceDto(invoice: Invoice, supplierName: string | null, extra: Record
   };
 }
 
-const itemDto = (item: Item) => ({
+const itemDto = ({ item, order }: { item: Item; order: { id: string; orderNo: string } | null }) => ({
   id: item.id,
   medicine_id: item.medicineId,
   medicine_name: item.medicineNameSnapshot,
@@ -136,6 +131,9 @@ const itemDto = (item: Item) => ({
   base_qty: qtyToNumber(item.baseQty),
   batch_no: item.batchNo,
   expiry_date: item.expiryDate,
+  purchase_order_item_id: item.purchaseOrderItemId,
+  purchase_order_id: order?.id ?? null,
+  purchase_order_no: order?.orderNo ?? null,
 });
 
 const i = purchaseInvoices;
@@ -190,14 +188,22 @@ export async function readInvoice(db: Executor, id: string) {
     .leftJoin(suppliers, eq(suppliers.id, purchaseInvoices.supplierId))
     .where(eq(purchaseInvoices.id, id));
   if (!row) throw notFound("Faktur");
-  return invoiceDto(row.invoice, row.supplierName, { items: (await itemsOf(db, id)).map(itemDto) });
+  const items = await db
+    .select({ item: purchaseInvoiceItems, order: { id: purchaseOrders.id, orderNo: purchaseOrders.orderNo } })
+    .from(purchaseInvoiceItems)
+    .leftJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseInvoiceItems.purchaseOrderItemId))
+    .leftJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .where(eq(purchaseInvoiceItems.purchaseInvoiceId, id))
+    .orderBy(asc(purchaseInvoiceItems.sortOrder));
+  return invoiceDto(row.invoice, row.supplierName, { items: items.map(itemDto) });
 }
 
 export async function createInvoice(ctx: Context, input: InvoiceInput) {
   const { items: requested, discountAmount, ...header } = input;
   return inTransaction(ctx.db, async (tx) => {
-    await assertSupplier(tx, header.supplierId);
+    if (header.supplierId) await activeSupplier(tx, header.supplierId);
     const items = await prepareItems(tx, requested);
+    await assertDraftLinks(tx, header.supplierId, items);
     const [invoice] = await tx
       .insert(purchaseInvoices)
       .values({
@@ -234,8 +240,10 @@ export async function updateInvoice(ctx: Context, id: string, input: UpdateInvoi
     assertDraft(invoice);
     if (invoice.version !== expectedVersion) throw versionConflict();
     const before = await readInvoice(tx, id);
-    await assertSupplier(tx, header.supplierId);
+    if (header.supplierId) await activeSupplier(tx, header.supplierId);
     const items = await prepareItems(tx, requested);
+    // Supplier yang tidak dikirim berarti tidak berubah.
+    await assertDraftLinks(tx, header.supplierId === undefined ? invoice.supplierId : header.supplierId, items);
     await tx
       .update(purchaseInvoices)
       .set({
@@ -267,6 +275,8 @@ export function postInvoice(ctx: Context, id: string, idempotency: IdempotencyIn
         throw new AppError("BATCH_EXPIRED", `${item.medicineNameSnapshot} pada faktur ini sudah kedaluwarsa (${item.expiryDate}).`);
       }
     }
+    const locked = await lockOrders(tx, orderItemIds(items), "update");
+    assertReceivable(locked, invoice.supplierId, items);
     for (const item of items) {
       await receiveBatch(
         tx,
@@ -284,6 +294,7 @@ export function postInvoice(ctx: Context, id: string, idempotency: IdempotencyIn
         { type: "PURCHASE_INVOICE", id, lineId: item.id },
       );
     }
+    await applyReceipt(tx, ctx, locked, items, 1n, invoice.invoiceNo);
     await tx
       .update(purchaseInvoices)
       .set({
@@ -332,7 +343,10 @@ export async function voidInvoice(ctx: Context, id: string, reason: string) {
     if (invoice.status === "VOIDED") throw new AppError("ALREADY_VOIDED", "Faktur ini sudah dibatalkan.");
     if (invoice.status === "POSTED") {
       requirePermission(ctx, "purchases.void");
+      const items = await itemsOf(tx, id);
+      const locked = await lockOrders(tx, orderItemIds(items), "update");
       await reverseReceipt(tx, ctx, invoice, reason);
+      await applyReceipt(tx, ctx, locked, items, -1n, invoice.invoiceNo);
     }
     await tx
       .update(purchaseInvoices)
@@ -354,5 +368,59 @@ export async function voidInvoice(ctx: Context, id: string, reason: string) {
       reason,
     });
     return readInvoice(tx, id);
+  });
+}
+
+/**
+ * Menautkan faktur yang sudah ada ke surat pesanan. Untuk faktur terposting, yang berubah hanya tautan dan jumlah
+ * diterima di surat; batch dan mutasi stok tidak disentuh, jadi barangnya tidak mungkin masuk dua kali.
+ */
+export async function linkOrders(ctx: Context, id: string, { expectedVersion, links }: OrderLinksInput) {
+  return inTransaction(ctx.db, async (tx) => {
+    const invoice = await lockInvoice(tx, id);
+    if (invoice.status === "VOIDED") throw new AppError("ALREADY_VOIDED", "Faktur ini sudah dibatalkan.");
+    if (invoice.version !== expectedVersion) throw versionConflict();
+    const before = await itemsOf(tx, id);
+    const requested = new Map(links.map((link) => [link.invoiceItemId, link.purchaseOrderItemId]));
+    if ([...requested.keys()].some((itemId) => !before.some((item) => item.id === itemId))) throw notFound("Baris faktur");
+    const after = before.map((item) => ({
+      ...item,
+      purchaseOrderItemId: requested.has(item.id) ? requested.get(item.id)! : item.purchaseOrderItemId,
+    }));
+    const isChanged = (_: Item, index: number) => before[index]!.purchaseOrderItemId !== after[index]!.purchaseOrderItemId;
+    const [removed, added] = [before.filter(isChanged), after.filter(isChanged)];
+    const previous = await readInvoice(tx, id);
+    if (removed.length === 0) return previous;
+
+    if (invoice.status === "POSTED") {
+      const ids = orderItemIds([...removed, ...added]);
+      await applyReceipt(tx, ctx, await lockOrders(tx, ids, "update"), removed, -1n, invoice.invoiceNo);
+      const released = await lockOrders(tx, ids, "update");
+      assertReceivable(released, invoice.supplierId, added);
+      await applyReceipt(tx, ctx, released, added, 1n, invoice.invoiceNo);
+    } else {
+      await assertDraftLinks(tx, invoice.supplierId, after);
+    }
+    for (const item of added) {
+      await tx
+        .update(purchaseInvoiceItems)
+        .set({ purchaseOrderItemId: item.purchaseOrderItemId })
+        .where(eq(purchaseInvoiceItems.id, item.id));
+    }
+    await tx
+      .update(purchaseInvoices)
+      .set({ version: invoice.version + 1, updatedAt: ctx.now, updatedBy: ctx.actor.userId })
+      .where(eq(purchaseInvoices.id, id));
+    const current = await readInvoice(tx, id);
+    const linksOf = ({ items }: typeof current) =>
+      items.map(({ medicine_name, purchase_order_no, purchase_order_item_id }) => ({ medicine_name, purchase_order_no, purchase_order_item_id }));
+    await audit(tx, ctx, {
+      action: "purchase.link",
+      entityType: "purchase_invoice",
+      entityId: id,
+      before: { links: linksOf(previous) },
+      after: { links: linksOf(current) },
+    });
+    return current;
   });
 }

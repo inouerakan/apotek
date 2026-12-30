@@ -1,10 +1,10 @@
-# Catatan Keputusan
+ # Catatan Keputusan
 
 Tiga jenis catatan:
 
 - **A**: asumsi operasional dari SDD §3.1. Berlaku supaya pekerjaan bisa jalan, tetapi **harus dikonfirmasi owner sebelum production**.
 - **B**: asumsi tambahan yang muncul saat implementasi. Statusnya sama: perlu konfirmasi owner.
-- **T**: keputusan teknis. Tidak mengubah aturan bisnis; cukup diketahui.
+- **T**: keputusan teknis. Tidak        diketahui.
 
 Tidak ada aturan klinis yang dibuat oleh sistem. Aplikasi hanya mencatat instruksi dokter.
 

@@ -17,6 +17,7 @@ import { users } from "./identity.js";
 
 export const gender = pgEnum("gender", ["MALE", "FEMALE"]);
 export const markupMode = pgEnum("markup_mode", ["PERCENT", "NOMINAL"]);
+export const purchaseOrderType = pgEnum("purchase_order_type", ["REGULAR", "PSYCHOTROPIC", "OOT", "PRECURSOR"]);
 
 export const medicalRecordNoSeq = pgSequence("medical_record_no_seq");
 
@@ -95,6 +96,8 @@ export const medicines = pgTable(
     strength: text("strength"),
     baseUnitId: uuid("base_unit_id").notNull().references(() => units.id),
     barcode: text("barcode"),
+    /** Jenis surat pesanan untuk obat ini. Null = belum ditetapkan apoteker; tidak pernah ditebak. */
+    purchaseOrderType: purchaseOrderType("purchase_order_type"),
     minStock: qty("min_stock").notNull().default(zero),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: createdAt(),
@@ -179,6 +182,8 @@ export const pharmacySettings = pgTable(
     isActive: boolean("is_active").notNull().default(true),
     pharmacyName: text("pharmacy_name").notNull(),
     address: text("address"),
+    /** Tempat penandatanganan pada surat pesanan. */
+    city: text("city"),
     phone: text("phone"),
     siaNo: text("sia_no"),
     pharmacistName: text("pharmacist_name"),
@@ -187,6 +192,9 @@ export const pharmacySettings = pgTable(
     receiptPaperWidth: smallint("receipt_paper_width").notNull().default(80),
     defaultConsultationFee: rupiah("default_consultation_fee").notNull().default(zero),
     currency: text("currency").notNull().default("IDR"),
+    /** Apoteker sudah memeriksa identitas di atas dan format surat pesanan. Kosong lagi bila identitasnya berubah. */
+    orderLettersVerifiedAt: instant("order_letters_verified_at"),
+    orderLettersVerifiedBy: uuid("order_letters_verified_by").references(() => users.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     updatedBy: uuid("updated_by").references(() => users.id),

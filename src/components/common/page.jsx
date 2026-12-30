@@ -8,7 +8,7 @@ import { QueryView, Skeleton } from "./states";
 export function PageHeader({ title, count, children }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-      <div className="flex items-baseline gap-3 min-w-0">
+      <div className="flex flex-wrap items-baseline gap-x-3 min-w-0">
         <h1 className="text-[26px] md:text-[30px] font-medium tracking-[-0.025em] text-[#141416] leading-tight">{title}</h1>
         {count && <span className="text-[12.5px] font-mono text-[#5C5C60] tabular-nums whitespace-nowrap">{count}</span>}
       </div>
@@ -51,8 +51,6 @@ export function KpiStrip({ items }) {
   );
 }
 
-const ALIGN = { left: "text-left", right: "text-right", center: "text-center" };
-
 /** Lebar wadah yang memuat tabel selebar `minWidth` tanpa digeser: [kelas tabel, kelas kartu]. */
 const FITS = {
   560: ["@min-[600px]:block", "@min-[600px]:hidden"],
@@ -76,7 +74,7 @@ export function DataList({ query, columns, rowKey = (row) => row.id, onRowClick,
   const [tableFits, cardsFit] = FITS[minWidth];
   const stop = (event) => event.stopPropagation();
   /** Seluruh baris bisa ditekan dengan mouse atau jari; judulnya tombol sungguhan untuk keyboard dan pembaca layar. */
-  const cell = (column, row) =>
+  const cell = (column, row, inTable = false) =>
     onRowClick && column.mobile === "title" ? (
       <button
         type="button"
@@ -84,7 +82,7 @@ export function DataList({ query, columns, rowKey = (row) => row.id, onRowClick,
           stop(event);
           onRowClick(row);
         }}
-        className="tap-clean block w-full text-left rounded-lg"
+        className={cn("tap-clean block w-full rounded-lg", inTable ? "text-center" : "text-left")}
       >
         {column.render(row)}
       </button>
@@ -114,7 +112,7 @@ export function DataList({ query, columns, rowKey = (row) => row.id, onRowClick,
                       <th
                         key={column.key}
                         scope="col"
-                        className={cn("text-[11.5px] font-medium text-[#5C5C60] pb-3 px-2.5 first:pl-0 last:pr-0", ALIGN[column.align ?? "left"])}
+                        className="text-[11.5px] font-medium text-[#5C5C60] pb-3 px-2.5 first:pl-0 last:pr-0 text-center"
                       >
                         {column.header}
                       </th>
@@ -133,13 +131,12 @@ export function DataList({ query, columns, rowKey = (row) => row.id, onRowClick,
                           key={column.key}
                           onClick={column.mobile === "actions" ? stop : undefined}
                           className={cn(
-                            "py-3 px-2.5 first:pl-0 last:pr-0 text-[13px] text-[#141416]",
-                            ALIGN[column.align ?? "left"],
+                            "py-3 px-2.5 first:pl-0 last:pr-0 text-[13px] text-[#141416] text-center",
                             column.align === "right" && "whitespace-nowrap",
                             column.className
                           )}
                         >
-                          {cell(column, row)}
+                          {cell(column, row, true)}
                         </td>
                       ))}
                     </tr>

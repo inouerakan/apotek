@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { addDays, withinWibDates } from "../../common/dates.js";
 import type { Executor } from "../../db/client.js";
-import { contains, countOf, iso, limitOffset, totalRows, where } from "../../db/sql.js";
-import { isSellable } from "../medicines/medicines.repository.js";
+import { contains, countOf, hasWords, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { isSellable, orderTypeIs } from "../medicines/medicines.repository.js";
 import type { BatchesQuery, ListAdjustmentsQuery, MovementsQuery, StockQuery } from "./inventory.schemas.js";
 
 const onDate = (date: string) => sql`${date}::date`;
@@ -27,7 +27,6 @@ export interface StockRow extends Record<string, unknown> {
 }
 
 export async function listStock(db: Executor, today: string, query: StockQuery) {
-  const pattern = query.search ? contains(query.search) : null;
   const soon = onDate(addDays(today, query.withinDays));
   const sellable = isSellable(today);
   const expired = sql`b.expiry_date < ${today}`;
@@ -54,7 +53,8 @@ export async function listStock(db: Executor, today: string, query: StockQuery) 
     ${where([
       sql`m.is_active`,
       query.categoryId ? sql`m.category_id = ${query.categoryId}` : undefined,
-      pattern ? sql`(m.name ilike ${pattern} or m.generic_name ilike ${pattern} or m.sku ilike ${pattern})` : undefined,
+      orderTypeIs(query.orderType),
+      query.search ? hasWords(query.search, sql`m.name, m.strength, m.generic_name, m.sku`) : undefined,
       query.availability === "AVAILABLE" && sql`s.available_qty > 0`,
       query.availability === "OUT_OF_STOCK" && sql`s.available_qty = 0`,
       query.availability === "LOW_STOCK" && sql`s.available_qty > 0 and s.available_qty <= m.min_stock`,
@@ -107,7 +107,6 @@ const batchSelect = (today: string) => sql`
 `;
 
 export async function listBatches(db: Executor, today: string, query: BatchesQuery, includeExpired: boolean) {
-  const pattern = query.search ? contains(query.search) : null;
   const status = effectiveStatus(today);
   const result = await db.execute<BatchRow>(sql`
     ${batchSelect(today)}
@@ -118,7 +117,7 @@ export async function listBatches(db: Executor, today: string, query: BatchesQue
       query.status === "IN_STOCK" && sql`b.remaining_qty > 0 and b.status <> 'VOIDED'`,
       query.status && query.status !== "IN_STOCK" ? sql`${status} = ${query.status}` : undefined,
       !includeExpired && sql`${status} <> 'EXPIRED'`,
-      pattern ? sql`(m.name ilike ${pattern} or b.batch_no ilike ${pattern})` : undefined,
+      query.search ? hasWords(query.search, sql`m.name, m.strength, b.batch_no`) : undefined,
     ])}
     order by b.expiry_date nulls last, lower(m.name), b.id
     ${limitOffset(query)}

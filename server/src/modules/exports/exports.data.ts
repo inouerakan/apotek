@@ -564,6 +564,7 @@ const CODES: Record<string, [string, Record<string, string>]> = {
   availability: ["Ketersediaan", labels.AVAILABILITY],
   expiry: ["Kedaluwarsa", labels.EXPIRY],
   repeatSchedule: ["Jadwal", labels.REPEAT_SCHEDULE],
+  orderType: ["Golongan", { ...labels.ORDER_TYPE, NONE: "Belum ditetapkan" }],
 };
 const TEXTS: Record<string, string> = { search: "Kata kunci", receiptNo: "No. struk" };
 const DATES: Record<string, string> = { periodEndFrom: "Periode berakhir dari", periodEndTo: "Periode berakhir sampai" };

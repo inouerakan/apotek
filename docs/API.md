@@ -4,7 +4,7 @@ Dibuat otomatis dari kode dengan `npm run docs:api` di folder `server`. Jangan d
 
 Bentuk respons, kode error, dan aturan umum ada di [DATA_CONTRACT.md](DATA_CONTRACT.md).
 
-Jumlah endpoint: 110, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
+Jumlah endpoint: 130, ditambah `GET /health/live` dan `GET /health/ready` tanpa awalan untuk pemantauan.
 
 ## Autentikasi
 
@@ -110,7 +110,7 @@ Body `PUT /api/v1/roles/:code/permissions`
 
 ```ts
 {
-  permissions: ["dashboard.read" | "dashboard.finance.read" | "users.read" | "users.create" | "users.update" | "users.deactivate" | "roles.manage" | "patients.read" | "patients.create" | "patients.update" | "patients.archive" | "doctors.read" | "doctors.manage" | "medicines.read" | "medicines.create" | "medicines.update" | "medicines.archive" | "pricing.read" | "pricing.manage" | "pricing.profit.read" | "suppliers.read" | "suppliers.manage" | "purchases.read" | "purchases.create" | "purchases.post" | "purchases.void" | "inventory.read" | "inventory.adjust" | "inventory.expired.read" | "prescriptions.read.all" | "prescriptions.read.own" | "prescriptions.create" | "prescriptions.update.own" | "prescriptions.update.any" | "prescriptions.archive" | "prescriptions.cancel" | "consultation_fee.waive" | "dispensing.create" | "dispensing.read" | "dispensing.void" | "sales.read" | "sales.create" | "sales.void" | "sales.discount.apply" | "reports.operational.read" | "reports.finance.read" | "reports.export" | "settings.pharmacy.manage" | "settings.consultation_fee.manage" | "backup.read" | "backup.create" | "backup.restore" | "audit.read"]
+  permissions: ["dashboard.read" | "dashboard.finance.read" | "users.read" | "users.create" | "users.update" | "users.deactivate" | "roles.manage" | "patients.read" | "patients.create" | "patients.update" | "patients.archive" | "doctors.read" | "doctors.manage" | "medicines.read" | "medicines.create" | "medicines.update" | "medicines.archive" | "pricing.read" | "pricing.manage" | "pricing.profit.read" | "suppliers.read" | "suppliers.manage" | "purchases.read" | "purchases.create" | "purchases.post" | "purchases.void" | "purchase_orders.read" | "purchase_orders.create" | "purchase_orders.approve" | "inventory.read" | "inventory.adjust" | "inventory.expired.read" | "prescriptions.read.all" | "prescriptions.read.own" | "prescriptions.create" | "prescriptions.update.own" | "prescriptions.update.any" | "prescriptions.archive" | "prescriptions.cancel" | "consultation_fee.waive" | "dispensing.create" | "dispensing.read" | "dispensing.void" | "sales.read" | "sales.create" | "sales.void" | "sales.discount.apply" | "reports.operational.read" | "reports.finance.read" | "reports.export" | "settings.pharmacy.manage" | "settings.consultation_fee.manage" | "backup.read" | "backup.create" | "backup.restore" | "audit.read"]
 }
 ```
 
@@ -257,6 +257,7 @@ Query `GET /api/v1/medicines`
   search?: string
   availability?: "ALL" | "AVAILABLE" | "OUT_OF_STOCK" | "LOW_STOCK" | "EXPIRED"  // bawaan "ALL"
   categoryId?: uuid
+  orderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | "NONE"
   archived?: "true" | "false"
 }
 ```
@@ -275,6 +276,7 @@ Body `POST /api/v1/medicines`
   strength?: string | null
   barcode?: string | null
   minStock?: string,number
+  purchaseOrderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | null
 }
 ```
 
@@ -292,6 +294,7 @@ Body `PATCH /api/v1/medicines/:id`
   strength?: string | null
   barcode?: string | null
   minStock?: string,number
+  purchaseOrderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | null
 }
 ```
 
@@ -424,6 +427,168 @@ Body `PATCH /api/v1/suppliers/:id`
 }
 ```
 
+## Surat pesanan
+
+| Endpoint | Izin | Keterangan |
+| --- | --- | --- |
+| `GET /api/v1/purchase-orders` | `purchase_orders.read` | Daftar surat pesanan digital dan manual |
+| `GET /api/v1/purchase-orders/:id` | `purchase_orders.read` | Detail surat: baris, jumlah diterima, lampiran, revisi, dan faktur yang ditautkan |
+| `GET /api/v1/purchase-orders/:id/history` | `purchase_orders.read` | Riwayat perubahan satu surat |
+| `POST /api/v1/purchase-orders` | `purchase_orders.create` | Membuat draf surat digital, atau mencatat surat manual; stok tidak berubah. Wajib `Idempotency-Key` |
+| `PATCH /api/v1/purchase-orders/:id` | `purchase_orders.create` | Mengganti isi surat yang belum diajukan atau belum diverifikasi |
+| `POST /api/v1/purchase-orders/:id/submit` | `purchase_orders.create` | Mengajukan draf untuk disahkan; isinya terkunci |
+| `POST /api/v1/purchase-orders/:id/return` | `purchase_orders.create` atau `purchase_orders.approve` | Mengembalikan surat yang diajukan menjadi draf |
+| `POST /api/v1/purchase-orders/:id/approve` | `purchase_orders.approve` | Mengesahkan surat digital, atau memverifikasi surat manual terhadap lampirannya |
+| `POST /api/v1/purchase-orders/:id/order` | `purchase_orders.create` | Menandai surat sudah dikirim ke PBF |
+| `POST /api/v1/purchase-orders/:id/revise` | `purchase_orders.approve` | Membuka surat yang sudah disahkan sebagai revisi baru; isi lama tetap tersimpan |
+| `POST /api/v1/purchase-orders/:id/cancel` | `purchase_orders.create` atau `purchase_orders.approve` | Membatalkan surat yang belum menerima barang; surat yang sudah disahkan butuh hak mengesahkan |
+| `GET /api/v1/purchase-orders/:id/letter` | `purchase_orders.read` | Isi surat digital untuk pratinjau dan cetak |
+| `GET /api/v1/purchase-orders/:id/letter-pdf` | `purchase_orders.read` | Surat digital sebagai PDF A4 |
+| `POST /api/v1/purchase-orders/:id/attachments` | `purchase_orders.create` | Mengunggah foto atau PDF surat; berkas asli disimpan tanpa diubah |
+| `GET /api/v1/purchase-orders/:id/attachments/:attachmentId` | `purchase_orders.read` | Mengunduh berkas asli sebuah lampiran |
+| `POST /api/v1/purchase-orders/:id/attachments/:attachmentId/remove` | `purchase_orders.create` | Melepas lampiran yang salah unggah; isinya tetap tersimpan |
+| `GET /api/v1/purchase-order-templates/:type` | `purchase_orders.read` | Contoh satu format surat dengan identitas apotek dan data fiktif |
+| `GET /api/v1/purchase-order-templates/:type/pdf` | `purchase_orders.read` | Contoh format surat sebagai PDF bertanda SAMPLE |
+
+Query `GET /api/v1/purchase-orders`
+
+```ts
+{
+  page?: integer  // bawaan 1
+  pageSize?: integer  // bawaan 25
+  dateFrom?: string
+  dateTo?: string
+  search?: string
+  type?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR"
+  source?: "DIGITAL" | "MANUAL"
+  status?: "DRAFT" | "IN_REVIEW" | "APPROVED" | "RECORDED" | "VERIFIED" | "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED"
+  supplierId?: uuid
+  receivable?: "true" | "false"
+}
+```
+
+Body `POST /api/v1/purchase-orders`
+
+```ts
+{
+  source: "DIGITAL" | "MANUAL"
+  orderType: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR"
+  orderNo?: string | null
+  supplierId: uuid
+  orderDate: string
+  notes?: string | null
+  items: [{
+    medicineId: uuid
+    unitId?: uuid | null
+    quantity: string,number
+    notes?: string | null
+  }]
+}
+```
+
+Body `PATCH /api/v1/purchase-orders/:id`
+
+```ts
+{
+  expectedVersion: integer
+  orderNo?: string | null
+  supplierId: uuid
+  orderDate: string
+  notes?: string | null
+  items: [{
+    medicineId: uuid
+    unitId?: uuid | null
+    quantity: string,number
+    notes?: string | null
+  }]
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/submit`
+
+```ts
+{
+  expectedVersion: integer
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/return`
+
+```ts
+{
+  expectedVersion: integer
+  reason: string
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/approve`
+
+```ts
+{
+  expectedVersion: integer
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/order`
+
+```ts
+{
+  expectedVersion: integer
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/revise`
+
+```ts
+{
+  expectedVersion: integer
+  reason: string
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/cancel`
+
+```ts
+{
+  expectedVersion: integer
+  reason: string
+}
+```
+
+Query `GET /api/v1/purchase-orders/:id/letter`
+
+```ts
+{
+  revision?: integer
+}
+```
+
+Query `GET /api/v1/purchase-orders/:id/letter-pdf`
+
+```ts
+{
+  revision?: integer
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/attachments`
+
+```ts
+{
+  fileName: string
+  contentBase64: string
+  description?: string | null
+}
+```
+
+Body `POST /api/v1/purchase-orders/:id/attachments/:attachmentId/remove`
+
+```ts
+{
+  reason: string
+}
+```
+
 ## Pembelian
 
 | Endpoint | Izin | Keterangan |
@@ -434,6 +599,7 @@ Body `PATCH /api/v1/suppliers/:id`
 | `PATCH /api/v1/purchase-invoices/:id` | `purchases.create` | Mengganti isi draf faktur |
 | `POST /api/v1/purchase-invoices/:id/post` | `purchases.post` | Memposting faktur: semua baris masuk stok sekaligus. Wajib `Idempotency-Key` |
 | `POST /api/v1/purchase-invoices/:id/void` | `purchases.create` atau `purchases.void` | Membatalkan draf, atau faktur terposting yang stoknya masih utuh |
+| `POST /api/v1/purchase-invoices/:id/order-links` | `purchases.post` | Menautkan baris faktur ke surat pesanan, atau melepasnya; stok tidak berubah |
 
 Query `GET /api/v1/purchase-invoices`
 
@@ -467,6 +633,7 @@ Body `POST /api/v1/purchase-invoices`
     lineDiscount?: integer
     batchNo?: string | null
     expiryDate?: string | "" | null
+    purchaseOrderItemId?: uuid | null
   }]
 }
 ```
@@ -489,6 +656,7 @@ Body `PATCH /api/v1/purchase-invoices/:id`
     lineDiscount?: integer
     batchNo?: string | null
     expiryDate?: string | "" | null
+    purchaseOrderItemId?: uuid | null
   }]
 }
 ```
@@ -498,6 +666,18 @@ Body `POST /api/v1/purchase-invoices/:id/void`
 ```ts
 {
   reason: string
+}
+```
+
+Body `POST /api/v1/purchase-invoices/:id/order-links`
+
+```ts
+{
+  expectedVersion: integer
+  links: [{
+    invoiceItemId: uuid
+    purchaseOrderItemId: uuid | null
+  }]
 }
 ```
 
@@ -527,6 +707,7 @@ Query `GET /api/v1/inventory/stock`
   expiry?: "ALL" | "SOON" | "EXPIRED"  // bawaan "ALL"
   withinDays?: integer  // bawaan 90
   categoryId?: uuid
+  orderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | "NONE"
 }
 ```
 
@@ -1023,6 +1204,7 @@ Body `POST /api/v1/exports`
     expiry?: "ALL" | "SOON" | "EXPIRED"  // bawaan "ALL"
     withinDays?: integer  // bawaan 90
     categoryId?: uuid
+    orderType?: "REGULAR" | "PSYCHOTROPIC" | "OOT" | "PRECURSOR" | "NONE"
   }
 } | {
   type: "STOCK_MOVEMENTS"
@@ -1078,6 +1260,7 @@ Query `GET /api/v1/exports`
 | --- | --- | --- |
 | `GET /api/v1/settings/pharmacy-profile` | cukup login | Profil apotek untuk kop dokumen |
 | `PATCH /api/v1/settings/pharmacy-profile` | `settings.pharmacy.manage` | Mengubah profil apotek dan format struk |
+| `POST /api/v1/settings/pharmacy-profile/verify-order-letters` | `purchase_orders.approve` | Menyatakan identitas apotek dan format surat pesanan sudah diperiksa apoteker |
 | `GET /api/v1/settings/consultation-fee` | cukup login | Tarif konsultasi yang berlaku |
 | `PATCH /api/v1/settings/consultation-fee` | `settings.consultation_fee.manage` | Mengubah tarif konsultasi untuk resep berikutnya |
 
@@ -1087,12 +1270,21 @@ Body `PATCH /api/v1/settings/pharmacy-profile`
 {
   pharmacyName?: string
   address?: string | null
+  city?: string | null
   phone?: string | null
   siaNo?: string | null
   pharmacistName?: string | null
   sipaNo?: string | null
   receiptFooter?: string | null
   receiptPaperWidth?: 58 | 80
+}
+```
+
+Body `POST /api/v1/settings/pharmacy-profile/verify-order-letters`
+
+```ts
+{
+  expectedUpdatedAt: string
 }
 ```
 

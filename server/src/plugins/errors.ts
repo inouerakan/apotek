@@ -17,6 +17,8 @@ const UNIQUE_VIOLATIONS: Record<string, [ErrorCode, string]> = {
   medicine_unit_conversions_active_uq: ["CONFLICT", "Konversi untuk satuan ini sudah ada."],
   medicine_prices_current_uq: ["CONFLICT", "Harga baru saja diubah dari perangkat lain. Muat ulang lalu coba lagi."],
   purchase_invoices_supplier_no_uq: ["DUPLICATE_INVOICE", "Nomor faktur supplier ini sudah tercatat."],
+  purchase_orders_no_uq: ["CONFLICT", "Nomor surat ini sudah dipakai surat lain dengan jenis dan tahun yang sama."],
+  stock_movements_receipt_uq: ["CONFLICT", "Barang di baris faktur ini sudah masuk stok."],
   sales_idempotency_key_unique: ["IDEMPOTENCY_CONFLICT", "Kunci transaksi ini sudah pernah dipakai."],
   sale_voids_sale_id_unique: ["ALREADY_VOIDED", "Transaksi ini sudah di-void."],
   stock_movements_reversal_of_id_unique: ["ALREADY_VOIDED", "Mutasi stok ini sudah dibalik."],
@@ -37,6 +39,7 @@ function translate(error: unknown): AppError | null {
 
   const status = (error as FastifyError).statusCode;
   if (status === 429) return new AppError("RATE_LIMITED", "Terlalu banyak permintaan. Coba lagi beberapa saat.");
+  if (status === 413) return new AppError("VALIDATION_ERROR", "Ukuran kiriman melebihi batas server.");
   if (status !== undefined && status >= 400 && status < 500) {
     return new AppError("VALIDATION_ERROR", "Format permintaan tidak valid.");
   }

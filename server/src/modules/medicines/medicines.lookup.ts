@@ -1,14 +1,22 @@
-import { sql } from "drizzle-orm";
-import { formatQty, qtyLabel, QTY_SCALE } from "../../common/decimal.js";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { formatQty, QTY_ONE, qtyLabel, QTY_SCALE } from "../../common/decimal.js";
 import { AppError, invalid } from "../../common/errors.js";
 import type { Executor } from "../../db/client.js";
+import { medicineUnitConversions, type purchaseOrderType, units } from "../../db/schema/index.js";
 import { inIds } from "../../db/sql.js";
+
+export type OrderType = (typeof purchaseOrderType.enumValues)[number];
 
 /** Data obat yang dibutuhkan transaksi, termasuk harga yang sedang berlaku. */
 export interface MedicineInfo {
   id: string;
   /** Nama untuk snapshot dokumen, mis. "Paracetamol 500 mg". */
   label: string;
+  genericName: string | null;
+  dosageForm: string | null;
+  strength: string | null;
+  /** Null = golongannya belum ditetapkan apoteker. */
+  orderType: OrderType | null;
   sku: string | null;
   unitId: string;
   unit: string;
@@ -29,7 +37,10 @@ export async function lookupMedicines(db: Executor, ids: readonly string[]): Pro
   const result = await db.execute<{
     id: string;
     name: string;
+    generic_name: string | null;
+    dosage_form: string | null;
     strength: string | null;
+    purchase_order_type: OrderType | null;
     sku: string | null;
     unit_id: string;
     unit: string;
@@ -37,7 +48,8 @@ export async function lookupMedicines(db: Executor, ids: readonly string[]): Pro
     is_active: boolean;
     selling_price: string | null;
   }>(sql`
-    select m.id, m.name, m.strength, m.sku, m.is_active, u.id as unit_id, u.code as unit, u.precision_scale, p.selling_price
+    select m.id, m.name, m.generic_name, m.dosage_form, m.strength, m.purchase_order_type, m.sku, m.is_active,
+      u.id as unit_id, u.code as unit, u.precision_scale, p.selling_price
     from medicines m
     join units u on u.id = m.base_unit_id
     left join medicine_prices p on p.medicine_id = m.id and p.effective_to is null
@@ -49,6 +61,10 @@ export async function lookupMedicines(db: Executor, ids: readonly string[]): Pro
       {
         id: row.id,
         label: medicineLabel(row.name, row.strength),
+        genericName: row.generic_name,
+        dosageForm: row.dosage_form,
+        strength: row.strength,
+        orderType: row.purchase_order_type,
         sku: row.sku,
         unitId: row.unit_id,
         unit: row.unit,
@@ -75,4 +91,42 @@ export function assertPrecision(qty: bigint, precision: number, label: string, u
       ? `Jumlah ${label} harus bilangan bulat ${unit}, bukan ${qtyLabel(qty)}.`
       : `Jumlah ${label} maksimal ${precision} desimal, bukan ${formatQty(qty)}.`,
   );
+}
+
+interface UnitLine {
+  medicineId: string;
+  unitId?: string | null | undefined;
+  quantity: bigint;
+}
+
+/** Jumlah tiap baris dalam satuan dasar. Satuan selain satuan dasar harus punya konversi aktif pada obatnya. */
+export async function convertToBase(db: Executor, lines: readonly UnitLine[], medicines: Map<string, MedicineInfo>) {
+  const conversions = await db
+    .select({
+      medicineId: medicineUnitConversions.medicineId,
+      unitId: medicineUnitConversions.fromUnitId,
+      factor: medicineUnitConversions.toBaseFactor,
+      unit: units.code,
+    })
+    .from(medicineUnitConversions)
+    .innerJoin(units, eq(units.id, medicineUnitConversions.fromUnitId))
+    .where(
+      and(inArray(medicineUnitConversions.medicineId, [...medicines.keys()]), eq(medicineUnitConversions.isActive, true)),
+    );
+
+  return lines.map((line) => {
+    const medicine = medicines.get(line.medicineId)!;
+    const isBaseUnit = !line.unitId || line.unitId === medicine.unitId;
+    const conversion = isBaseUnit
+      ? { factor: QTY_ONE, unit: medicine.unit, unitId: medicine.unitId }
+      : conversions.find((row) => row.medicineId === medicine.id && row.unitId === line.unitId);
+    if (!conversion) {
+      throw invalid(`${medicine.label}: isi per satuan belum diatur. Lengkapi konversi satuan obat ini terlebih dahulu.`);
+    }
+    const scaled = line.quantity * conversion.factor;
+    if (scaled % QTY_ONE !== 0n) throw invalid(`${medicine.label}: hasil konversi tidak genap dalam satuan dasar.`);
+    const baseQty = scaled / QTY_ONE;
+    assertPrecision(baseQty, medicine.unitPrecision, medicine.label, medicine.unit);
+    return { unitId: conversion.unitId, unit: conversion.unit, factor: conversion.factor, baseQty };
+  });
 }

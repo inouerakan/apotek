@@ -4,6 +4,10 @@ import { Page } from "../common/validation.js";
 /** Pola ILIKE dengan karakter khusus dari pengguna dinetralkan. */
 export const contains = (search: string) => `%${search.replace(/[\\%_]/g, "\\$&")}%`;
 
+/** Setiap kata yang diketik ada di salah satu kolom, sehingga "amox 500" menemukan Amoxicillin 500 mg. */
+export const hasWords = (search: string, columns: SQL) =>
+  sql`concat_ws(' ', ${columns}) ilike all(${sql.param(search.split(/\s+/).map(contains))}::text[])`;
+
 /** timestamptz sebagai teks ISO-8601; query mentah tidak mengubahnya menjadi Date. */
 export const iso = (column: unknown) => sql<string | null>`to_json(${column}) #>> '{}'`;
 

@@ -76,7 +76,7 @@ export function PatientFormModal({ patient = null, initialName = "", onClose, on
       </div>
       {canEditNik && (
         <PillInput
-          label="NIK (boleh kosong)"
+          label="NIK"
           inputMode="numeric"
           autoComplete="off"
           helper="16 angka. Hanya diisi bila memang diperlukan."

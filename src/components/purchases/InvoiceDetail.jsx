@@ -1,13 +1,15 @@
 import React, { useCallback, useState } from "react";
-import { PackageCheck, Pencil } from "lucide-react";
+import { Link2, PackageCheck, Pencil } from "lucide-react";
 import { useCan, useTransaction } from "../../hooks/useApp";
 import { postPurchaseInvoice, voidPurchaseInvoice } from "../../services";
 import { formatDateWIB, formatTimestampWIB } from "../../utils/dates";
 import { formatNumber, formatQty, formatRupiah } from "../../utils/format";
 import { PURCHASE_STATUS } from "../../utils/labels";
 import { notify } from "../../utils/notify";
+import { navigate } from "../../utils/router";
 import { ConfirmDialog, Facts, FormError, Notice } from "../common";
 import { Button, Card, StatusBadge } from "../ui";
+import { LinkOrdersModal } from "./LinkOrdersModal";
 
 const numeral = "font-mono text-[13px] tabular-nums";
 
@@ -21,6 +23,8 @@ export function InvoiceDetail({ invoice, onEdit, onChanged }) {
   const status = PURCHASE_STATUS[invoice.status];
   const locked = posting.pending || posting.uncertain;
   const canVoid = isDraft ? allow("purchases.create") : invoice.status === "POSTED" && allow("purchases.void");
+  const canReadOrders = allow("purchase_orders.read");
+  const canLink = canReadOrders && allow("purchases.post") && invoice.supplier_id && invoice.status !== "VOIDED";
 
   async function post() {
     const result = await posting.submit();
@@ -67,6 +71,15 @@ export function InvoiceDetail({ invoice, onEdit, onChanged }) {
                 <div className="text-[12.5px] text-[#5C5C60]">
                   Batch {item.batch_no || "tanpa nomor"}, kedaluwarsa {item.expiry_date ? formatDateWIB(item.expiry_date) : "tidak diisi"}
                 </div>
+                {item.purchase_order_no && canReadOrders && (
+                  <button
+                    type="button"
+                    className="tap-clean min-h-11 md:min-h-0 text-left text-[12.5px] underline underline-offset-4 cursor-pointer break-all"
+                    onClick={() => navigate(`pembelian/surat/${item.purchase_order_id}`)}
+                  >
+                    Surat pesanan {item.purchase_order_no}
+                  </button>
+                )}
               </div>
               <span className={`${numeral} font-semibold ml-auto`}>{formatRupiah(item.line_total)}</span>
             </li>
@@ -93,6 +106,12 @@ export function InvoiceDetail({ invoice, onEdit, onChanged }) {
             {isDraft ? "Batalkan draf" : "Batalkan faktur"}
           </Button>
         )}
+        {canLink && (
+          <Button variant="secondary" write disabled={locked} onClick={() => setDialog("link")}>
+            <Link2 className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+            Tautkan surat pesanan
+          </Button>
+        )}
         {isDraft && allow("purchases.create") && (
           <Button variant="secondary" write disabled={locked} onClick={onEdit}>
             <Pencil className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
@@ -107,6 +126,7 @@ export function InvoiceDetail({ invoice, onEdit, onChanged }) {
         )}
       </div>
 
+      {dialog === "link" && <LinkOrdersModal invoice={invoice} onClose={() => setDialog("")} onSaved={onChanged} />}
       <ConfirmDialog
         open={dialog === "void"}
         onClose={() => setDialog("")}

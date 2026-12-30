@@ -11,6 +11,24 @@ export const SALE_TYPE: Record<string, string> = { RETAIL: "Retail", PRESCRIPTIO
 export const SALE_STATUS: Record<string, string> = { PAID: "Lunas", VOIDED: "Dibatalkan" };
 export const INVOICE_STATUS: Record<string, string> = { DRAFT: "Draf", POSTED: "Diposting", VOIDED: "Dibatalkan" };
 
+export const ORDER_TYPE: Record<string, string> = {
+  REGULAR: "Reguler",
+  PSYCHOTROPIC: "Psikotropika",
+  OOT: "Obat-obat tertentu",
+  PRECURSOR: "Prekursor farmasi",
+};
+export const ORDER_STATUS: Record<string, string> = {
+  DRAFT: "Draf",
+  IN_REVIEW: "Perlu disahkan",
+  APPROVED: "Disahkan",
+  RECORDED: "Dicatat",
+  VERIFIED: "Terverifikasi",
+  ORDERED: "Sudah dipesan",
+  PARTIALLY_RECEIVED: "Diterima sebagian",
+  RECEIVED: "Diterima lengkap",
+  CANCELLED: "Dibatalkan",
+};
+
 export const PRESCRIPTION_STATUS: Record<string, string> = {
   OPEN: "Bisa diserahkan",
   DRAFT: "Draf",

@@ -26,7 +26,7 @@ APK-nya ada di `server/var/uat/mandala-medika-uat.apk`. Bila belum ada, unduh da
 
 **Cara A, dari browser ponsel**
 
-1. Sambungkan ponsel ke Wi-Fi yang sama dengan laptop.
+1. Sambungkan ponsel ke Wi-Fi yang sama dengan laptop. Bila versi UAT sebelumnya masih terpasang, copot dulu.
 2. Buka `http://<alamat laptop>:8081/apk` di Chrome. Bila muncul "File tidak dapat didownload dengan aman", tekan **Tetap Download**.
 3. Setelah terunduh, tekan **Buka**. Saat ponsel berkata Chrome belum boleh memasang aplikasi, tekan **Setelan**, nyalakan **Izinkan dari sumber ini**, lalu tekan **Instal**. Bila Play Protect bertanya, pilih tetap memasang.
 
@@ -55,26 +55,65 @@ Aplikasinya bernama **Mandala Medika UAT** dan terpasang terpisah dari aplikasi 
 
 Untuk desktop, buka `http://<alamat laptop>:8081` di browser laptop. Datanya sama.
 
+Cara memakai setiap halaman ada di [PANDUAN-PENGGUNA.md](PANDUAN-PENGGUNA.md).
+
 ## 4. Yang diuji
 
-Kolom **Emulator** adalah hasil tes otomatis pada APK yang sama di Android 17 dan Android 14, dengan pustaka x86_64 dan ARM64. Kolom **Ponsel** hanya bisa diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) atau G (gagal) beserta catatannya.
+Ikuti urutannya, karena data dari satu langkah dipakai lagi di langkah berikutnya. Semua langkah di ponsel, kecuali yang tertulis "di laptop", yaitu lewat browser laptop.
+
+Kolom **Ponsel** diisi pemilik: ganti **PENDING OWNER UAT** dengan L (lulus) atau G (gagal) beserta catatannya. Butir bertanda **★** adalah kriteria penerimaan dan wajib lulus. Kolom **Emulator** adalah hasil tes otomatis pada APK yang sama di Android 17 dan 14, dengan pustaka x86_64 dan ARM64.
+
+### A. Memasang dan masuk
 
 | No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
 | :-- | :-- | :-- | :-- | :-- |
-| 1 | Pasang APK dari browser ponsel | Ikon Mandala Medika UAT muncul dan aplikasinya terbuka | Lulus, diunduh dan dipasang lewat Chrome | PENDING OWNER UAT |
-| 2 | Isi alamat laptop, lalu masuk dengan keempat akun bergantian | Tulisan "Server: (alamat)" tampil, dan setiap akun membuka halamannya | Lulus | PENDING OWNER UAT |
-| 3 | Sebagai kasir, buka **Obat** dan **Pasien** | 25 obat dan 28 pasien | Lulus sebagai dokter; jumlahnya dicocokkan lewat API | PENDING OWNER UAT |
-| 4 | Di desktop sebagai admin, tambahkan pasien baru | Pasien itu bisa dicari di ponsel | Lulus | PENDING OWNER UAT |
-| 5 | Di ponsel sebagai dokter, **Resep → Resep baru** untuk pasien tadi: Cetirizine 10 mg, jumlah 10 | Resep tersimpan dan mendapat nomor RX | Lulus | PENDING OWNER UAT |
-| 6 | Masih sebagai dokter, buka semua menu | Tidak ada harga beli, markup, laba, atau menu Kasir | Lulus | PENDING OWNER UAT |
-| 7 | Sebagai kasir, buka resep itu, **Isi semua sisa → Bayar dan serahkan → Uang pas → Selesaikan** | Struk tampil: obat Rp7.000, konsultasi Rp25.000, total Rp32.000 | Lulus | PENDING OWNER UAT |
+| 1 ★ | Pasang APK dari browser ponsel | Ikon Mandala Medika UAT muncul dan aplikasinya terbuka | Lulus, diunduh dan dipasang lewat Chrome | PENDING OWNER UAT |
+| 2 ★ | Isi alamat laptop, lalu masuk dengan keempat akun bergantian | Tulisan "Server: (alamat)" tampil, dan setiap akun membuka halamannya | Lulus | PENDING OWNER UAT |
+| 3 ★ | Sebagai kasir, buka **Obat** dan **Pasien** | 33 obat dan 28 pasien | Lulus sebagai dokter; jumlahnya dicocokkan lewat API | PENDING OWNER UAT |
+
+### B. Dari resep sampai struk
+
+| No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
+| :-- | :-- | :-- | :-- | :-- |
+| 4 ★ | Di laptop sebagai admin, tambahkan pasien baru dengan nama karangan | Pasien itu bisa dicari di ponsel | Lulus | PENDING OWNER UAT |
+| 5 ★ | Sebagai dokter, **Resep → Resep baru** untuk pasien tadi: Cetirizine 10 mg, jumlah 10 | Resep tersimpan dan mendapat nomor RX | Lulus | PENDING OWNER UAT |
+| 6 ★ | Masih sebagai dokter, buka semua menu | Tidak ada harga beli, markup, laba, atau menu Kasir | Lulus | PENDING OWNER UAT |
+| 7 ★ | Sebagai kasir, buka resep itu, **Isi semua sisa → Bayar dan serahkan → Uang pas → Selesaikan** | Struk tampil: obat Rp7.000, konsultasi Rp25.000, total Rp32.000 | Lulus | PENDING OWNER UAT |
 | 8 | Di layar struk, tekan **PDF → Simpan**, lalu buka berkasnya dari folder Download | Isinya sama dengan di layar | Lulus | PENDING OWNER UAT |
-| 9 | Di desktop, buka **Histori** dan **Obat** | Transaksi tadi ada satu, dan stok Cetirizine berkurang 10 | Lulus | PENDING OWNER UAT |
+| 9 ★ | Di laptop, buka **Histori** dan **Obat** | Transaksi tadi ada satu, dan stok Cetirizine berkurang 10 | Lulus | PENDING OWNER UAT |
+
+### C. Saat sambungan putus
+
+| No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
+| :-- | :-- | :-- | :-- | :-- |
 | 10 | Matikan Wi-Fi ponsel, lalu coba membayar | Muncul "Server tidak terjangkau, mode baca saja" dan tombol bayar mati. Pulih sendiri setelah Wi-Fi menyala | Lulus, dengan mode pesawat | PENDING OWNER UAT |
-| 11 | Buat transaksi lain. Tekan **Selesaikan**, lalu langsung matikan Wi-Fi. Nyalakan lagi, dan tekan **Coba lagi** bila diminta | Struk tampil. Di Histori hanya ada satu transaksi, dan stok berkurang sekali | Lulus, jawaban server sengaja diputus | PENDING OWNER UAT |
+| 11 ★ | Buat transaksi lain. Tekan **Selesaikan**, lalu langsung matikan Wi-Fi. Nyalakan lagi, dan tekan **Coba lagi** bila diminta | Struk tampil. Di Histori hanya ada satu transaksi, dan stok berkurang sekali | Lulus, jawaban server sengaja diputus | PENDING OWNER UAT |
+
+### D. Kenyamanan di ponsel
+
+| No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
+| :-- | :-- | :-- | :-- | :-- |
 | 12 | Tutup aplikasi dari daftar aplikasi, lalu langsung buka lagi | Masih masuk, dan alamatnya masih tersimpan | Lulus | PENDING OWNER UAT |
 | 13 | Isi formulir dengan papan ketik ponsel, lalu tekan tombol Kembali | Kolom yang diisi tetap terlihat. Tombol Kembali menutup dialog dulu, baru berpindah halaman. Dari halaman pertama, aplikasinya tersembunyi, dan isinya masih ada saat dibuka lagi | Sebagian: papan ketik baru dicoba di halaman Masuk | PENDING OWNER UAT |
 | 14 | Saat keranjang atau resep sedang diisi, putar layar dan ubah ukuran huruf ponsel. Bila ada, colokkan pemindai barcode dan pindai satu obat | Isian tidak hilang, dan obat yang dipindai masuk keranjang | Lulus, dengan pemindai tiruan | PENDING OWNER UAT |
+
+### E. Surat pesanan, sebagai apoteker
+
+| No | Langkah | Hasil yang diharapkan | Emulator | Ponsel |
+| :-- | :-- | :-- | :-- | :-- |
+| 15 | **Lainnya → Pembelian → Surat pesanan → Buat surat**. Jenis Psikotropika, PBF PT Contoh Farma Utama, Obat Contoh Psikotropika 10 mg, 5 Box. **Simpan draf**, **Ajukan**, lalu **Sahkan** | Surat berstatus Disahkan dan bernomor SP-PSI | Pengesahan lulus; pembuatannya lulus di browser | PENDING OWNER UAT |
+| 16 | **Lihat surat → PDF → Simpan**, lalu buka berkasnya | Kertasnya mendatar, jumlahnya tertulis 5 (lima), tempat tanda tangannya kosong, dan bertanda SAMPLE | Lulus | PENDING OWNER UAT |
+| 17 | Potret selembar kertas dengan aplikasi Kamera. Tekan **Catat surat manual**, isi nomor bebas, PBF yang sama, Obat Contoh Reguler, 2 Box, lalu **Simpan catatan**. Tekan **Unggah** dan pilih foto tadi | Foto yang dibuka lagi sama dengan aslinya. **Verifikasi** baru bisa ditekan setelah ada lampiran | Lulus, dengan foto dan PDF | PENDING OWNER UAT |
+| 18 | Buka surat nomor 15, **Tandai sudah dipesan → Catat barang datang**. Ubah jumlahnya menjadi 2, isi nomor faktur, harga, batch, dan kedaluwarsa karangan, lalu **Simpan draf → Posting ke stok** | Surat menjadi Diterima sebagian dengan sisa 3 Box. Stok obat itu bertambah 200 | Lulus di browser, belum di APK | PENDING OWNER UAT |
+| 19 | Masuk sebagai kasir, lalu sebagai dokter | Tidak ada menu Pembelian | Lulus di browser, belum di APK | PENDING OWNER UAT |
+
+### Hasil
+
+| Penguji | Tanggal | Ponsel dan versi Android | Jumlah lulus | Jumlah gagal |
+| :-- | :-- | :-- | :-- | :-- |
+| | | | | |
+
+Untuk setiap langkah yang gagal, catat nomor langkah, jam kejadian, akun, dan pesan yang tampil, lalu kirim ke pengembang bersama tangkapan layarnya.
 
 Uji yang lebih lengkap untuk semua peran ada di [UAT-CHECKLIST.md](UAT-CHECKLIST.md).
 
@@ -90,6 +129,8 @@ Uji yang lebih lengkap untuk semua peran ada di [UAT-CHECKLIST.md](UAT-CHECKLIST
 | "Aplikasi tidak terinstal" saat memasang APK baru | Copot dulu Mandala Medika UAT yang lama. Setiap build memakai kunci uji yang berbeda |
 | Layar kosong atau berantakan, atau aplikasi tiba-tiba memuat ulang | Perbarui **Android System WebView** dan **Chrome** di Play Store. Dengan WebView di bawah versi 118 (sebelum Oktober 2023), aplikasi memuat ulang setiap kali Layanan Google Play dimulai ulang, dan isian yang belum disimpan hilang |
 | Tombol **Masuk** berputar terus | Tutup aplikasi dari daftar aplikasi, buka lagi, lalu catat jam kejadiannya. Dua kali terlihat di emulator dan tidak terulang dalam 489 login sesudahnya; sebabnya belum diketahui |
+| Halaman Surat pesanan gagal dimuat | Server di laptop masih versi lama. Hentikan, lalu jalankan `npm run uat -- reset` dari folder proyek yang memuat dokumen ini |
+| Foto surat ditolak | Hanya JPG, PNG, atau PDF, paling besar 8 MB. Kecilkan resolusi di aplikasi Kamera, dan matikan format HEIC atau HEIF |
 | Aplikasi tertutup atau memuat ulang sebelum struk tampil | Cari transaksinya di **Histori** dulu. Ulangi hanya bila tidak ada |
 
 ## 6. Setelah selesai

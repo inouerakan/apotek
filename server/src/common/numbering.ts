@@ -1,7 +1,15 @@
 import { sql } from "drizzle-orm";
 import type { Tx } from "../db/client.js";
 
-type Sequence = "purchase_no_seq" | "adjustment_no_seq" | "prescription_no_seq" | "receipt_no_seq";
+type Sequence =
+  | "purchase_no_seq"
+  | "adjustment_no_seq"
+  | "prescription_no_seq"
+  | "receipt_no_seq"
+  | "order_regular_no_seq"
+  | "order_psychotropic_no_seq"
+  | "order_oot_no_seq"
+  | "order_precursor_no_seq";
 
 /**
  * Nomor dokumen dari sequence PostgreSQL: unik tanpa antrean kunci antarperangkat.

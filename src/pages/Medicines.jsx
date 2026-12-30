@@ -1,19 +1,23 @@
 import React, { useCallback, useState } from "react";
-import { Pill, Plus } from "lucide-react";
+import { Pill, Plus, Trash2 } from "lucide-react";
 import { DataList, EmptyState, PageHeader, Toolbar, medicineLabel } from "../components/common";
 import { MedicineDrawer } from "../components/medicines/MedicineDrawer";
 import { MedicineFormModal } from "../components/medicines/MedicineFormModal";
 import { AdjustmentList, BatchList, MovementList } from "../components/medicines/StockViews";
 import { ExportButton } from "../components/reports/ExportButton";
-import { Button, SearchInput, SegmentedControl, SelectInput, StatusBadge } from "../components/ui";
+import { Button, Card, PillInput, SearchInput, SegmentedControl, SelectInput, StatusBadge } from "../components/ui";
 import { useCan, useDebounced, useQuery } from "../hooks/useApp";
-import { listCategories, listMedicines } from "../services";
+import { createDosageInstruction, deleteDosageInstruction, listCategories, listDosageInstructions, listMedicines } from "../services";
+import { usePageExport } from "../services/exportBus";
 import { formatDateWIB } from "../utils/dates";
 import { formatNumber, formatQty, formatRupiah } from "../utils/format";
+import { ORDER_TYPES } from "../utils/labels";
+import { notify, notifyResult } from "../utils/notify";
 import { navigate } from "../utils/router";
 
 const TABS = [
   { value: "daftar", label: "Daftar obat" },
+  { value: "aturan-pakai", label: "Aturan pakai" },
   { value: "batch", label: "Batch" },
   { value: "mutasi", label: "Mutasi stok" },
   { value: "penyesuaian", label: "Penyesuaian" },
@@ -22,15 +26,15 @@ const TABS = [
 export function Medicines({ params }) {
   const allow = useCan();
   const canSeeInventory = allow("inventory.read");
-  const tab = canSeeInventory && TABS.some((item) => item.value === params[0]) ? params[0] : "daftar";
+  const visibleTabs = canSeeInventory ? TABS : TABS.slice(0, 2);
+  const tab = visibleTabs.some((item) => item.value === params[0]) ? params[0] : "daftar";
 
   return (
     <div className="space-y-5">
       <PageHeader title="Obat dan stok" />
-      {canSeeInventory && (
-        <SegmentedControl label="Bagian obat dan stok" value={tab} onChange={(value) => navigate(`obat/${value}`)} options={TABS} onCanvas />
-      )}
+      <SegmentedControl label="Bagian obat dan stok" value={tab} onChange={(value) => navigate(`obat/${value}`)} options={visibleTabs} onCanvas />
       {tab === "daftar" && <MedicineList />}
+      {tab === "aturan-pakai" && <DosageInstructionList />}
       {tab === "batch" && <BatchList />}
       {tab === "mutasi" && <MovementList />}
       {tab === "penyesuaian" && <AdjustmentList />}
@@ -49,6 +53,7 @@ function MedicineList() {
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState("ALL");
   const [categoryId, setCategoryId] = useState("");
+  const [orderType, setOrderType] = useState("");
   const [archived, setArchived] = useState("false");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState(null);
@@ -56,8 +61,8 @@ function MedicineList() {
   const term = useDebounced(search.trim());
   const categories = useQuery(listCategories);
   const load = useCallback(
-    () => listMedicines({ search: term, availability, categoryId, archived, page }),
-    [term, availability, categoryId, archived, page]
+    () => listMedicines({ search: term, availability, categoryId, orderType, archived, page }),
+    [term, availability, categoryId, orderType, archived, page]
   );
   const medicines = useQuery(load);
   const filter = (setter) => (value) => {
@@ -66,6 +71,7 @@ function MedicineList() {
   };
   const canSeeExpired = allow("inventory.expired.read");
   const canSeePrice = allow(["sales.create", "pricing.read"]);
+  usePageExport(archived === "false" ? { choices: [{ type: "STOCK", filters: { search: term, availability, categoryId, orderType } }] } : null);
 
   const columns = [
     {
@@ -140,8 +146,22 @@ function MedicineList() {
             selectClassName="bg-white"
           />
         )}
+        {allow("purchase_orders.read") && (
+          <SelectInput
+            aria-label="Golongan surat pesanan"
+            value={orderType}
+            onChange={(event) => filter(setOrderType)(event.target.value)}
+            options={[
+              { value: "", label: "Semua golongan" },
+              { value: "NONE", label: "Belum ditetapkan" },
+              ...Object.entries(ORDER_TYPES).map(([value, label]) => ({ value, label })),
+            ]}
+            className="col-span-2 sm:w-[190px]"
+            selectClassName="bg-white"
+          />
+        )}
         <div className="col-span-2 flex gap-2.5 [&>*]:flex-1 md:ml-auto sm:[&>*]:flex-none">
-          {archived === "false" && <ExportButton choices={[{ type: "STOCK", filters: { search: term, availability, categoryId } }]} />}
+          {archived === "false" && <ExportButton className="lg:hidden" choices={[{ type: "STOCK", filters: { search: term, availability, categoryId, orderType } }]} />}
           {allow("medicines.create") && (
             <Button write onClick={() => setCreating(true)}>
               <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
@@ -189,6 +209,95 @@ function MedicineList() {
         />
       )}
       {selectedId && <MedicineDrawer key={selectedId} id={selectedId} onClose={() => setSelectedId(null)} onChanged={medicines.reload} />}
+    </div>
+  );
+}
+
+function DosageInstructionList() {
+  const allow = useCan();
+  const canManage = allow(["medicines.create", "medicines.update"]);
+  const [search, setSearch] = useState("");
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState(false);
+  const term = useDebounced(search.trim());
+  const load = useCallback(() => listDosageInstructions(term), [term]);
+  const instructions = useQuery(load);
+
+  async function add(event) {
+    event.preventDefault();
+    const clean = text.trim();
+    if (!clean) return;
+    setPending(true);
+    const result = await createDosageInstruction(clean);
+    setPending(false);
+    if (!notifyResult(result)) return;
+    notify(`Aturan pakai "${result.data.instruction_text}" ditambahkan.`);
+    setText("");
+    instructions.reload();
+  }
+
+  async function remove(item) {
+    const result = await deleteDosageInstruction(item.id);
+    if (!notifyResult(result)) return;
+    notify("Aturan pakai dihapus.", "info");
+    instructions.reload();
+  }
+
+  const columns = [
+    { key: "text", header: "Aturan pakai", mobile: "title", render: (row) => <span className="font-medium">{row.instruction_text}</span> },
+    ...(canManage
+      ? [
+          {
+            key: "actions",
+            header: "Aksi",
+            mobile: "actions",
+            render: (row) => (
+              <Button variant="ghost" size="sm" write aria-label={`Hapus ${row.instruction_text}`} onClick={() => void remove(row)}>
+                <Trash2 className="w-4 h-4 text-[#B91C1C]" strokeWidth={1.85} aria-hidden="true" />
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div className="space-y-4">
+      <Toolbar>
+        <SearchInput
+          data-page-search
+          aria-label="Cari aturan pakai"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Cari aturan pakai"
+          className="col-span-2 sm:w-full md:w-[320px]"
+          inputClassName="bg-white"
+        />
+      </Toolbar>
+      {canManage && (
+        <Card className="p-4">
+          <form onSubmit={add} className="flex flex-wrap items-end gap-3">
+            <PillInput
+              label="Tambah aturan pakai baru"
+              placeholder="Contoh: 3 x 1 tablet sesudah makan"
+              maxLength={300}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              className="flex-1 min-w-[240px]"
+            />
+            <Button type="submit" write loading={pending} disabled={!text.trim()}>
+              <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+              Simpan aturan pakai
+            </Button>
+          </form>
+        </Card>
+      )}
+      <DataList
+        query={instructions}
+        columns={columns}
+        minWidth={560}
+        empty={<EmptyState icon={Pill} title="Belum ada aturan pakai tersimpan" />}
+      />
     </div>
   );
 }

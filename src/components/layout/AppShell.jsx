@@ -1,18 +1,20 @@
 import React, { useEffect, useId, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Clock, Ellipsis, LogOut, Plus, RefreshCw, RotateCcw, Search, Settings, WifiOff } from "lucide-react";
+import { ArrowLeft, Clock, Download, Ellipsis, LogOut, Plus, RefreshCw, RotateCcw, Search, Settings, WifiOff } from "lucide-react";
 import logoImg from "../../assets/images/logo.jpg";
 import { useCan, useConnection, useSession } from "../../hooks/useApp";
 import { pagesFor } from "../../routes";
 import { IS_MOCK } from "../../services/config";
 import { connection } from "../../services/connection";
+import { exportBus } from "../../services/exportBus";
 import { refreshBus } from "../../services/refreshBus";
 import { formatHeaderClock, formatTimeWIB } from "../../utils/dates";
 import { cn } from "../../utils/format";
-import { roleNames } from "../../utils/labels";
+import { EXPORT_TYPES, roleNames } from "../../utils/labels";
 import { TACTILE_SPRING } from "../../utils/motion";
 import { navigate } from "../../utils/router";
 import { Notice } from "../common";
+import { ExportDialog } from "../reports/ExportButton";
 import { Button, Modal, Popover, TooltipButton } from "../ui";
 
 const MOBILE_TABS = 4;
@@ -108,6 +110,15 @@ export function AppShell({ page, lockViewport = false, hideMobileHeader = false,
   const mobileNavId = useId();
   const [accountOpen, setAccountOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [exportConfig, setExportConfig] = useState(() => exportBus.get());
+  const [exportOpen, setExportOpen] = useState(false);
+
+  useEffect(() => exportBus.subscribe(() => setExportConfig(exportBus.get())), []);
+
+  const exportChoices =
+    exportConfig && allow("reports.export")
+      ? exportConfig.choices.filter(({ type }) => allow(EXPORT_TYPES[type].permission))
+      : [];
 
   const pages = pagesFor(user);
   const current = pages.find((item) => item.id === page) ?? pages[0];
@@ -245,9 +256,15 @@ export function AppShell({ page, lockViewport = false, hideMobileHeader = false,
             <TooltipButton icon={Search} label="Cari ( / )" onClick={focusSearch} />
             {canPrescribe && <TooltipButton icon={Plus} label="Resep baru" onClick={() => navigate("resep/baru")} />}
             <TooltipButton icon={RefreshCw} label="Muat ulang data" onClick={refreshBus.emit} />
+            {exportChoices.length > 0 && (
+              <TooltipButton icon={Download} label="Ekspor data" onClick={() => setExportOpen(true)} />
+            )}
           </aside>
         </div>
       </div>
+      {exportOpen && exportChoices.length > 0 && (
+        <ExportDialog choices={exportChoices} period={exportConfig.period} onClose={() => setExportOpen(false)} />
+      )}
 
       <div
         className={cn(

@@ -68,7 +68,12 @@ describe("Backup dan restore", () => {
     expect(run).toMatchObject({ type: "MANUAL", status: "SUCCESS", offsite_status: "DISABLED", can_download: true });
     expect(createHash("sha256").update(raw).digest("hex")).toBe(run.checksum_sha256);
     expect(run.manifest.facts.tables).toMatchObject({ patients: 1, prescriptions: 1, sales: 2, sale_voids: 1 });
-    expect(run.manifest.facts.violations).toEqual({ stock_off_ledger: 0, prescriptions_off_dispensing: 0, sales_off_items: 0 });
+    expect(run.manifest.facts.violations).toEqual({
+      stock_off_ledger: 0,
+      prescriptions_off_dispensing: 0,
+      sales_off_items: 0,
+      orders_off_receipts: 0,
+    });
 
     // Petunjuk bisa dibaca tanpa kunci; data pasien tidak.
     const text = raw.toString("latin1");

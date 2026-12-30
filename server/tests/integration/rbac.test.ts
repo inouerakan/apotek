@@ -9,7 +9,8 @@ let t: TestApp;
 let sessions: Record<RoleCode, Session>;
 
 beforeAll(async () => {
-  t = await createTestApp();
+  // Setiap endpoint dicoba sekali per role, lebih banyak dari jatah satu perangkat dalam semenit.
+  t = await createTestApp({ RATE_LIMIT_PER_MINUTE: "10000" });
   sessions = {
     ADMIN: await t.as("ADMIN"),
     PHARMACIST: await t.as("PHARMACIST"),
@@ -29,9 +30,9 @@ const DENIED: Record<Exclude<RoleCode, "ADMIN">, RegExp> = {
   PHARMACIST:
     /^(users|roles|settings|backup)\.|\.void$|^dashboard\.finance|^reports\.finance|^consultation_fee/,
   CASHIER:
-    /^(users|roles|settings|backup|audit|pricing|suppliers|purchases|inventory|prescriptions|reports|consultation_fee)\.|\.void$|\.finance\.|^patients\.(update|archive)|^medicines\.(create|update|archive)|^doctors\.manage|discount/,
+    /^(users|roles|settings|backup|audit|pricing|suppliers|purchases|purchase_orders|inventory|prescriptions|reports|consultation_fee)\.|\.void$|\.finance\.|^patients\.(update|archive)|^medicines\.(create|update|archive)|^doctors\.manage|discount/,
   DOCTOR:
-    /^(users|roles|settings|backup|audit|pricing|suppliers|purchases|inventory|dispensing|sales|reports|consultation_fee)\.|\.finance\.|^patients\.(create|update|archive)|^medicines\.(create|update|archive)|^doctors\.manage|prescriptions\.(read\.all|update\.any|archive)/,
+    /^(users|roles|settings|backup|audit|pricing|suppliers|purchases|purchase_orders|inventory|dispensing|sales|reports|consultation_fee)\.|\.finance\.|^patients\.(create|update|archive)|^medicines\.(create|update|archive)|^doctors\.manage|prescriptions\.(read\.all|update\.any|archive)/,
 };
 
 it("docs/API.md sesuai dengan rute yang berjalan (perbarui dengan npm run docs:api)", () => {

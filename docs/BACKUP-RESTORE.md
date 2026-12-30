@@ -146,4 +146,4 @@ Langkah yang sama tertulis di `CARA-MEMULIHKAN.txt` di dalam setiap berkas backu
 | Backup terakhir gagal | Lihat log server. Penyebab umum: disk penuh, `pg_dump` tidak ditemukan (`PG_BIN_DIR`), atau versi `pg_dump` lebih lama dari database. |
 | Belum tersalin ke Google Drive | Berkas aman di server dan dicoba lagi tiap jam. Bila berlanjut, periksa kuota Drive dan ulangi `backup:drive-login`. |
 | Belum ada backup dalam 26 jam | Server mungkin mati semalaman. Jalankan backup manual. |
-| Stok, kuota resep, atau subtotal tidak cocok | Hentikan penyesuaian stok dan hubungi pengelola sistem. Jangan memperbaiki langsung di database. |
+| Stok, kuota resep, subtotal, atau penerimaan surat pesanan tidak cocok | Hentikan penyesuaian stok dan hubungi pengelola sistem. Jangan memperbaiki langsung di database. |

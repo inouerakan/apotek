@@ -4,7 +4,7 @@ import { cashSuggestions, settle } from "../src/components/sales/PaymentDialog";
 import { auditChanges } from "../src/utils/audit";
 import { assignSlots, axisTicks, smoothPath } from "../src/utils/chart";
 import { daysBetween, formatTimestampWIB, formatHeaderClock, fromDateInput, getWibTodayISO, monthPeriodEnd, shiftISODate, toDateInput } from "../src/utils/dates";
-import { formatBytes, formatPercent, formatQty, formatRupiah, fromQtyInput, toQtyInput } from "../src/utils/format";
+import { formatBytes, formatPercent, formatQty, formatRupiah, fromQtyInput, inOrderUnit, toQtyInput } from "../src/utils/format";
 import { multiplyQty, perUnit } from "../src/utils/money";
 import { getRoute, navigate } from "../src/utils/router";
 import { translateValidation } from "../src/utils/validity";
@@ -65,6 +65,13 @@ describe("isian angka", () => {
 
   it("meneruskan persen sebagai teks supaya tidak kehilangan ketelitian", () => {
     expect([parsePercent("27,5"), parsePercent(" 30 "), parsePercent("12,3456"), parsePercent("1,23456"), parsePercent("30%")]).toEqual(["27.5", "30", "12.3456", null, null]);
+  });
+});
+
+describe("surat pesanan", () => {
+  it("menyebut sisa dalam satuan yang dipesan bila pas, selain itu dalam satuan stok", () => {
+    const item = { to_base_factor: 100, unit: "Box", base_unit: "Tab" };
+    expect([300, 250, 0].map((quantity) => inOrderUnit(item, quantity))).toEqual(["3 Box", "250 Tab", "0 Box"]);
   });
 });
 
@@ -132,8 +139,8 @@ describe("menu", () => {
 
   it("hanya memuat halaman yang boleh dibuka", () => {
     const cashier = user(["CASHIER"], ["sales.create", "sales.read", "patients.read"]);
-    expect(pagesFor(cashier).map((page) => page.id)).toEqual(["kasir", "pasien", "histori", "laporan", "pengaturan"]);
-    expect(homeFor(cashier)).toBe("kasir");
+    expect(pagesFor(cashier).map((page) => page.id)).toEqual(["pasien", "histori", "laporan", "pengaturan"]);
+    expect(homeFor(cashier)).toBe("pasien");
     expect(homeFor(user(["DOCTOR"], ["prescriptions.read.own"]))).toBe("resep");
     expect(homeFor(user(["CASHIER"], []))).toBe("pengaturan");
   });

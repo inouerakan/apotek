@@ -35,6 +35,7 @@ const entityLabel = sql<string | null>`case ${auditLogs.entityType}
   when 'unit' then (select name from units where id = ${auditLogs.entityId}::uuid)
   when 'supplier' then (select name from suppliers where id = ${auditLogs.entityId}::uuid)
   when 'purchase_invoice' then (select invoice_no from purchase_invoices where id = ${auditLogs.entityId}::uuid)
+  when 'purchase_order' then (select order_no from purchase_orders where id = ${auditLogs.entityId}::uuid)
   when 'inventory_batch' then (select m.name || ' ' || coalesce(b.batch_no, '') from inventory_batches b join medicines m on m.id = b.medicine_id where b.id = ${auditLogs.entityId}::uuid)
   when 'inventory_adjustment' then (select adjustment_no from inventory_adjustments where id = ${auditLogs.entityId}::uuid)
   when 'prescription' then (select prescription_no from prescriptions where id = ${auditLogs.entityId}::uuid)

@@ -21,7 +21,9 @@
 | `BACKUP-RESTORE.md` | Panduan kunci, jadwal, Google Drive, uji restore, dan pemulihan setelah bencana. |
 | `DEPLOYMENT.md` | Pemasangan server, HTTPS, web, staging, rilis, rollback, installer Windows, dan APK Android. |
 | `OPERATIONS.md` | Pemeriksaan rutin, ambang peringatan, log, penanganan gangguan, dan penggantian rahasia. |
+| `PANDUAN-PENGGUNA.md` | Cara memakai aplikasi untuk kasir, dokter, apoteker, dan admin, dengan gambar. |
 | `UAT-CHECKLIST.md` | Daftar uji penerimaan per role yang ditandatangani owner sebelum production. |
+| `PROCUREMENT-01.md` | Surat pesanan obat: panduan digital dan manual, aturan, format surat, keputusan yang ditunggu APJ, rancangan, dan bukti uji. |
 | `ACCEPTANCE.md` | Bukti tiap kriteria penerimaan, yang belum diuji, dan risiko yang tersisa. |
 | `UI-QUALITY-GATE.md` | Hasil pemeriksaan akhir antarmuka: aksesibilitas, ponsel, dan pengujian klik setiap kontrol. |
 | `PROMPTS.md` | Kumpulan prompt **Refactor Bertahap (Tahap 1 s/d 5)** siap salin ke Antigravity agar AI melanjutkan codebase eksisting tanpa merusak desain yang sudah rapi. |

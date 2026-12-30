@@ -231,9 +231,9 @@ export function DateField({
       {open && (
         <div
           className={cn(
-            "mt-2",
+            "mt-2 max-w-[calc(100vw-2rem)]",
             floating && "absolute top-full z-40",
-            floating && (align === "right" ? "left-0 lg:left-auto lg:right-0" : "left-0")
+            floating && (align === "right" ? "right-0 left-auto" : "left-0")
           )}
         >
           <MinimalCalendar

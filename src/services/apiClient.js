@@ -122,6 +122,7 @@ export const get = (path, query, options) => apiRequest({ path, query, ...option
 export const post = (path, body, options) => apiRequest({ method: "POST", path, body, ...options });
 export const patch = (path, body, options) => apiRequest({ method: "PATCH", path, body, ...options });
 export const put = (path, body, options) => apiRequest({ method: "PUT", path, body, ...options });
+export const del = (path, options) => apiRequest({ method: "DELETE", path, ...options });
 export const download = (path) => apiRequest({ path, as: "blob", timeoutMs: 120_000 });
 
 /** `randomUUID` hanya ada di konteks aman; ini juga berjalan saat dev lewat alamat LAN. */

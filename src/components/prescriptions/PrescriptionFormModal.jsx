@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Lock, Plus, Trash2, UserPlus } from "lucide-react";
 import { useCan, useForm, useQuery, useSession } from "../../hooks/useApp";
-import { createPrescription, getPatient, listMedicines, listUnits, suggestDosage, updatePrescription } from "../../services";
-import { getWibTodayISO, monthPeriodEnd } from "../../utils/dates";
+import { createDosageInstruction, createPrescription, getPatient, listDosageInstructions, listMedicines, listUnits, updatePrescription } from "../../services";
+import { getWibTodayISO } from "../../utils/dates";
 import { cn, formatQty, toQtyInput } from "../../utils/format";
-import { notify } from "../../utils/notify";
+import { notify, notifyResult } from "../../utils/notify";
 import { DoctorPicker, FormModal, MedicinePicker, Notice, PatientPicker } from "../common";
 import { PatientFormModal } from "../patients/PatientFormModal";
-import { Button, Combobox, DateField, PillInput, QtyInput, SegmentedControl, Textarea } from "../ui";
+import { Button, Combobox, DateField, PillInput, QtyInput, Textarea } from "../ui";
 
 let nextKey = 0;
-const emptyItem = () => ({ key: ++nextKey, id: null, medicine: null, name: "", unit: "", quantity: "", dosage: "", notes: "", dispensed: 0 });
+const emptyItem = () => ({ key: ++nextKey, id: null, medicine: null, name: "", unit: "", quantity: "", dosage: "", dispensed: 0 });
 const itemOf = (item) => ({
   key: ++nextKey,
   id: item.id ?? null,
@@ -21,14 +21,13 @@ const itemOf = (item) => ({
   unit: item.unit,
   quantity: toQtyInput(item.quantity_prescribed),
   dosage: item.dosage_instruction ?? "",
-  notes: item.notes ?? "",
   dispensed: item.quantity_dispensed ?? 0,
 });
 
 const searchMedicines = (search) => listMedicines({ search, pageSize: 8 });
 const searchDosage = async (text) => {
-  const result = await suggestDosage(text);
-  return result.ok ? { ...result, data: result.data.map((row) => ({ ...row, id: row.instruction_text })) } : result;
+  const result = await listDosageInstructions(text);
+  return result.ok ? { ...result, data: result.data.map((row) => ({ ...row, id: row.id })) } : result;
 };
 
 /**
@@ -50,9 +49,6 @@ export function PrescriptionFormModal({ prescription = null, continuation = null
     doctor: null,
     prescriptionDate: prescription?.prescription_date ?? today,
     validUntil: prescription?.valid_until ?? "",
-    repeatSchedule: source?.repeat_schedule ?? "ONCE",
-    periodStart: source?.period_start ?? today,
-    periodEnd: source?.period_end ?? monthPeriodEnd(today),
     notes: prescription?.notes ?? "",
     reason: "",
     items: source ? source.items.map(itemOf) : [emptyItem()],
@@ -60,7 +56,6 @@ export function PrescriptionFormModal({ prescription = null, continuation = null
   const { values, set, setValues, error } = form;
   const { items } = values;
   const fields = error?.details?.fields ?? {};
-  const isMonthly = values.repeatSchedule === "MONTHLY";
   const isDraft = prescription?.status === "DRAFT";
   const wasDispensed = items.some((item) => item.dispensed > 0);
   const needsReason = wasDispensed || Boolean(fields.reason) || values.reason !== "";
@@ -80,21 +75,20 @@ export function PrescriptionFormModal({ prescription = null, continuation = null
 
   async function save(status) {
     const result = await form.submit((current) => {
-      const monthly = current.repeatSchedule === "MONTHLY";
       const body = {
         patientId: current.patient.id,
         prescriptionDate: current.prescriptionDate,
         validUntil: current.validUntil,
-        repeatSchedule: current.repeatSchedule,
-        periodStart: monthly ? current.periodStart : null,
-        periodEnd: monthly ? current.periodEnd : null,
+        repeatSchedule: "ONCE",
+        periodStart: null,
+        periodEnd: null,
         notes: current.notes,
         items: current.items.map((item) => ({
           ...(item.id ? { id: item.id } : {}),
           ...(item.medicine ? { medicineId: item.medicine.id } : { medicineId: null, medicineName: item.name, unit: item.unit }),
           quantityPrescribed: item.quantity.replace(",", "."),
           dosageInstruction: item.dosage,
-          notes: item.notes,
+          notes: "",
         })),
       };
       if (prescription) {
@@ -195,55 +189,6 @@ export function PrescriptionFormModal({ prescription = null, continuation = null
             error={fields.validUntil}
           />
         </div>
-
-        <fieldset className="rounded-[20px] bg-[#F9F9F9] border border-[#EFEFEF] p-4 space-y-3.5">
-          <legend className="sr-only">Jadwal resep</legend>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-[13px] font-medium">Jadwal</span>
-            <SegmentedControl
-              label="Jadwal"
-              value={values.repeatSchedule}
-              onChange={(value) => set("repeatSchedule", value)}
-              options={[
-                { value: "ONCE", label: "Sekali" },
-                { value: "MONTHLY", label: "Bulanan" },
-              ]}
-              onCanvas
-            />
-          </div>
-          {isMonthly && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <DateField
-                  label="Awal periode"
-                  required
-                  value={values.periodStart}
-                  onChange={(value) => setValues((current) => ({ ...current, periodStart: value, periodEnd: value ? monthPeriodEnd(value) : current.periodEnd }))}
-                  error={fields.periodStart}
-                />
-                <DateField
-                  label="Akhir periode"
-                  required
-                  align="right"
-                  min={values.periodStart || undefined}
-                  value={values.periodEnd}
-                  onChange={(value) => set("periodEnd", value)}
-                  error={fields.periodEnd}
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12.5px] text-[#5C5C60] max-w-md">
-                  Obat masih bisa diambil setelah periode berakhir, kecuali resepnya diberi batas berlaku.
-                </p>
-                {values.periodEnd && values.validUntil !== values.periodEnd && (
-                  <Button variant="soft" size="sm" onClick={() => set("validUntil", values.periodEnd)}>
-                    Batasi sampai akhir periode
-                  </Button>
-                )}
-              </div>
-            </>
-          )}
-        </fieldset>
 
         <div className="space-y-3">
           <h3 className="text-[14px] font-semibold text-[#141416]">Obat</h3>
@@ -387,28 +332,36 @@ function ItemRow({ item, number, units, errorOf, onChange, onRemove }) {
 
       <Combobox
         label="Aturan pakai"
-        placeholder="Contoh: 3 x 1 tablet sesudah makan"
+        placeholder="Pilih atau tambah aturan pakai"
         maxLength={300}
         search={searchDosage}
         getLabel={(row) => row.instruction_text}
-        renderOption={(row) => (
-          <span className="flex items-baseline justify-between gap-3">
-            <span>{row.instruction_text}</span>
-            {row.is_own && <span className="text-[12px] text-[#5C5C60] shrink-0">Pernah dipakai</span>}
-          </span>
-        )}
+        renderOption={(row) => <span>{row.instruction_text}</span>}
         text={item.dosage}
         onText={(dosage) => onChange({ dosage })}
         onSelect={(row) => row && onChange({ dosage: row.instruction_text })}
-        emptyText="Belum ada tulisan yang mirip. Teks yang diketik tetap disimpan."
+        emptyText="Belum ada di tab Aturan pakai. Tambahkan lewat tombol di bawah."
+        footer={({ text, close }) =>
+          text.trim() ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              write
+              className="w-full justify-start"
+              onClick={async () => {
+                const res = await createDosageInstruction(text.trim());
+                if (!notifyResult(res)) return;
+                onChange({ dosage: res.data.instruction_text });
+                notify(`Aturan pakai "${res.data.instruction_text}" ditambahkan.`);
+                close();
+              }}
+            >
+              <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+              Tambah aturan pakai "{text.trim()}"
+            </Button>
+          ) : null
+        }
         error={errorOf("dosageInstruction")}
-        inputClassName="bg-white"
-      />
-      <PillInput
-        label="Catatan obat (boleh kosong)"
-        maxLength={300}
-        value={item.notes}
-        onChange={(event) => onChange({ notes: event.target.value })}
         inputClassName="bg-white"
       />
     </li>

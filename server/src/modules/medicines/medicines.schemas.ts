@@ -1,13 +1,18 @@
 import { z } from "zod";
 import { optionalText, pagination, quantity, queryFlag, requiredText, search, uuid } from "../../common/validation.js";
+import { purchaseOrderType } from "../../db/schema/index.js";
 
 export const AVAILABILITY = ["ALL", "AVAILABLE", "OUT_OF_STOCK", "LOW_STOCK", "EXPIRED"] as const;
+
+/** NONE: obat yang golongan surat pesanannya belum ditetapkan apoteker. */
+export const orderTypeFilter = z.enum([...purchaseOrderType.enumValues, "NONE"]).optional();
 
 export const listMedicinesQuery = z.strictObject({
   ...pagination,
   search,
   availability: z.enum(AVAILABILITY).default("ALL"),
   categoryId: uuid.optional(),
+  orderType: orderTypeFilter,
   archived: queryFlag.default(false),
 });
 
@@ -25,11 +30,14 @@ const details = {
 export const createMedicineBody = z.strictObject({
   name: requiredText("Nama obat", 160),
   baseUnitId: uuid,
+  /** Wajib diisi apoteker menurut kemasan atau izin edar. */
+  purchaseOrderType: z.enum(purchaseOrderType.enumValues, "Pilih golongan surat pesanan."),
   ...details,
 });
 export const updateMedicineBody = z.strictObject({
   name: requiredText("Nama obat", 160).optional(),
   baseUnitId: uuid.optional(),
+  purchaseOrderType: z.enum(purchaseOrderType.enumValues, "Pilih golongan surat pesanan.").optional(),
   ...details,
 });
 

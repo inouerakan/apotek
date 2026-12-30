@@ -27,6 +27,7 @@ function ProfileForm({ profile, onSaved }) {
   const form = useForm({
     pharmacyName: profile.pharmacy_name,
     address: profile.address ?? "",
+    city: profile.city ?? "",
     phone: profile.phone ?? "",
     siaNo: profile.sia_no ?? "",
     pharmacistName: profile.pharmacist_name ?? "",
@@ -46,7 +47,7 @@ function ProfileForm({ profile, onSaved }) {
   return (
     <form onSubmit={save} className="space-y-4">
       <Section title="Profil apotek">
-        <p className="text-[13px] text-[#5C5C60]">Tercetak di kop struk, salinan resep, dan surat resep.</p>
+        <p className="text-[13px] text-[#5C5C60]">Tercetak di kop struk, salinan resep, surat resep, dan surat pesanan.</p>
         {!profile.is_complete && (
           <Notice tone="warning" icon={TriangleAlert}>
             Alamat, telepon, SIA, nama apoteker, dan SIPA belum lengkap. Lengkapi sebelum mencetak dokumen untuk pasien.
@@ -58,6 +59,7 @@ function ProfileForm({ profile, onSaved }) {
         <PillInput label="Nama apotek" required maxLength={120} {...form.field("pharmacyName")} />
         <Textarea label="Alamat" maxLength={300} textareaClassName="min-h-[72px]" {...form.field("address")} />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <PillInput label="Kota" helper="Tertulis di depan tanggal surat pesanan." maxLength={80} {...form.field("city")} />
           <PillInput label="Telepon" type="tel" maxLength={40} {...form.field("phone")} />
           <PillInput label="Nomor SIA" maxLength={80} inputClassName="font-mono" {...form.field("siaNo")} />
           <PillInput label="Apoteker penanggung jawab" maxLength={120} {...form.field("pharmacistName")} />

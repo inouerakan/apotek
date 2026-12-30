@@ -1,7 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import { qtyFromDb, qtyToNumber } from "../../common/decimal.js";
 import type { Executor } from "../../db/client.js";
-import { contains, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import { hasWords, inIds, iso, limitOffset, totalRows, where } from "../../db/sql.js";
+import type { OrderType } from "./medicines.lookup.js";
 import type { ListMedicinesQuery } from "./medicines.schemas.js";
 
 export interface MedicineRow extends Record<string, unknown> {
@@ -19,6 +20,7 @@ export interface MedicineRow extends Record<string, unknown> {
   unit_precision: number;
   barcode: string | null;
   min_stock: string;
+  purchase_order_type: OrderType | null;
   is_active: boolean;
   updated_at: string;
   available_qty: string;
@@ -52,7 +54,7 @@ export const stockSummary = (today: string, medicineId: SQL) => sql`
 const select = (today: string) => sql`
   select m.id, m.sku, m.name, m.generic_name, m.brand_name, m.category_id, c.name as category_name, m.dosage_form,
     m.strength, m.base_unit_id as unit_id, u.code as unit, u.precision_scale as unit_precision, m.barcode, m.min_stock,
-    m.is_active, ${iso(sql`m.updated_at`)} as updated_at,
+    m.purchase_order_type, m.is_active, ${iso(sql`m.updated_at`)} as updated_at,
     s.available_qty, s.expired_qty, s.quarantined_qty, s.nearest_expiry::text as nearest_expiry,
     p.id as price_id, p.selling_price, p.purchase_cost, p.markup_mode, p.markup_value, ${totalRows} as total
   from medicines m
@@ -61,6 +63,9 @@ const select = (today: string) => sql`
   left join medicine_prices p on p.medicine_id = m.id and p.effective_to is null
   cross join lateral (${stockSummary(today, sql`m.id`)}) s
 `;
+
+export const orderTypeIs = (value: ListMedicinesQuery["orderType"]) =>
+  value && (value === "NONE" ? sql`m.purchase_order_type is null` : sql`m.purchase_order_type = ${value}`);
 
 const AVAILABILITY_FILTER: Record<ListMedicinesQuery["availability"], SQL | undefined> = {
   ALL: undefined,
@@ -71,15 +76,15 @@ const AVAILABILITY_FILTER: Record<ListMedicinesQuery["availability"], SQL | unde
 };
 
 export async function listMedicines(db: Executor, today: string, query: ListMedicinesQuery) {
-  const pattern = query.search ? contains(query.search) : null;
   const result = await db.execute<MedicineRow>(sql`
     ${select(today)}
     ${where([
       sql`m.is_active = ${!query.archived}`,
       query.categoryId ? sql`m.category_id = ${query.categoryId}` : undefined,
-      pattern
-        ? sql`(m.name ilike ${pattern} or m.generic_name ilike ${pattern} or m.brand_name ilike ${pattern}
-            or m.sku ilike ${pattern} or m.barcode = ${query.search})`
+      orderTypeIs(query.orderType),
+      query.search
+        ? sql`(${hasWords(query.search, sql`m.name, m.strength, m.generic_name, m.brand_name, m.sku`)}
+            or m.barcode = ${query.search})`
         : undefined,
       AVAILABILITY_FILTER[query.availability],
     ])}
@@ -141,6 +146,7 @@ export async function isReferenced(db: Executor, medicineId: string): Promise<bo
   const result = await db.execute<{ used: boolean }>(sql`
     select exists (select 1 from stock_movements where medicine_id = ${medicineId})
         or exists (select 1 from purchase_invoice_items where medicine_id = ${medicineId})
+        or exists (select 1 from purchase_order_items where medicine_id = ${medicineId})
         or exists (select 1 from prescription_items where medicine_id = ${medicineId})
         or exists (select 1 from medicine_prices where medicine_id = ${medicineId}) as used
   `);

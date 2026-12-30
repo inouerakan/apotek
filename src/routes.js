@@ -6,7 +6,6 @@ import {
   Pill,
   ReceiptText,
   Settings,
-  ShoppingCart,
   Users,
 } from "lucide-react";
 import { can } from "./services/session";
@@ -19,10 +18,9 @@ const PRESCRIPTION_ACCESS = ["prescriptions.read.all", "prescriptions.read.own",
  */
 const PAGES = [
   { id: "resep", label: "Resep", icon: ClipboardList, permission: PRESCRIPTION_ACCESS },
-  { id: "kasir", label: "Kasir", icon: ShoppingCart, permission: "sales.create" },
   { id: "pasien", label: "Pasien", icon: Users, permission: "patients.read" },
   { id: "obat", label: "Obat", icon: Pill, permission: "medicines.read" },
-  { id: "pembelian", label: "Pembelian", icon: PackagePlus, permission: ["purchases.read", "suppliers.read"] },
+  { id: "pembelian", label: "Pembelian", icon: PackagePlus, permission: ["purchases.read", "purchase_orders.read", "suppliers.read"] },
   { id: "histori", label: "Histori", icon: ReceiptText, permission: ["sales.read", "dispensing.read"] },
   { id: "ringkasan", label: "Ringkasan", icon: LayoutGrid, permission: "dashboard.read" },
   {
@@ -41,7 +39,7 @@ const PAGES = [
   { id: "pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
-const HOME_BY_ROLE = { CASHIER: "kasir" };
+const HOME_BY_ROLE = { CASHIER: "resep" };
 
 export const pagesFor = (user) => PAGES.filter((page) => can(user, page.permission));
 

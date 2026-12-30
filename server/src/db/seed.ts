@@ -71,6 +71,12 @@ const MEDICINES: MedicineSeed[] = [
   { name: "Kasa Steril", form: "16 x 16 cm", unit: "Box", category: "Alat kesehatan", cost: 8500, markup: 40, minStock: 6, stock: 30, expiry: 900 },
 ];
 
+/**
+ * Obat fiktif untuk mencoba keempat jenis surat pesanan. Obat bernama sungguhan di atas sengaja dibiarkan belum
+ * bergolongan: menetapkannya tugas apoteker, bukan tebakan dari nama.
+ */
+const ORDER_SAMPLES = { REGULAR: "Reguler", PSYCHOTROPIC: "Psikotropika", OOT: "OOT", PRECURSOR: "Prekursor" } as const;
+
 const GIVEN = ["Adi", "Bela", "Candra", "Dewi", "Eko", "Fitri", "Galih", "Hana", "Indra", "Joko", "Kirana", "Lukman", "Mira", "Nanda"];
 const DOSAGES = [
   "3 x 1 sesudah makan",
@@ -164,6 +170,7 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
     await call(admin, "PATCH", "/settings/pharmacy-profile", {
       pharmacyName: "Apotek Mandala Medika",
       address: "Jl. Contoh No. 1, Kota Contoh (data uji)",
+      city: "Kota Contoh",
       phone: "0800-0000-0000",
       siaNo: "SIA-DATA-UJI",
       pharmacistName: "apt. Apoteker Contoh",
@@ -186,6 +193,13 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
     for (const name of new Set(MEDICINES.map((medicine) => medicine.category))) {
       categories.set(name, (await call(admin, "POST", "/medicine-categories", { name })).id);
     }
+    const setPack = (medicineId: string, [unit, toBaseFactor]: [string, number]) =>
+      app.inject({
+        method: "PUT",
+        url: `${config.API_PREFIX}/medicines/${medicineId}/conversions`,
+        headers: { authorization: `Bearer ${pharmacist}` },
+        payload: { conversions: [{ unitId: units.get(unit), toBaseFactor }] },
+      });
     const catalog: (MedicineSeed & { id: string })[] = [];
     for (const [index, medicine] of MEDICINES.entries()) {
       const { id } = await call(pharmacist, "POST", "/medicines", {
@@ -198,14 +212,7 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
         barcode: `899000000${String(index + 1).padStart(4, "0")}`,
         minStock: medicine.minStock,
       });
-      if (medicine.pack) {
-        await app.inject({
-          method: "PUT",
-          url: `${config.API_PREFIX}/medicines/${id}/conversions`,
-          headers: { authorization: `Bearer ${pharmacist}` },
-          payload: { conversions: [{ unitId: units.get(medicine.pack[0]), toBaseFactor: medicine.pack[1] }] },
-        });
-      }
+      if (medicine.pack) await setPack(id, medicine.pack);
       await call(pharmacist, "PATCH", `/medicines/${id}/pricing`, {
         purchaseCost: medicine.cost,
         markupMode: "PERCENT",
@@ -215,11 +222,26 @@ export async function seedDemo(source: NodeJS.ProcessEnv, password: string) {
     }
     // Satu obat sengaja belum berharga supaya peringatannya bisa dicoba.
     await call(pharmacist, "POST", "/medicines", { name: "Masker Medis", dosageForm: "3 lapis", baseUnitId: units.get("Pcs") });
+    for (const [purchaseOrderType, name] of Object.entries(ORDER_SAMPLES)) {
+      for (const strength of ["10 mg", "25 mg"]) {
+        const { id } = await call(pharmacist, "POST", "/medicines", {
+          name: `Obat Contoh ${name}`,
+          strength,
+          genericName: `Zat Contoh ${name}`,
+          dosageForm: "Tablet",
+          baseUnitId: units.get("Tab"),
+          purchaseOrderType,
+        });
+        await setPack(id, ["Box", 100]);
+        await call(pharmacist, "PATCH", `/medicines/${id}/pricing`, { purchaseCost: 500, markupMode: "PERCENT", markupValue: 60 });
+      }
+    }
 
     // Pembelian ----------------------------------------------------------------------------------------------------
     const suppliers: string[] = [];
     for (const name of ["PT Contoh Farma Utama", "CV Distribusi Contoh Sehat"]) {
-      suppliers.push((await call(pharmacist, "POST", "/suppliers", { name, phone: "0800-0000-0100" })).id);
+      const address = `Jl. Contoh No. ${suppliers.length + 2}, Kota Contoh (data uji)`;
+      suppliers.push((await call(pharmacist, "POST", "/suppliers", { name, phone: "0800-0000-0100", address })).id);
     }
     const stocked = catalog.filter((medicine) => medicine.stock > 0);
     const invoiceLine = (medicine: MedicineSeed & { id: string }, qty: number, suffix: string) => ({

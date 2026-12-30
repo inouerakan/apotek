@@ -8,7 +8,6 @@ import { Button, Card, SearchInput, SegmentedControl } from "../components/ui";
 import { useCan, useDebounced, useQuery } from "../hooks/useApp";
 import { getContinuation, listPrescriptions } from "../services";
 import { refreshBus } from "../services/refreshBus";
-import { getWibTodayISO, shiftISODate } from "../utils/dates";
 import { cn, formatNumber } from "../utils/format";
 import { notifyResult } from "../utils/notify";
 import { navigate } from "../utils/router";
@@ -16,15 +15,6 @@ import { navigate } from "../utils/router";
 const FILTERS = {
   OPEN: { label: "Aktif", query: () => ({ status: "OPEN" }) },
   ALL: { label: "Semua", query: () => ({}) },
-  /** Sama dengan pengingat di Ringkasan: periodenya berakhir dalam 7 hari ke depan atau ke belakang. */
-  CONTINUE: {
-    label: "Perlu dilanjutkan",
-    query: () => ({
-      needsContinuation: "true",
-      periodEndFrom: shiftISODate(getWibTodayISO(), -7),
-      periodEndTo: shiftISODate(getWibTodayISO(), 7),
-    }),
-  },
   COMPLETED: { label: "Selesai", query: () => ({ status: "COMPLETED" }) },
   EXPIRED: { label: "Kedaluwarsa", query: () => ({ status: "EXPIRED" }) },
   DRAFT: { label: "Draf", query: () => ({ status: "DRAFT" }) },
