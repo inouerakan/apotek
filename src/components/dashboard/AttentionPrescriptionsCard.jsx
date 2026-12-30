@@ -45,7 +45,7 @@ export function AttentionPrescriptionsCard({ prescriptions, total }) {
         </TactileListCard>
       )}
       {total > prescriptions.length && (
-        <p className="text-[12.5px] text-[#5C5C60]">{formatNumber(total - prescriptions.length)} resep lain ada di saringan “Perlu dilanjutkan”.</p>
+        <p className="text-[12.5px] text-[#5C5C60]">{formatNumber(total - prescriptions.length)} resep lain juga perlu ditindaklanjuti.</p>
       )}
     </Card>
   );
