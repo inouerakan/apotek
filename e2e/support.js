@@ -10,8 +10,13 @@ export { expect };
 export const PHONE = { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true };
 export const DESKTOP = { viewport: { width: 1280, height: 800 } };
 
-/** Kunjungan pertama selalu mencoba menyambung sesi lama; tanpa cookie jawabannya 401 dan browser mencatatnya. */
-const isExpected = (text) => text.includes("status of 401");
+/**
+ * Kunjungan pertama selalu mencoba menyambung sesi lama; tanpa cookie jawabannya 401 dan browser mencatatnya.
+ * Halaman Resep membuka resep teratas sendiri. Bila tes lain baru saja menyelesaikannya, tawarannya ditolak dengan 409.
+ */
+const isExpected = (message) =>
+  message.text().includes("status of 401") ||
+  (message.text().includes("status of 409") && message.location().url.endsWith("/dispense-quote"));
 
 /** Mengisi halaman Masuk yang sedang tampil. */
 export async function logIn(page, username, password = PASSWORD) {
@@ -265,7 +270,7 @@ export const test = base.extend({
       });
       page.on("console", (message) => {
         const isNetwork = /Failed to (load resource|fetch dynamically imported module)/.test(message.text());
-        if (message.type() === "error" && !isExpected(message.text()) && !(breaksNetwork && isNetwork)) problems.push(message.text());
+        if (message.type() === "error" && !isExpected(message) && !(breaksNetwork && isNetwork)) problems.push(message.text());
       });
       opened.push({ context, problems, failures });
       if (username) {
