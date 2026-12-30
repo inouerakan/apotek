@@ -6,6 +6,7 @@ import { SaleRecordDialog, recordOfEvent, recordOfSale } from "../components/sal
 import { Button, SearchInput, SegmentedControl, SelectInput, TransactionStatusBadge } from "../components/ui";
 import { useCan, useDebounced, useQuery } from "../hooks/useApp";
 import { listDispensingEvents, listSales } from "../services";
+import { usePageExport } from "../services/exportBus";
 import { formatTimestampWIB } from "../utils/dates";
 import { cn, formatNumber, formatQty, formatRupiah } from "../utils/format";
 import { PAYMENT_METHODS, SALE_TYPES } from "../utils/labels";
@@ -94,6 +95,8 @@ function SaleList() {
     [term, dateFrom, dateTo, saleType, paymentMethod, status, page]
   );
   const sales = useQuery(load);
+  const saleExportChoices = ["SALES", "SALE_ITEMS"].map((type) => ({ type, filters: { search: term, saleType, paymentMethod, status } }));
+  usePageExport({ period, choices: saleExportChoices });
   const filter = (setter) => (value) => {
     setter(value);
     setPage(1);
@@ -156,9 +159,9 @@ function SaleList() {
           selectClassName="bg-white"
         />
         <ExportButton
-          className="md:ml-auto"
+          className="lg:hidden md:ml-auto"
           period={period}
-          choices={["SALES", "SALE_ITEMS"].map((type) => ({ type, filters: { search: term, saleType, paymentMethod, status } }))}
+          choices={saleExportChoices}
         />
       </Toolbar>
       <SegmentedControl
@@ -167,7 +170,6 @@ function SaleList() {
         onChange={filter(setStatus)}
         options={[
           { value: "", label: "Semua" },
-          { value: "PAID", label: "Lunas" },
           { value: "VOIDED", label: "Dibatalkan" },
         ]}
         onCanvas

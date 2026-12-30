@@ -2,6 +2,18 @@ import React, { forwardRef, useId } from "react";
 import { Info, Search, X, ChevronsUpDown } from "lucide-react";
 import { cn } from "../../utils/format";
 
+function renderLabel(label) {
+  if (typeof label !== "string" || !label.includes("(boleh kosong)")) return label;
+  const [main, rest] = label.split("(boleh kosong)");
+  return (
+    <>
+      {main}
+      <span className="opacity-45 font-normal">(boleh kosong)</span>
+      {rest}
+    </>
+  );
+}
+
 /** Menghubungkan label dan pesan galat ke input-nya; `children` menerima atribut yang harus dipasang di input. */
 export function FieldWrapper({ label, info, helper, error, className, id, children }) {
   const generatedId = useId();
@@ -18,7 +30,7 @@ export function FieldWrapper({ label, info, helper, error, className, id, childr
         <div className="flex items-center justify-between gap-2 px-0.5">
           {label && (
             <label htmlFor={inputId} className="text-[13px] font-medium text-[#141416] leading-tight">
-              {label}
+              {renderLabel(label)}
             </label>
           )}
           {info && (
@@ -38,7 +50,7 @@ export function FieldWrapper({ label, info, helper, error, className, id, childr
           role={error ? "alert" : undefined}
           className={cn(
             "text-[12px] px-1 leading-snug",
-            error ? "text-[#B91C1C]" : "text-[#5C5C60]"
+            error ? "text-[#B91C1C]" : helper === "Boleh kosong." ? "text-[#5C5C60]/45" : "text-[#5C5C60]"
           )}
         >
           {error || helper}

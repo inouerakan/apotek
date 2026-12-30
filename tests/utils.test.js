@@ -139,8 +139,8 @@ describe("menu", () => {
 
   it("hanya memuat halaman yang boleh dibuka", () => {
     const cashier = user(["CASHIER"], ["sales.create", "sales.read", "patients.read"]);
-    expect(pagesFor(cashier).map((page) => page.id)).toEqual(["kasir", "pasien", "histori", "laporan", "pengaturan"]);
-    expect(homeFor(cashier)).toBe("kasir");
+    expect(pagesFor(cashier).map((page) => page.id)).toEqual(["pasien", "histori", "laporan", "pengaturan"]);
+    expect(homeFor(cashier)).toBe("pasien");
     expect(homeFor(user(["DOCTOR"], ["prescriptions.read.own"]))).toBe("resep");
     expect(homeFor(user(["CASHIER"], []))).toBe("pengaturan");
   });

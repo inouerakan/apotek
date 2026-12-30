@@ -82,7 +82,7 @@ export function MedicineFormModal({ medicine = null, onClose, onSaved }) {
         ...values,
         categoryId: values.categoryId || null,
         minStock: fromQtyInput(values.minStock || "0", 3),
-        purchaseOrderType: values.purchaseOrderType || null,
+        purchaseOrderType: values.purchaseOrderType,
       };
       return medicine ? updateMedicine(medicine.id, body) : createMedicine(body);
     });
@@ -111,10 +111,8 @@ export function MedicineFormModal({ medicine = null, onClose, onSaved }) {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <PillInput label="Nama obat" required maxLength={160} autoFocus {...form.field("name")} />
-          <PillInput label="Kekuatan" placeholder="500 mg" maxLength={60} {...form.field("strength")} />
-          <PillInput label="Nama generik" maxLength={160} {...form.field("genericName")} />
+          <PillInput label="Dosis / Kadar" placeholder="500 mg" maxLength={60} {...form.field("strength")} />
           <PillInput label="Merek" maxLength={160} {...form.field("brandName")} />
-          <PillInput label="Bentuk sediaan" placeholder="Tablet, sirup, salep" maxLength={60} {...form.field("dosageForm")} />
           <SelectWithAdd
             label="Kategori"
             addLabel="Tambah kategori"
@@ -130,7 +128,7 @@ export function MedicineFormModal({ medicine = null, onClose, onSaved }) {
             addLabel="Tambah satuan"
             onAdd={() => setAdding("unit")}
             required
-            placeholder="Pilih satuan terkecil"
+            placeholder="Pilih satuan"
             helper={medicine ? "Tidak bisa diganti setelah dipakai transaksi." : "Satuan terkecil yang dijual atau diserahkan."}
             options={(units.data ?? []).map((unit) => ({ value: unit.id, label: `${unit.name} (${unit.code})` }))}
             {...form.field("baseUnitId")}
@@ -138,12 +136,13 @@ export function MedicineFormModal({ medicine = null, onClose, onSaved }) {
           <QtyInput label="Batas stok menipis" {...form.field("minStock")} onChange={(minStock) => form.set("minStock", minStock)} />
           <SelectInput
             label="Golongan surat pesanan"
+            required
+            placeholder="Pilih golongan"
             helper="Ditetapkan apoteker menurut kemasan atau izin edarnya, bukan dari namanya."
-            options={[{ value: "", label: "Belum ditetapkan" }, ...Object.entries(ORDER_TYPES).map(([value, label]) => ({ value, label }))]}
+            options={Object.entries(ORDER_TYPES).map(([value, label]) => ({ value, label }))}
             {...form.field("purchaseOrderType")}
           />
           <PillInput label="SKU" helper="Boleh kosong." maxLength={40} inputClassName="font-mono" {...form.field("sku")} />
-          <PillInput label="Barcode" helper="Pindai atau ketik. Boleh kosong." maxLength={60} inputClassName="font-mono" {...form.field("barcode")} />
         </div>
       </FormModal>
       {adding === "category" && <AddCategoryModal onClose={() => setAdding("")} onSaved={added("categoryId", categories)} />}

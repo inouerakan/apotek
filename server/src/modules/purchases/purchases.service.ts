@@ -76,7 +76,15 @@ const orderItemIds = (lines: readonly ReceiptLine[]) => lines.map((line) => line
 
 /** Tautan pada faktur draf hanya diperiksa. Jumlah diterima di surat pesanan baru berubah saat posting. */
 async function assertDraftLinks(tx: Tx, supplierId: string | null | undefined, lines: readonly ReceiptLine[]) {
-  assertReceivable(await lockOrders(tx, orderItemIds(lines), "share"), supplierId, lines);
+  if (lines.some((line) => !line.purchaseOrderItemId)) {
+    throw invalid("Setiap obat pada faktur wajib berasal dari surat pesanan.");
+  }
+  const locked = await lockOrders(tx, orderItemIds(lines), "share");
+  const orderIds = new Set(lines.map((line) => locked.items.get(line.purchaseOrderItemId!)?.purchaseOrderId).filter(Boolean));
+  if (orderIds.size > 1) {
+    throw invalid("Satu faktur hanya boleh merujuk ke satu surat pesanan.");
+  }
+  assertReceivable(locked, supplierId, lines);
 }
 
 const itemsOf = (db: Executor, invoiceId: string) =>

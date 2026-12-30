@@ -11,6 +11,7 @@ import { ExportButton } from "../components/reports/ExportButton";
 import { Button, SearchInput, SegmentedControl, StatusBadge } from "../components/ui";
 import { useCan, useDebounced, useQuery } from "../hooks/useApp";
 import { getPurchaseInvoice, getPurchaseOrder, listPurchaseInvoices, listSuppliers } from "../services";
+import { usePageExport } from "../services/exportBus";
 import { formatDateWIB } from "../utils/dates";
 import { formatNumber, formatRupiah } from "../utils/format";
 import { PURCHASE_STATUS } from "../utils/labels";
@@ -190,6 +191,7 @@ function InvoiceList() {
     [term, status, dateFrom, dateTo, page]
   );
   const invoices = useQuery(load);
+  usePageExport({ period, choices: [{ type: "PURCHASES", filters: { search: term, status } }] });
   const filter = (setter) => (value) => {
     setter(value);
     setPage(1);
@@ -233,7 +235,7 @@ function InvoiceList() {
         />
         <PeriodFilter allowAll value={period} onChange={filter(setPeriod)} />
         <div className="col-span-2 flex gap-2.5 [&>*]:flex-1 md:ml-auto sm:[&>*]:flex-none">
-          <ExportButton period={period} choices={[{ type: "PURCHASES", filters: { search: term, status } }]} />
+          <ExportButton className="lg:hidden" period={period} choices={[{ type: "PURCHASES", filters: { search: term, status } }]} />
           {allow("purchases.create") && (
             <Button write onClick={() => navigate("pembelian/baru")}>
               <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />

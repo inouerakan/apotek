@@ -2,7 +2,6 @@ import { z } from "zod";
 import {
   dateRange,
   dateText,
-  optionalDate,
   optionalText,
   pagination,
   quantity,
@@ -20,9 +19,9 @@ const item = z.strictObject({
   unitCost: rupiah("Harga beli"),
   lineDiscount: rupiah("Diskon baris").default(0n),
   batchNo: optionalText("Nomor batch", 60),
-  expiryDate: optionalDate("Tanggal kedaluwarsa"),
-  /** Baris surat pesanan yang dipenuhi baris ini. PBF, obat, dan sisa jumlahnya diperiksa server. */
-  purchaseOrderItemId: uuid.nullish(),
+  expiryDate: dateText("Tanggal kedaluwarsa"),
+  /** Baris surat pesanan yang dipenuhi baris ini. Wajib merujuk ke satu surat pesanan yang sama dalam satu faktur. */
+  purchaseOrderItemId: uuid,
 });
 
 const invoice = {

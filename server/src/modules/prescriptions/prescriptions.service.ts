@@ -508,6 +508,21 @@ export async function continuationSuggestions(ctx: Context, id: string) {
 export const suggestInstructions = (ctx: Context, query: string | undefined) =>
   repository.suggestInstructions(ctx.db, ctx.actor.doctorId, normalizeInstruction(query ?? ""));
 
+export const listGlobalInstructions = (ctx: Context, query: string | undefined) =>
+  repository.listGlobalInstructions(ctx.db, normalizeInstruction(query ?? ""));
+
+export async function createGlobalInstruction(ctx: Context, text: string) {
+  const normalized = normalizeInstruction(text);
+  if (!normalized) throw invalid("Aturan pakai wajib diisi.");
+  return repository.createGlobalInstruction(ctx.db, text.trim(), normalized, ctx.now);
+}
+
+export async function deleteGlobalInstruction(ctx: Context, id: string) {
+  const deleted = await repository.deleteGlobalInstruction(ctx.db, id);
+  if (!deleted) throw notFound("Aturan pakai");
+  return { id };
+}
+
 export async function printData(ctx: Context, id: string) {
   const prescription = await readPrescription(ctx, ctx.db, id);
   if (!seesClinicalNotes(ctx, prescription.doctor_id)) requirePermission(ctx, "prescriptions.read.all");

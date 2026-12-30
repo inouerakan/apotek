@@ -110,6 +110,7 @@ export const consultationFeeBody = z
 
 export const itemParams = z.strictObject({ id: uuid, itemId: uuid });
 export const suggestionsQuery = z.strictObject({ q: requiredText("Kata kunci", 100).optional() });
+export const dosageInstructionBody = z.strictObject({ instructionText: requiredText("Aturan pakai", 300) });
 
 export type ListPrescriptionsQuery = z.output<typeof listPrescriptionsQuery>;
 export type CreatePrescriptionInput = z.output<typeof createPrescriptionBody>;

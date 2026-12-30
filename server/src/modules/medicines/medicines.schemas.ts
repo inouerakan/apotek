@@ -25,18 +25,19 @@ const details = {
   strength: optionalText("Kekuatan", 60),
   barcode: optionalText("Barcode", 60),
   minStock: quantity("Stok minimum", { allowZero: true }).optional(),
-  /** Diisi apoteker menurut kemasan atau izin edar; null berarti belum ditetapkan. */
-  purchaseOrderType: z.enum(purchaseOrderType.enumValues).nullish(),
 };
 
 export const createMedicineBody = z.strictObject({
   name: requiredText("Nama obat", 160),
   baseUnitId: uuid,
+  /** Wajib diisi apoteker menurut kemasan atau izin edar. */
+  purchaseOrderType: z.enum(purchaseOrderType.enumValues, "Pilih golongan surat pesanan."),
   ...details,
 });
 export const updateMedicineBody = z.strictObject({
   name: requiredText("Nama obat", 160).optional(),
   baseUnitId: uuid.optional(),
+  purchaseOrderType: z.enum(purchaseOrderType.enumValues, "Pilih golongan surat pesanan.").optional(),
   ...details,
 });
 

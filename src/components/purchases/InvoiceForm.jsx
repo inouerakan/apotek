@@ -1,14 +1,13 @@
-import React, { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { useCan, useForm } from "../../hooks/useApp";
-import { createPurchaseInvoice, updatePurchaseInvoice } from "../../services";
-import { getWibTodayISO } from "../../utils/dates";
+import React, { useCallback, useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { useForm, useQuery } from "../../hooks/useApp";
+import { createPurchaseInvoice, getPurchaseOrder, listPurchaseOrders, updatePurchaseInvoice } from "../../services";
+import { formatDateWIB, getWibTodayISO } from "../../utils/dates";
 import { formatQty, formatRupiah, fromQtyInput, toQtyInput } from "../../utils/format";
 import { multiplyQty, perUnit } from "../../utils/money";
 import { notify } from "../../utils/notify";
-import { FormError, MedicinePicker, SupplierPicker } from "../common";
+import { FormError, Notice } from "../common";
 import { Button, Card, DateField, MoneyInput, PillInput, QtyInput, SelectInput } from "../ui";
-import { SupplierFormModal } from "./SupplierFormModal";
 import { useMedicineUnits } from "./useMedicineUnits";
 
 let nextKey = 0;
@@ -58,9 +57,14 @@ const lineTotal = (line) => multiplyQty(fromQtyInput(line.quantity || "0", 3), l
  * `order`: surat pesanan yang barangnya datang; sisanya langsung terisi dan tertaut.
  */
 export function InvoiceForm({ invoice = null, order = null, onCancel, onSaved }) {
-  const allow = useCan();
-  const [addingSupplier, setAddingSupplier] = useState(null);
   const origin = invoice ?? order;
+  const initialOrderId = invoice?.items.find((item) => item.purchase_order_id)?.purchase_order_id ?? order?.id ?? "";
+  const [selectedOrderId, setSelectedOrderId] = useState(initialOrderId);
+  const loadReceivableOrders = useCallback(() => listPurchaseOrders({ receivable: true, pageSize: 100 }), []);
+  const ordersQuery = useQuery(!invoice && !order ? loadReceivableOrders : null);
+  const loadOrderDetail = useCallback(() => getPurchaseOrder(selectedOrderId), [selectedOrderId]);
+  const selectedOrderQuery = useQuery(!invoice && !order && selectedOrderId ? loadOrderDetail : null, { keepPrevious: false });
+
   const form = useForm({
     supplier: origin?.supplier_id ? { id: origin.supplier_id, name: origin.supplier_name } : null,
     supplierInvoiceNo: invoice?.supplier_invoice_no ?? "",
@@ -71,12 +75,23 @@ export function InvoiceForm({ invoice = null, order = null, onCancel, onSaved })
       ? invoice.items.map(lineOf)
       : order
         ? order.items.filter((item) => item.remaining_base_qty > 0).map(lineFromOrder(order))
-        : [emptyLine()],
+        : [],
   });
   const { supplier, lines, discountAmount } = form.values;
   const subtotal = lines.reduce((total, line) => total + lineTotal(line), 0);
   const setLine = (key, patch) =>
     form.setValues((current) => ({ ...current, lines: current.lines.map((line) => (line.key === key ? { ...line, ...patch } : line)) }));
+
+  const { setValues } = form;
+  useEffect(() => {
+    const chosen = selectedOrderQuery.data;
+    if (!chosen || invoice || order) return;
+    setValues((current) => ({
+      ...current,
+      supplier: chosen.supplier_id ? { id: chosen.supplier_id, name: chosen.supplier_name } : null,
+      lines: chosen.items.filter((item) => item.remaining_base_qty > 0).map(lineFromOrder(chosen)),
+    }));
+  }, [selectedOrderQuery.data, invoice, order, setValues]);
 
   async function save() {
     const result = await form.submit((values) => {
@@ -104,6 +119,11 @@ export function InvoiceForm({ invoice = null, order = null, onCancel, onSaved })
     onSaved(result.data);
   }
 
+  const orderOptions = (ordersQuery.data ?? []).map((item) => ({
+    value: item.id,
+    label: [item.order_no, item.supplier_name, item.order_date && formatDateWIB(item.order_date)].filter(Boolean).join(" · "),
+  }));
+
   return (
     <>
       <form
@@ -115,41 +135,42 @@ export function InvoiceForm({ invoice = null, order = null, onCancel, onSaved })
       >
         <FormError error={form.error} />
         <Card className="p-5 lg:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <SupplierPicker
-            label="Supplier"
-            value={supplier}
-            onSelect={(value) => form.set("supplier", value)}
-            className="sm:col-span-2"
-            footer={
-              allow("suppliers.manage")
-                ? ({ text, close }) => (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      write
-                      className="w-full justify-start"
-                      onClick={() => {
-                        close();
-                        setAddingSupplier(text);
-                      }}
-                    >
-                      <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
-                      {text ? `Tambah supplier "${text}"` : "Tambah supplier baru"}
-                    </Button>
-                  )
-                : undefined
-            }
-          />
+          {!invoice && !order ? (
+            <SelectInput
+              label="Surat pesanan"
+              required
+              placeholder="Pilih surat pesanan yang sudah dipesan"
+              value={selectedOrderId}
+              onChange={(event) => setSelectedOrderId(event.target.value)}
+              options={orderOptions}
+              className="sm:col-span-2"
+            />
+          ) : (
+            <PillInput
+              label="Surat pesanan"
+              readOnly
+              value={order?.order_no ?? invoice?.items.find((item) => item.purchase_order_no)?.purchase_order_no ?? "-"}
+              inputClassName="font-mono"
+            />
+          )}
+          <PillInput label="Supplier" readOnly value={supplier?.name ?? "-"} />
           <PillInput label="No. faktur supplier" maxLength={60} inputClassName="font-mono" {...form.field("supplierInvoiceNo")} />
           <DateField
             label="Tanggal faktur"
             required
+            floating
             align="right"
             value={form.values.purchaseDate}
             onChange={(value) => form.set("purchaseDate", value)}
             error={form.field("purchaseDate").error}
           />
         </Card>
+
+        {!invoice && !order && ordersQuery.data?.length === 0 && (
+          <Notice tone="warning">
+            Belum ada surat pesanan yang siap diterima. Buat surat pesanan dan tandai sudah dipesan terlebih dahulu.
+          </Notice>
+        )}
 
         <ol className="space-y-3" aria-label="Isi faktur">
           {lines.map((line, index) => (
@@ -163,10 +184,6 @@ export function InvoiceForm({ invoice = null, order = null, onCancel, onSaved })
             />
           ))}
         </ol>
-        <Button variant="secondary" onClick={() => form.set("lines", [...lines, emptyLine()])}>
-          <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-          Tambah obat
-        </Button>
 
         <Card className="p-5 lg:p-6 grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-10">
           <PillInput label="Catatan" maxLength={500} {...form.field("notes")} />
@@ -193,14 +210,11 @@ export function InvoiceForm({ invoice = null, order = null, onCancel, onSaved })
           <Button variant="secondary" onClick={onCancel} disabled={form.pending}>
             Batal
           </Button>
-          <Button type="submit" write loading={form.pending}>
+          <Button type="submit" write loading={form.pending} disabled={lines.length === 0}>
             Simpan draf
           </Button>
         </div>
       </form>
-      {addingSupplier !== null && (
-        <SupplierFormModal initialName={addingSupplier} onClose={() => setAddingSupplier(null)} onSaved={(value) => form.set("supplier", value)} />
-      )}
     </>
   );
 }
@@ -217,11 +231,10 @@ function InvoiceLine({ line, number, errorOf, onChange, onRemove }) {
     <li>
       <Card className="p-4 lg:p-5 space-y-3">
         <div className="flex items-end gap-2">
-          <MedicinePicker
+          <PillInput
             label={`Obat ${number}`}
-            value={medicine}
-            onSelect={(value) => onChange({ medicine: value, unitId: "", orderItemId: null, orderNo: "" })}
-            requireSelection
+            readOnly
+            value={medicine?.name ?? "-"}
             className="flex-1 min-w-0"
           />
           {onRemove && (
@@ -248,7 +261,7 @@ function InvoiceLine({ line, number, errorOf, onChange, onRemove }) {
           />
           <MoneyInput label="Diskon baris" value={line.lineDiscount} onChange={(value) => onChange({ lineDiscount: value })} error={errorOf("lineDiscount")} />
           <PillInput label="No. batch" maxLength={60} value={line.batchNo} onChange={(event) => onChange({ batchNo: event.target.value })} className="max-sm:col-span-2" inputClassName="font-mono" />
-          <DateField label="Kedaluwarsa" align="right" value={line.expiryDate} onChange={(value) => onChange({ expiryDate: value })} error={errorOf("expiryDate")} className="max-sm:col-span-2" />
+          <DateField label="Kedaluwarsa" required floating align="right" value={line.expiryDate} onChange={(value) => onChange({ expiryDate: value })} error={errorOf("expiryDate")} className="max-sm:col-span-2" />
         </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px]">
           <span className="text-[#5C5C60]">

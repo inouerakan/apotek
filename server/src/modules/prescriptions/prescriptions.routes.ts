@@ -122,8 +122,33 @@ export function prescriptionRoutes(app: FastifyInstance) {
     method: "GET",
     url: "/dosage-instructions/suggestions",
     access: "prescriptions.create",
-    summary: "Saran teks aturan pakai dari riwayat",
+    summary: "Saran teks aturan pakai dari daftar global dan riwayat",
     query: schemas.suggestionsQuery,
     handler: ({ ctx, query }) => service.suggestInstructions(ctx, query.q),
+  });
+  route({
+    method: "GET",
+    url: "/dosage-instructions",
+    access: { anyOf: ["medicines.read", "prescriptions.create"] },
+    summary: "Daftar global aturan pakai",
+    query: schemas.suggestionsQuery,
+    handler: ({ ctx, query }) => service.listGlobalInstructions(ctx, query.q),
+  });
+  route({
+    method: "POST",
+    url: "/dosage-instructions",
+    access: { anyOf: ["medicines.create", "medicines.update", "prescriptions.create"] },
+    summary: "Menambahkan aturan pakai global",
+    body: schemas.dosageInstructionBody,
+    status: 201,
+    handler: ({ ctx, body }) => service.createGlobalInstruction(ctx, body.instructionText),
+  });
+  route({
+    method: "POST",
+    url: "/dosage-instructions/:id/delete",
+    access: { anyOf: ["medicines.create", "medicines.update"] },
+    summary: "Menghapus aturan pakai global",
+    params: idParams,
+    handler: ({ ctx, params }) => service.deleteGlobalInstruction(ctx, params.id),
   });
 }

@@ -34,7 +34,7 @@ export function ExportButton({ choices, period, className }) {
   );
 }
 
-function ExportDialog({ choices, period, onClose }) {
+export function ExportDialog({ choices, period, onClose }) {
   const [type, setType] = useState(choices[0].type);
   const [format, setFormat] = useState("XLSX");
   // Server membatasi satu berkas paling panjang setahun, jadi "Semua tanggal" tidak ditawarkan di sini.

@@ -39,7 +39,7 @@ export function MedicineDrawer({ id, onClose, onChanged }) {
         open
         onClose={onClose}
         title={data ? medicineLabel(data) : "Obat"}
-        subtitle={data && [data.category_name, data.dosage_form].filter(Boolean).join(" · ")}
+        subtitle={data && data.category_name}
         widthClass="md:max-w-[600px]"
         footer={
           data && (
@@ -176,11 +176,9 @@ export function MedicineDrawer({ id, onClose, onChanged }) {
               <Section title="Identitas">
                 <Facts
                   items={[
-                    ["Nama generik", detail.generic_name || "-"],
                     ["Merek", detail.brand_name || "-"],
-                    ...(allow("purchase_orders.read") ? [["Golongan surat pesanan", ORDER_TYPES[detail.purchase_order_type] ?? "Belum ditetapkan"]] : []),
+                    ...(allow("purchase_orders.read") ? [["Golongan surat pesanan", ORDER_TYPES[detail.purchase_order_type] ?? "-"]] : []),
                     ["SKU", detail.sku || "-"],
-                    ["Barcode", detail.barcode || "-"],
                   ]}
                 />
               </Section>
